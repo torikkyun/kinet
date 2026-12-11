@@ -1,4 +1,4 @@
-.PHONY: docker-dev docker-down psql migration-new migration-up migration-current migration-history migration-down seed test lint fmt web-lint web-typecheck web-build
+.PHONY: docker-dev docker-down docker-test-down psql migration-new migration-up migration-current migration-history migration-down seed test lint fmt worker-logs web-lint web-typecheck web-build
 
 COMPOSE_DEV := docker compose -f docker/compose.dev.yml
 COMPOSE_TEST := docker compose -f docker/compose.test.yml
@@ -9,8 +9,10 @@ docker-dev:
 	$(COMPOSE_DEV) up -d --build
 docker-down:
 	$(COMPOSE_DEV) down
+docker-test-down:
+	$(COMPOSE_TEST) down
 psql:
-	$(COMPOSE_DEV) exec postgres sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
+	$(COMPOSE_DEV) exec postgres-dev sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 
 migration-new:
 	$(COMPOSE_DEV) exec api-dev $(ALEMBIC) revision --autogenerate -m "$(message)"
@@ -26,8 +28,11 @@ migration-down:
 seed:
 	$(COMPOSE_DEV) exec api-dev $(PY) -m src.infra.db.seed
 
+worker-logs:
+	$(COMPOSE_DEV) logs -f worker-dev
+
 test:
-	$(COMPOSE_TEST) up -d --wait postgres-test
+	$(COMPOSE_TEST) up -d --wait postgres-test mailpit-test
 	$(COMPOSE_DEV) exec api-dev $(PY) -m pytest -q
 lint:
 	$(COMPOSE_DEV) exec api-dev /opt/venv/bin/ruff check src tests
