@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import Column, DateTime
+from sqlalchemy import CheckConstraint, Column, DateTime
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
@@ -15,6 +15,12 @@ class Outbox(SQLModel, table=True):
     """Background work item, written in the same transaction as the mutation."""
 
     __tablename__ = "outbox"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending', 'done', 'failed')",
+            name="ck_outbox_status",
+        ),
+    )
 
     id: UUID = Field(default_factory=uuid.uuid7, primary_key=True)
     kind: str = Field(index=True)

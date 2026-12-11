@@ -35,6 +35,10 @@ def upgrade() -> None:
         sa.Column("ip", sa.String(), nullable=True),
         sa.Column("user_agent", sa.String(), nullable=True),
         sa.PrimaryKeyConstraint("id"),
+        sa.CheckConstraint(
+            "actor_type IN ('user', 'system', 'agent')",
+            name="ck_audit_log_actor_type",
+        ),
     )
     op.create_index("ix_audit_log_occurred_at", "audit_log", ["occurred_at"])
     op.create_index("ix_audit_log_actor_type", "audit_log", ["actor_type"])
@@ -57,6 +61,10 @@ def upgrade() -> None:
         sa.Column("last_error", sa.String(), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("id"),
+        sa.CheckConstraint(
+            "status IN ('pending', 'done', 'failed')",
+            name="ck_outbox_status",
+        ),
     )
     op.create_index("ix_outbox_kind", "outbox", ["kind"])
     op.create_index("ix_outbox_status", "outbox", ["status"])

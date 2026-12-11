@@ -22,6 +22,38 @@ def _insert_audit_row(owner_engine) -> uuid.UUID:
     return row_id
 
 
+def test_audit_log_rejects_unknown_actor_type(app_engine):
+    with pytest.raises(DBAPIError):
+        with app_engine.begin() as connection:
+            connection.execute(
+                text(
+                    """
+                    INSERT INTO audit_log
+                        (id, occurred_at, actor_type, resource_type, action, changes)
+                    VALUES
+                        (:id, now(), 'robot', 'test_resource', 'create', '{}'::jsonb)
+                    """
+                ),
+                {"id": uuid.uuid7()},
+            )
+
+
+def test_outbox_rejects_unknown_status(app_engine):
+    with pytest.raises(DBAPIError):
+        with app_engine.begin() as connection:
+            connection.execute(
+                text(
+                    """
+                    INSERT INTO outbox
+                        (id, kind, payload, status, attempts, next_attempt_at, created_at)
+                    VALUES
+                        (:id, 'test.kind', '{}'::jsonb, 'weird', 0, now(), now())
+                    """
+                ),
+                {"id": uuid.uuid7()},
+            )
+
+
 def test_kinet_app_cannot_update_or_delete_audit_log(owner_engine, app_engine):
     row_id = _insert_audit_row(owner_engine)
 

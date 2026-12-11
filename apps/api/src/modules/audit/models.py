@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import Column, DateTime
+from sqlalchemy import CheckConstraint, Column, DateTime
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
@@ -15,6 +15,12 @@ class AuditLog(SQLModel, table=True):
     """Append-only audit record. Spec 5.2; guarded by a DB trigger."""
 
     __tablename__ = "audit_log"
+    __table_args__ = (
+        CheckConstraint(
+            "actor_type IN ('user', 'system', 'agent')",
+            name="ck_audit_log_actor_type",
+        ),
+    )
 
     id: UUID = Field(default_factory=uuid.uuid7, primary_key=True)
     occurred_at: datetime = Field(
