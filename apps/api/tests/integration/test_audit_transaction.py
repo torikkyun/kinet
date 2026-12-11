@@ -83,6 +83,28 @@ def test_commit_failure_returns_500_and_leaves_no_audit_row():
         _drop_route(path)
 
 
+def test_forwarded_for_header_does_not_forge_audit_ip():
+    path = "/_test/audit-spoofed-ip"
+
+    def handler(session: SessionDep):
+        record(session, "test_resource", "r1", "create", None, {"name": "ip"})
+        return {"ok": True}
+
+    _add_route(path, handler)
+    try:
+        with TestClient(app) as client:
+            response = client.post(
+                path, headers={"X-Forwarded-For": "1.2.3.4"}
+            )
+        assert response.status_code == 200
+        with SessionLocal() as session:
+            row = session.scalars(select(AuditLog)).one()
+        assert row.ip
+        assert row.ip != "1.2.3.4"
+    finally:
+        _drop_route(path)
+
+
 def test_successful_request_commits_one_audit_row():
     path = "/_test/audit-ok"
 

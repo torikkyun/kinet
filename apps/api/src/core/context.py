@@ -69,14 +69,12 @@ def clean_request_id(value: str | None) -> str | None:
 
 
 def _client_ip(request: Request) -> str | None:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        first = forwarded.split(",", 1)[0].strip()
-        if first:
-            return first
-    if request.client is not None:
-        return request.client.host
-    return None
+    # Proxy headers are handled by uvicorn's ProxyHeadersMiddleware, which only
+    # trusts peers listed in FORWARDED_ALLOW_IPS. Never parse X-Forwarded-For
+    # here: a direct client could forge the audit trail.
+    if request.client is None:
+        return None
+    return request.client.host
 
 
 def _locale_from_request(request: Request) -> str:
