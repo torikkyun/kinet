@@ -12,9 +12,9 @@ logger = logging.getLogger(__name__)
 def seed() -> None:
     """Idempotent bootstrap. Phase 0 has no seedable rows yet.
 
-    TODO(M1): create the first godmode user from ADMIN_EMAIL / ADMIN_PASSWORD,
-    then seed instance settings and the access catalog. Everything here must stay
-    safe to run on every deploy.
+    TODO(M1): seed instance settings and the access catalog. The first user
+    registered through /setup becomes godmode; seed must not create a godmode
+    user. Everything here must stay safe to run on every deploy.
     """
     with SessionLocal() as session:
         session.execute(text("SELECT 1"))
@@ -23,8 +23,8 @@ def seed() -> None:
         "seed complete",
         extra={
             "context": {
-                "admin_email": settings.admin_email,
-                "godmode_seed": "TODO(M1)",
+                "first_user_becomes_godmode": "TODO(M1)",
+                "setup_configured": bool(settings.setup_token),
             }
         },
     )

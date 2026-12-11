@@ -21,7 +21,6 @@ os.environ["OWNER_DATABASE_URL"] = OWNER_TEST_URL
 # Settings refuse to load without credentials; tests supply their own so a host
 # `uv run pytest` needs no real .env file.
 os.environ.setdefault("SECRET_KEY", "test-secret-key-not-for-production")
-os.environ.setdefault("ADMIN_PASSWORD", "test-admin-password")
 
 import pytest  # noqa: E402
 from alembic.config import Config  # noqa: E402

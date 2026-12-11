@@ -16,8 +16,9 @@ class Settings(BaseSettings):
     # Fernet key material for instance secrets (SMTP password). Kept separate
     # from any other secret so it can be rotated on its own.
     secret_key: str
-    admin_email: str = "admin@example.com"
-    admin_password: str
+    # Optional token for the M1 /setup endpoint. The first registered user
+    # becomes godmode; empty means no setup token is required.
+    setup_token: str | None = None
     cors_origins: list[str] = [
         "http://localhost:3101",
         "http://127.0.0.1:3101",
