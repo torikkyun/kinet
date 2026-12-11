@@ -1,0 +1,64 @@
+import uuid
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+
+
+def _insert_audit_row(owner_engine) -> uuid.UUID:
+    row_id = uuid.uuid7()
+    with owner_engine.begin() as connection:
+        connection.execute(
+            text(
+                """
+                INSERT INTO audit_log
+                    (id, occurred_at, actor_type, resource_type, action, changes)
+                VALUES
+                    (:id, now(), 'system', 'test_resource', 'create', '{}'::jsonb)
+                """
+            ),
+            {"id": row_id},
+        )
+    return row_id
+
+
+def test_kinet_app_cannot_update_or_delete_audit_log(owner_engine, app_engine):
+    row_id = _insert_audit_row(owner_engine)
+
+    with pytest.raises(DBAPIError):
+        with app_engine.begin() as connection:
+            connection.execute(
+                text("UPDATE audit_log SET action = 'tampered' WHERE id = :id"),
+                {"id": row_id},
+            )
+
+    with pytest.raises(DBAPIError):
+        with app_engine.begin() as connection:
+            connection.execute(
+                text("DELETE FROM audit_log WHERE id = :id"), {"id": row_id}
+            )
+
+    with owner_engine.begin() as connection:
+        action = connection.execute(
+            text("SELECT action FROM audit_log WHERE id = :id"), {"id": row_id}
+        ).scalar_one()
+    assert action == "create"
+
+
+def test_trigger_blocks_owner_update_and_delete(owner_engine):
+    row_id = _insert_audit_row(owner_engine)
+
+    with pytest.raises(DBAPIError) as update_error:
+        with owner_engine.begin() as connection:
+            connection.execute(
+                text("UPDATE audit_log SET action = 'tampered' WHERE id = :id"),
+                {"id": row_id},
+            )
+    assert "append-only" in str(update_error.value)
+
+    with pytest.raises(DBAPIError) as delete_error:
+        with owner_engine.begin() as connection:
+            connection.execute(
+                text("DELETE FROM audit_log WHERE id = :id"), {"id": row_id}
+            )
+    assert "append-only" in str(delete_error.value)
