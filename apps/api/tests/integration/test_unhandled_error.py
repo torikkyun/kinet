@@ -19,15 +19,11 @@ def test_unhandled_500_keeps_cors_headers_and_request_id_in_log(caplog):
     def handler():
         raise RuntimeError("secret internal detail")
 
-    app.add_api_route(
-        path, handler, methods=["GET"], dependencies=[Depends(Public)]
-    )
+    app.add_api_route(path, handler, methods=["GET"], dependencies=[Depends(Public)])
     try:
         with caplog.at_level(logging.ERROR, logger="src.core.errors"):
             with TestClient(app) as client:
-                response = client.get(
-                    path, headers={"Origin": "http://localhost:3101"}
-                )
+                response = client.get(path, headers={"Origin": "http://localhost:3101"})
 
         assert response.status_code == 500
         assert response.headers["access-control-allow-origin"] == (

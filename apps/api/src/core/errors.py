@@ -120,9 +120,7 @@ async def http_exception_handler(
     code = _STATUS_TO_CODE.get(exc.status_code)
     if code is None:
         code = (
-            ErrorCode.BAD_REQUEST
-            if exc.status_code < 500
-            else ErrorCode.INTERNAL_ERROR
+            ErrorCode.BAD_REQUEST if exc.status_code < 500 else ErrorCode.INTERNAL_ERROR
         )
     return _error_response(
         request, status=exc.status_code, code=code, headers=exc.headers

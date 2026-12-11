@@ -93,9 +93,7 @@ def test_forwarded_for_header_does_not_forge_audit_ip():
     _add_route(path, handler)
     try:
         with TestClient(app) as client:
-            response = client.post(
-                path, headers={"X-Forwarded-For": "1.2.3.4"}
-            )
+            response = client.post(path, headers={"X-Forwarded-For": "1.2.3.4"})
         assert response.status_code == 200
         with SessionLocal() as session:
             row = session.scalars(select(AuditLog)).one()

@@ -66,9 +66,7 @@ class JsonFormatter(logging.Formatter):
         for key, value in record.__dict__.items():
             if key in _RESERVED_ATTRS or key == "context" or key.startswith("_"):
                 continue
-            payload[key] = (
-                "***" if is_sensitive_field(key) else redact_sensitive(value)
-            )
+            payload[key] = "***" if is_sensitive_field(key) else redact_sensitive(value)
 
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
