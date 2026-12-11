@@ -30,6 +30,7 @@ def test_json_formatter_includes_request_id_and_redacts_fields():
         )
         record.context = {"kind": "auth", "smtp_password": "provider-secret"}
         record.password = "hunter2-top-level"
+        record.private_key = "private-key-material"
         payload = json.loads(JsonFormatter().format(record))
     finally:
         reset_request_context(token)
@@ -39,5 +40,7 @@ def test_json_formatter_includes_request_id_and_redacts_fields():
     assert payload["kind"] == "auth"
     assert payload["smtp_password"] == "***"
     assert payload["password"] == "***"
+    assert payload["private_key"] == "***"
     assert "hunter2" not in json.dumps(payload)
     assert "provider-secret" not in json.dumps(payload)
+    assert "private-key-material" not in json.dumps(payload)

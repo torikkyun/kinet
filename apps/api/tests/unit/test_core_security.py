@@ -28,9 +28,13 @@ def test_encrypted_secret_round_trip():
 def test_sensitive_field_detection():
     assert is_sensitive_field("password")
     assert is_sensitive_field("password_hash")
+    assert is_sensitive_field("passwd")
+    assert is_sensitive_field("pwd")
     assert is_sensitive_field("smtp_password")
     assert is_sensitive_field("reset_token")
     assert is_sensitive_field("client_secret")
+    assert is_sensitive_field("credential")
+    assert is_sensitive_field("private_key")
     assert not is_sensitive_field("title")
 
 
