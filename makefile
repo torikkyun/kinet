@@ -33,7 +33,7 @@ worker-logs:
 
 test:
 	$(COMPOSE_TEST) up -d --wait postgres-test mailpit-test
-	$(COMPOSE_DEV) exec api-dev $(PY) -m pytest -q
+	$(COMPOSE_TEST) run --rm --no-deps api-test $(PY) -m pytest -q
 lint:
 	$(COMPOSE_DEV) exec api-dev /opt/venv/bin/ruff check src tests
 	$(COMPOSE_DEV) exec api-dev /opt/venv/bin/ruff format --check src tests

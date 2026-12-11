@@ -1,4 +1,4 @@
-name: kinet
+name: kinet-test
 
 services:
   postgres-test:
@@ -23,6 +23,24 @@ services:
       timeout: 5s
       retries: 10
       start_period: 5s
+
+  # Separate project from dev so `up`/`down` never touches the dev stack.
+  # `make test` runs pytest through this service on the test network.
+  api-test:
+    build:
+      context: ../apps/api
+      dockerfile: dockerfile.dev
+    command: ["python", "-m", "pytest", "-q"]
+    environment:
+      TEST_DATABASE_URL: postgresql+psycopg://kinet_app:${KINET_APP_PASSWORD:-kinet_app_dev}@postgres-test:5432/${TEST_DATABASE_DB:-kinet_test}
+      TEST_OWNER_DATABASE_URL: postgresql+psycopg://kinet_owner:${KINET_OWNER_PASSWORD:-kinet_owner_dev}@postgres-test:5432/${TEST_DATABASE_DB:-kinet_test}
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+    volumes:
+      - ../apps/api/src:/app/src
+      - ../apps/api/alembic:/app/alembic
+      - ../apps/api/tests:/app/tests
 
   # Different host ports from dev so both stacks can run at once.
   mailpit-test:
