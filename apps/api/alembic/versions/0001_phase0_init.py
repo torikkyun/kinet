@@ -98,7 +98,7 @@ def upgrade() -> None:
     op.execute("GRANT USAGE ON SCHEMA public TO kinet_app;")
     op.execute("REVOKE ALL ON TABLE audit_log FROM kinet_app;")
     op.execute("GRANT SELECT, INSERT ON TABLE audit_log TO kinet_app;")
-    op.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE outbox TO kinet_app;")
+    op.execute("GRANT SELECT, INSERT, UPDATE ON TABLE outbox TO kinet_app;")
 
 
 def downgrade() -> None:
