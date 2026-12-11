@@ -1,0 +1,49 @@
+{
+  "app": {
+    "name": "Kinet",
+    "title": "Kinet"
+  },
+  "nav": {
+    "home": "Home"
+  },
+  "sidebar": {
+    "tagline": "Work management",
+    "workspaceGroup": "Workspace"
+  },
+  "workspaceSwitcher": {
+    "label": "No workspace yet",
+    "hint": "Coming in M1",
+    "tooltip": "Choose a workspace (coming in M1)"
+  },
+  "userMenu": {
+    "signedOut": "Not signed in",
+    "language": "Language",
+    "logout": "Sign out"
+  },
+  "language": {
+    "vi": "Tiếng Việt",
+    "en": "English"
+  },
+  "login": {
+    "title": "Sign in",
+    "description": "Sign in to Kinet",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in…"
+  },
+  "home": {
+    "title": "Phase 0 foundation",
+    "description": "Kinet is ready. Workspaces, work items and other features will arrive in later milestones."
+  },
+  "errors": {
+    "UNAUTHENTICATED": "Your session has ended. Please sign in again.",
+    "FORBIDDEN": "You do not have permission to do this.",
+    "ORIGIN_FORBIDDEN": "The request came from an origin that is not allowed.",
+    "NOT_FOUND": "Resource not found.",
+    "CONFLICT": "The action violates a data constraint.",
+    "VALIDATION_FAILED": "The submitted data is invalid.",
+    "INTERNAL_ERROR": "The server ran into an error. Please try again.",
+    "UNKNOWN": "An unknown error occurred."
+  }
+}
