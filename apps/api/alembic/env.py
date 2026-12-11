@@ -11,7 +11,13 @@ from src.infra.db.base import SQLModel
 # access to the values within the .ini file in use.
 config = context.config
 # Migrations run as kinet_owner; the API and worker connect as kinet_app.
-config.set_main_option("sqlalchemy.url", settings.owner_database_url)
+owner_url = settings.owner_database_url
+if not owner_url:
+    raise RuntimeError(
+        "OWNER_DATABASE_URL is required to run Alembic migrations as kinet_owner. "
+        "Set OWNER_DATABASE_URL in apps/api/.env or in the environment."
+    )
+config.set_main_option("sqlalchemy.url", owner_url)
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically. Keep app loggers alive when Alembic runs

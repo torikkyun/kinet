@@ -10,7 +10,9 @@ class Settings(BaseSettings):
     # The API and the worker connect as `kinet_app`; Alembic and seed-time
     # maintenance use `kinet_owner` via OWNER_DATABASE_URL.
     database_url: str
-    owner_database_url: str
+    # Only Alembic needs the owner credential; API/worker processes should not
+    # carry it in production.
+    owner_database_url: str | None = None
     # Fernet key material for instance secrets (SMTP password). Kept separate
     # from any other secret so it can be rotated on its own.
     secret_key: str
