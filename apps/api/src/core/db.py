@@ -1,5 +1,7 @@
 from collections.abc import Iterator
+from typing import Annotated
 
+from fastapi import Depends
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -29,3 +31,9 @@ def get_session() -> Iterator[Session]:
             raise
     finally:
         session.close()
+
+
+# `scope="function"` makes FastAPI run the commit/rollback *before* the response
+# is sent, so a commit failure becomes a 500 instead of a client-visible 2xx.
+# Every route that touches the database must take `SessionDep`.
+SessionDep = Annotated[Session, Depends(get_session, scope="function")]

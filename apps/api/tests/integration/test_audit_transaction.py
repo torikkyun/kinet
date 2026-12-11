@@ -1,9 +1,10 @@
+import uuid
+
 from fastapi import Depends
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
 
-from src.core.db import SessionLocal, get_session
+from src.core.db import SessionDep, SessionLocal
 from src.core.errors import AppError, ErrorCode
 from src.main import app
 from src.modules.access.deps import Public
@@ -26,10 +27,19 @@ def _audit_count() -> int:
         return session.scalar(select(func.count()).select_from(AuditLog))
 
 
+def _duplicate_id_audit(duplicate):
+    return AuditLog(
+        id=duplicate,
+        resource_type="test_resource",
+        action="create",
+        changes={},
+    )
+
+
 def test_failed_request_leaves_no_audit_row():
     path = "/_test/audit-then-fail"
 
-    def handler(session: Session = Depends(get_session)):
+    def handler(session: SessionDep):
         record(
             session,
             "test_resource",
@@ -51,10 +61,32 @@ def test_failed_request_leaves_no_audit_row():
         _drop_route(path)
 
 
+def test_commit_failure_returns_500_and_leaves_no_audit_row():
+    path = "/_test/audit-commit-fail"
+    duplicate = uuid.uuid7()
+
+    def handler(session: SessionDep):
+        # The unique primary key is only enforced when get_session commits, which
+        # scope="function" now does before the response is sent.
+        session.add(_duplicate_id_audit(duplicate))
+        session.add(_duplicate_id_audit(duplicate))
+        return {"ok": True}
+
+    _add_route(path, handler)
+    try:
+        with TestClient(app, raise_server_exceptions=False) as client:
+            response = client.post(path)
+        assert response.status_code == 500
+        assert response.json()["error"]["code"] == "INTERNAL_ERROR"
+        assert _audit_count() == 0
+    finally:
+        _drop_route(path)
+
+
 def test_successful_request_commits_one_audit_row():
     path = "/_test/audit-ok"
 
-    def handler(session: Session = Depends(get_session)):
+    def handler(session: SessionDep):
         record(
             session,
             "test_resource",
