@@ -15,7 +15,7 @@ make fmt                   # ruff format
 make contract              # sinh docs/openapi.json + apps/web/src/api/schema.gen.ts
 make migration-new message="..."
 make migration-up
-make seed                  # godmode đầu tiên từ env, dữ liệu nền; idempotent
+make seed                  # dữ liệu nền (catalog, template mặc định); idempotent
 ```
 
 ## Stack
