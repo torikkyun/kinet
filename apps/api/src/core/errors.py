@@ -1,0 +1,124 @@
+import logging
+from enum import StrEnum
+from typing import Any, Mapping
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from src.core.context import REQUEST_ID_HEADER, current_request_id, new_request_id
+
+logger = logging.getLogger(__name__)
+
+
+class ErrorCode(StrEnum):
+    """Codes from docs/api-contract.md. Modules add their own codes here."""
+
+    UNAUTHENTICATED = "UNAUTHENTICATED"
+    FORBIDDEN = "FORBIDDEN"
+    ORIGIN_FORBIDDEN = "ORIGIN_FORBIDDEN"
+    NOT_FOUND = "NOT_FOUND"
+    CONFLICT = "CONFLICT"
+    VALIDATION_FAILED = "VALIDATION_FAILED"
+    INTERNAL_ERROR = "INTERNAL_ERROR"
+
+
+_DEFAULT_STATUS = {
+    ErrorCode.UNAUTHENTICATED: 401,
+    ErrorCode.FORBIDDEN: 403,
+    ErrorCode.ORIGIN_FORBIDDEN: 403,
+    ErrorCode.NOT_FOUND: 404,
+    ErrorCode.CONFLICT: 409,
+    ErrorCode.VALIDATION_FAILED: 422,
+    ErrorCode.INTERNAL_ERROR: 500,
+}
+
+_STATUS_TO_CODE = {
+    401: ErrorCode.UNAUTHENTICATED,
+    403: ErrorCode.FORBIDDEN,
+    404: ErrorCode.NOT_FOUND,
+    409: ErrorCode.CONFLICT,
+    422: ErrorCode.VALIDATION_FAILED,
+}
+
+
+class AppError(Exception):
+    def __init__(
+        self,
+        code: ErrorCode,
+        status: int | None = None,
+        params: Mapping[str, Any] | None = None,
+    ) -> None:
+        super().__init__(code.value)
+        self.code = code
+        self.status = status if status is not None else _DEFAULT_STATUS[code]
+        self.params = dict(params or {})
+
+
+def request_id_from(request: Request) -> str:
+    return (
+        getattr(request.state, "request_id", None)
+        or current_request_id()
+        or new_request_id()
+    )
+
+
+def _error_response(
+    request: Request,
+    *,
+    status: int,
+    code: ErrorCode,
+    params: Mapping[str, Any] | None = None,
+) -> JSONResponse:
+    request_id = request_id_from(request)
+    return JSONResponse(
+        status_code=status,
+        content={
+            "error": {
+                "code": code.value,
+                "params": dict(params or {}),
+                "request_id": request_id,
+            }
+        },
+        headers={REQUEST_ID_HEADER: request_id},
+    )
+
+
+async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
+    return _error_response(request, status=exc.status, code=exc.code, params=exc.params)
+
+
+async def validation_error_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    errors = [
+        {"loc": list(error.get("loc", ())), "type": str(error.get("type", ""))}
+        for error in exc.errors()
+    ]
+    return _error_response(
+        request,
+        status=422,
+        code=ErrorCode.VALIDATION_FAILED,
+        params={"errors": errors},
+    )
+
+
+async def http_exception_handler(
+    request: Request, exc: StarletteHTTPException
+) -> JSONResponse:
+    code = _STATUS_TO_CODE.get(exc.status_code, ErrorCode.INTERNAL_ERROR)
+    return _error_response(request, status=exc.status_code, code=code)
+
+
+async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    # Log the detail, never return it.
+    logger.exception("unhandled error", exc_info=exc)
+    return _error_response(request, status=500, code=ErrorCode.INTERNAL_ERROR)
+
+
+def register_exception_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(AppError, app_error_handler)
+    app.add_exception_handler(RequestValidationError, validation_error_handler)
+    app.add_exception_handler(StarletteHTTPException, http_exception_handler)
+    app.add_exception_handler(Exception, unhandled_exception_handler)
