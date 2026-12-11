@@ -1,4 +1,4 @@
-name: open-project
+name: kinet-test
 
 services:
   postgres-test:
@@ -6,16 +6,48 @@ services:
     environment:
       POSTGRES_USER: ${DATABASE_USER:-postgres}
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-thisisapassword}
-      POSTGRES_DB: ${TEST_DATABASE_DB:-open_project_test}
+      POSTGRES_DB: ${TEST_DATABASE_DB:-kinet_test}
+      KINET_OWNER_PASSWORD: ${KINET_OWNER_PASSWORD:-kinet_owner_dev}
+      KINET_APP_PASSWORD: ${KINET_APP_PASSWORD:-kinet_app_dev}
     ports:
       - "127.0.0.1:5434:5432"
+    volumes:
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
         [
           "CMD-SHELL",
-          "pg_isready -U ${DATABASE_USER:-postgres} -d ${TEST_DATABASE_DB:-open_project_test}",
+          "pg_isready -U ${DATABASE_USER:-postgres} -d ${TEST_DATABASE_DB:-kinet_test}",
         ]
       interval: 5s
       timeout: 5s
       retries: 10
       start_period: 5s
+
+  # Separate project from dev so `up`/`down` never touches the dev stack.
+  # `make test` runs pytest through this service on the test network.
+  api-test:
+    build:
+      context: ../apps/api
+      dockerfile: dockerfile.dev
+    command: ["python", "-m", "pytest", "-q"]
+    environment:
+      TEST_DATABASE_URL: postgresql+psycopg://kinet_app:${KINET_APP_PASSWORD:-kinet_app_dev}@postgres-test:5432/${TEST_DATABASE_DB:-kinet_test}
+      TEST_OWNER_DATABASE_URL: postgresql+psycopg://kinet_owner:${KINET_OWNER_PASSWORD:-kinet_owner_dev}@postgres-test:5432/${TEST_DATABASE_DB:-kinet_test}
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+    volumes:
+      - ../apps/api/src:/app/src
+      - ../apps/api/alembic:/app/alembic
+      - ../apps/api/tests:/app/tests
+
+  # Different host ports from dev so both stacks can run at once.
+  mailpit-test:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:8026:8025"
+      - "127.0.0.1:1026:1025"
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"

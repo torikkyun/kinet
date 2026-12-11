@@ -1,4 +1,4 @@
-name: open-project
+name: kinet
 
 services:
   postgres-dev:
@@ -6,14 +6,17 @@ services:
     environment:
       POSTGRES_USER: ${DATABASE_USER:-postgres}
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-thisisapassword}
-      POSTGRES_DB: ${DATABASE_DB:-open_project}
+      POSTGRES_DB: ${DATABASE_DB:-kinet}
+      KINET_OWNER_PASSWORD: ${KINET_OWNER_PASSWORD:-kinet_owner_dev}
+      KINET_APP_PASSWORD: ${KINET_APP_PASSWORD:-kinet_app_dev}
     volumes:
       - postgres-dev-data:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
         [
           "CMD-SHELL",
-          "pg_isready -U ${DATABASE_USER:-postgres} -d ${DATABASE_DB:-open_project}",
+          "pg_isready -U ${DATABASE_USER:-postgres} -d ${DATABASE_DB:-kinet}",
         ]
       interval: 5s
       timeout: 5s
@@ -35,7 +38,11 @@ services:
     env_file:
       - ../apps/api/.env
     environment:
-      TEST_DATABASE_URL: postgresql+psycopg://${DATABASE_USER:-postgres}:${DATABASE_PASSWORD:-thisisapassword}@postgres-test:5432/${TEST_DATABASE_DB:-open_project_test}
+      TEST_DATABASE_URL: postgresql+psycopg://kinet_app:${KINET_APP_PASSWORD:-kinet_app_dev}@postgres-test:5432/${TEST_DATABASE_DB:-kinet_test}
+      TEST_OWNER_DATABASE_URL: postgresql+psycopg://kinet_owner:${KINET_OWNER_PASSWORD:-kinet_owner_dev}@postgres-test:5432/${TEST_DATABASE_DB:-kinet_test}
+      # Only trust X-Forwarded-* from these peers. Dev has no proxy, so only
+      # loopback is trusted; prod sets this to Caddy's address.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
     ports:
       - "8000:8000"
     depends_on:
@@ -45,6 +52,28 @@ services:
       - ../apps/api/src:/app/src
       - ../apps/api/alembic:/app/alembic
       - ../apps/api/tests:/app/tests
+
+  worker-dev:
+    build:
+      context: ../apps/api
+      dockerfile: dockerfile.dev
+    command: ["python", "-m", "src.worker"]
+    env_file:
+      - ../apps/api/.env
+    depends_on:
+      postgres-dev:
+        condition: service_healthy
+    volumes:
+      - ../apps/api/src:/app/src
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
 
   web-dev:
     build:

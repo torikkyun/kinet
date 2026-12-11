@@ -9,7 +9,6 @@ dependencies = [
     "sqlmodel>=0.0.50",
     "alembic>=1.20.1",
     "pydantic-settings>=2.13",
-    "pyjwt>=2.10",
     "cryptography>=46",
     "psycopg[binary]>=3.2",
 ]
@@ -26,7 +25,7 @@ pythonpath = ["."]
 testpaths = ["tests"]
 
 [tool.ruff]
-target-version = "py312"
+target-version = "py314"
 line-length = 88
 indent-width = 4
 
@@ -64,7 +63,7 @@ exclude = [
 select = ["E4", "E7", "E9", "F", "I"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["app"]
+known-first-party = ["src"]
 
 [tool.ruff.format]
 quote-style = "double"

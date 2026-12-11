@@ -2,17 +2,20 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from src.core.config import settings
-from src.modules.audit.router import router as audit_router
-from src.modules.auth.router import router as auth_router
-from src.modules.email.router import router as email_router
-from src.modules.projects.router import router as projects_router
-from src.modules.roles.router import router as roles_router
-from src.modules.storage.router import router as storage_router
-from src.modules.users.router import router as users_router
+from src.core.context import RequestContextMiddleware
+from src.core.errors import UnhandledErrorMiddleware, register_exception_handlers
+from src.core.logging import configure_logging
+from src.modules.health.router import router as health_router
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Project Manager API")
+    configure_logging(settings.log_level)
+    app = FastAPI(title="Kinet API")
+
+    # Added in this order so execution is CORS -> RequestContext -> UnhandledError
+    # -> app: a 500 still gets CORS headers, X-Request-Id, and a request-id log.
+    app.add_middleware(UnhandledErrorMiddleware)
+    app.add_middleware(RequestContextMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -20,16 +23,8 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    for router in (
-        auth_router,
-        users_router,
-        roles_router,
-        projects_router,
-        storage_router,
-        email_router,
-        audit_router,
-    ):
-        app.include_router(router)
+    register_exception_handlers(app)
+    app.include_router(health_router)
     return app
 
 
