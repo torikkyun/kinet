@@ -70,8 +70,20 @@ def _schema(owner_engine):
 @pytest.fixture(autouse=True)
 def _clean_tables(owner_engine, _schema):
     yield
+    # audit_log has a BEFORE TRUNCATE trigger, so disable it only around the
+    # test cleanup and always re-enable it afterwards.
     with owner_engine.begin() as connection:
-        connection.execute(text("TRUNCATE TABLE audit_log, outbox"))
+        connection.execute(
+            text("ALTER TABLE audit_log DISABLE TRIGGER audit_log_forbid_truncate")
+        )
+    try:
+        with owner_engine.begin() as connection:
+            connection.execute(text("TRUNCATE TABLE audit_log, outbox"))
+    finally:
+        with owner_engine.begin() as connection:
+            connection.execute(
+                text("ALTER TABLE audit_log ENABLE TRIGGER audit_log_forbid_truncate")
+            )
 
 
 @pytest.fixture()

@@ -45,6 +45,19 @@ def test_kinet_app_cannot_update_or_delete_audit_log(owner_engine, app_engine):
     assert action == "create"
 
 
+def test_kinet_app_cannot_truncate_audit_log(app_engine):
+    with pytest.raises(DBAPIError):
+        with app_engine.begin() as connection:
+            connection.execute(text("TRUNCATE audit_log"))
+
+
+def test_trigger_blocks_owner_truncate(owner_engine):
+    with pytest.raises(DBAPIError) as truncate_error:
+        with owner_engine.begin() as connection:
+            connection.execute(text("TRUNCATE audit_log"))
+    assert "append-only" in str(truncate_error.value)
+
+
 def test_trigger_blocks_owner_update_and_delete(owner_engine):
     row_id = _insert_audit_row(owner_engine)
 

@@ -84,6 +84,14 @@ def upgrade() -> None:
         EXECUTE FUNCTION kinet_forbid_audit_log_mutation();
         """
     )
+    op.execute(
+        """
+        CREATE TRIGGER audit_log_forbid_truncate
+        BEFORE TRUNCATE ON audit_log
+        FOR EACH STATEMENT
+        EXECUTE FUNCTION kinet_forbid_audit_log_mutation();
+        """
+    )
 
     # kinet_app is the API/worker role. It may read and append audit rows but
     # never change or remove them; outbox rows are fully writable.
@@ -94,6 +102,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute("DROP TRIGGER IF EXISTS audit_log_forbid_truncate ON audit_log;")
     op.execute("DROP TRIGGER IF EXISTS audit_log_forbid_mutation ON audit_log;")
     op.execute("DROP FUNCTION IF EXISTS kinet_forbid_audit_log_mutation();")
     op.drop_index("ix_outbox_next_attempt_at", table_name="outbox")
