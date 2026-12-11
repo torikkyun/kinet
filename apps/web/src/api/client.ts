@@ -1,5 +1,4 @@
 const API_PATH = "/api/v1"
-const DEFAULT_API_URL = "http://localhost:8000"
 
 export const UNAUTHORIZED_EVENT = "kinet:unauthorized"
 
@@ -27,8 +26,8 @@ export class ApiError extends Error {
 }
 
 function apiBase(): string {
-  const configured = import.meta.env.VITE_API_URL
-  const base = configured?.replace(/\/+$/, "") ?? DEFAULT_API_URL
+  // Không cấu hình VITE_API_URL thì gọi cùng origin (prod qua Caddy: /api → API).
+  const base = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "")
   return `${base}${API_PATH}`
 }
 

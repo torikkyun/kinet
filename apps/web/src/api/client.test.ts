@@ -36,6 +36,16 @@ describe("api client", () => {
     expect(headers.get("content-type")).toBeNull()
   })
 
+  it("dùng base cùng origin khi không cấu hình VITE_API_URL", async () => {
+    vi.stubEnv("VITE_API_URL", "")
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { status: "ok" }))
+    vi.stubGlobal("fetch", fetchMock)
+
+    await api("/health")
+
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/health")
+  })
+
   it("gắn content-type JSON khi có body", async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, {}))
     vi.stubGlobal("fetch", fetchMock)
