@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from src.core.context import REQUEST_ID_HEADER, current_request_id, new_request_id
 
@@ -112,9 +113,47 @@ async def http_exception_handler(
 
 
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    # Log the detail, never return it.
-    logger.exception("unhandled error", exc_info=exc)
+    # Log the detail, never return it. The context copy is explicit because the
+    # contextvar may already be reset when ServerErrorMiddleware runs.
+    logger.exception(
+        "unhandled error",
+        exc_info=exc,
+        extra={"context": {"request_id": request_id_from(request)}},
+    )
     return _error_response(request, status=500, code=ErrorCode.INTERNAL_ERROR)
+
+
+class UnhandledErrorMiddleware:
+    """Catch unexpected errors inside CORS and RequestContextMiddleware.
+
+    Without this layer Starlette's ServerErrorMiddleware handles them outside
+    both, so the response loses CORS headers and the log loses the request id.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        request = Request(scope, receive)
+        response_started = False
+
+        async def send_wrapper(message: Message) -> None:
+            nonlocal response_started
+            if message["type"] == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_wrapper)
+        except Exception as exc:
+            if response_started:
+                raise
+            response = await unhandled_exception_handler(request, exc)
+            await response(scope, receive, send)
 
 
 def register_exception_handlers(app: FastAPI) -> None:
