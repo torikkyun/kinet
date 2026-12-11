@@ -1,13 +1,9 @@
 import { api } from "@/api/client"
-import type { LoginResponse, Me } from "@/api/types"
 
+// TODO(M1): chốt shape response (user + session) khi API đăng nhập thật có.
 export function login(email: string, password: string) {
-  return api<LoginResponse>("/auth/login", {
+  return api<unknown>("/auth/login", {
     method: "POST",
     body: JSON.stringify({ email, password }),
   })
-}
-
-export function getMe() {
-  return api<Me>("/auth/me")
 }

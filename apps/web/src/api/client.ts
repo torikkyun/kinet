@@ -1,40 +1,97 @@
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000"
-const TOKEN_KEY = "pm_token"
+const API_PATH = "/api/v1"
+const DEFAULT_API_URL = "http://localhost:8000"
+
+export const UNAUTHORIZED_EVENT = "kinet:unauthorized"
+
+export type ApiErrorParams = Record<string, unknown> | null
 
 export class ApiError extends Error {
+  readonly status: number
+  readonly code: string
+  readonly params: ApiErrorParams
+  readonly requestId: string | null
+
   constructor(
-    public status: number,
-    message: string
+    status: number,
+    code: string,
+    params: ApiErrorParams = null,
+    requestId: string | null = null
   ) {
-    super(message)
+    super(code)
+    this.name = "ApiError"
+    this.status = status
+    this.code = code
+    this.params = params
+    this.requestId = requestId
   }
 }
 
-export function getToken(): string | null {
-  return typeof window === "undefined" ? null : localStorage.getItem(TOKEN_KEY)
+function apiBase(): string {
+  const configured = import.meta.env.VITE_API_URL
+  const base = configured?.replace(/\/+$/, "") ?? DEFAULT_API_URL
+  return `${base}${API_PATH}`
 }
 
-export function setToken(token: string | null): void {
+const FALLBACK_CODES: Record<number, string> = {
+  401: "UNAUTHENTICATED",
+  403: "FORBIDDEN",
+  404: "NOT_FOUND",
+  409: "CONFLICT",
+  422: "VALIDATION_FAILED",
+}
+
+function fallbackCode(status: number): string {
+  if (FALLBACK_CODES[status]) return FALLBACK_CODES[status]
+  return status >= 500 ? "INTERNAL_ERROR" : "UNKNOWN"
+}
+
+type ErrorPayload = {
+  code?: unknown
+  params?: unknown
+  request_id?: unknown
+}
+
+function readErrorPayload(body: unknown): ErrorPayload | null {
+  if (!body || typeof body !== "object" || !("error" in body)) return null
+  const error = (body as { error?: unknown }).error
+  return error && typeof error === "object" ? (error as ErrorPayload) : null
+}
+
+function notifyUnauthorized(code: string) {
   if (typeof window === "undefined") return
-  if (token) localStorage.setItem(TOKEN_KEY, token)
-  else localStorage.removeItem(TOKEN_KEY)
+  window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT, { detail: { code } }))
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = getToken()
-  const response = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: {
-      "content-type": "application/json",
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-      ...init.headers,
-    },
-  })
-  if (response.status === 204) return undefined as T
-  const body = await response.json().catch(() => null)
-  if (!response.ok) {
-    const detail = body?.detail
-    throw new ApiError(response.status, typeof detail === "string" ? detail : "Yêu cầu thất bại")
+  const headers = new Headers(init.headers)
+  if (init.body !== undefined && !headers.has("content-type")) {
+    headers.set("content-type", "application/json")
   }
+
+  const response = await fetch(`${apiBase()}${path}`, {
+    ...init,
+    credentials: "include",
+    headers,
+  })
+
+  if (response.status === 204) return undefined as T
+
+  const body = (await response.json().catch(() => null)) as unknown
+
+  if (!response.ok) {
+    const payload = readErrorPayload(body)
+    const code = typeof payload?.code === "string" && payload.code ? payload.code : fallbackCode(response.status)
+    const params =
+      payload?.params && typeof payload.params === "object"
+        ? (payload.params as Record<string, unknown>)
+        : null
+    const requestId = typeof payload?.request_id === "string" ? payload.request_id : null
+
+    // TODO(M1): listener trong __root chuyển về /login khi nhận sự kiện này.
+    if (response.status === 401) notifyUnauthorized(code)
+
+    throw new ApiError(response.status, code, params, requestId)
+  }
+
   return body as T
 }

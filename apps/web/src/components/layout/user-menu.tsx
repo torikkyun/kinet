@@ -1,8 +1,8 @@
 import { useNavigate } from "@tanstack/react-router"
-import { ChevronsUpDownIcon, LogOutIcon, ShieldCheckIcon } from "lucide-react"
+import { ChevronsUpDownIcon, LogOutIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
-import { setToken } from "@/api/client"
-import type { Me } from "@/api/types"
+import { isLanguage, setLanguage } from "@/lib/i18n"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -10,19 +10,23 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar"
 
-export function UserMenu({ me }: { me: Me }) {
+// TODO(M1): đọc user từ useMe; đăng xuất gọi API và xử lý locale theo User.locale.
+export function UserMenu() {
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const { isMobile } = useSidebar()
-  const name = me.full_name || me.email
-  const initials = name.slice(0, 2).toUpperCase()
 
   function logout() {
-    setToken(null)
     navigate({ to: "/login" })
   }
 
@@ -39,11 +43,11 @@ export function UserMenu({ me }: { me: Me }) {
             }
           >
             <Avatar>
-              <AvatarFallback>{initials}</AvatarFallback>
+              <AvatarFallback>KN</AvatarFallback>
             </Avatar>
             <div className="grid flex-1 text-left text-sm leading-tight">
-              <span className="truncate font-medium">{name}</span>
-              <span className="truncate text-xs text-muted-foreground">{me.email}</span>
+              <span className="truncate font-medium">{t("userMenu.signedOut")}</span>
+              <span className="truncate text-xs text-muted-foreground">{t("app.name")}</span>
             </div>
             <ChevronsUpDownIcon className="ml-auto" />
           </DropdownMenuTrigger>
@@ -57,26 +61,35 @@ export function UserMenu({ me }: { me: Me }) {
               <DropdownMenuLabel className="p-0 font-normal">
                 <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
                   <Avatar>
-                    <AvatarFallback>{initials}</AvatarFallback>
+                    <AvatarFallback>KN</AvatarFallback>
                   </Avatar>
                   <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-medium">{name}</span>
-                    <span className="truncate text-xs text-muted-foreground">{me.email}</span>
+                    <span className="truncate font-medium">{t("userMenu.signedOut")}</span>
+                    <span className="truncate text-xs text-muted-foreground">{t("app.name")}</span>
                   </div>
                 </div>
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>{t("userMenu.language")}</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                <DropdownMenuRadioGroup
+                  value={i18n.language}
+                  onValueChange={(value) => {
+                    if (isLanguage(value)) setLanguage(value)
+                  }}
+                >
+                  <DropdownMenuRadioItem value="vi">{t("language.vi")}</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="en">{t("language.en")}</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              {me.app_role === "superadmin" && (
-                <DropdownMenuItem onClick={() => navigate({ to: "/god/users" })}>
-                  <ShieldCheckIcon />
-                  God mode
-                </DropdownMenuItem>
-              )}
               <DropdownMenuItem onClick={logout}>
                 <LogOutIcon />
-                Đăng xuất
+                {t("userMenu.logout")}
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>

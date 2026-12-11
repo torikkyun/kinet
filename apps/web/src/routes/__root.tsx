@@ -1,6 +1,10 @@
-import type { ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { Outlet, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router"
+import { QueryClientProvider } from "@tanstack/react-query"
+import { useTranslation } from "react-i18next"
 
+import { i18n, applyStoredLanguage } from "@/lib/i18n"
+import { createQueryClient } from "@/lib/query-client"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import appCss from "@/assets/styles/globals.css?url"
 
@@ -9,7 +13,7 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Project Manager" },
+      { title: i18n.t("app.title") },
     ],
     links: [{ rel: "stylesheet", href: appCss }],
   }),
@@ -17,18 +21,29 @@ export const Route = createRootRoute({
 })
 
 function RootComponent() {
+  const [queryClient] = useState(createQueryClient)
+
+  useEffect(() => {
+    // Ngôn ngữ đã lưu được áp sau khi hydrate để HTML server luôn khớp lần đầu.
+    applyStoredLanguage()
+  }, [])
+
   return (
     <RootDocument>
-      <TooltipProvider>
-        <Outlet />
-      </TooltipProvider>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <Outlet />
+        </TooltipProvider>
+      </QueryClientProvider>
     </RootDocument>
   )
 }
 
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
+  const { i18n: instance } = useTranslation()
+
   return (
-    <html lang="vi">
+    <html lang={instance.language}>
       <head>
         <HeadContent />
       </head>

@@ -12,15 +12,6 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
-import { Route as AppGodRouteRouteImport } from './routes/_app/god/route'
-import { Route as AppGodIndexRouteImport } from './routes/_app/god/index'
-import { Route as AppGodAuditLogRouteImport } from './routes/_app/god/audit-log'
-import { Route as AppGodEmailTemplatesRouteImport } from './routes/_app/god/email-templates'
-import { Route as AppGodIntegrationsRouteImport } from './routes/_app/god/integrations'
-import { Route as AppGodProjectsRouteImport } from './routes/_app/god/projects'
-import { Route as AppGodRolesRouteImport } from './routes/_app/god/roles'
-import { Route as AppGodStorageRouteImport } from './routes/_app/god/storage'
-import { Route as AppGodUsersRouteImport } from './routes/_app/god/users'
 
 const AppRouteRoute = AppRouteRouteImport.update({
   id: '/_app',
@@ -36,132 +27,27 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRouteRoute,
 } as any)
-const AppGodRouteRoute = AppGodRouteRouteImport.update({
-  id: '/god',
-  path: '/god',
-  getParentRoute: () => AppRouteRoute,
-} as any)
-const AppGodIndexRoute = AppGodIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AppGodRouteRoute,
-} as any)
-const AppGodAuditLogRoute = AppGodAuditLogRouteImport.update({
-  id: '/audit-log',
-  path: '/audit-log',
-  getParentRoute: () => AppGodRouteRoute,
-} as any)
-const AppGodEmailTemplatesRoute = AppGodEmailTemplatesRouteImport.update({
-  id: '/email-templates',
-  path: '/email-templates',
-  getParentRoute: () => AppGodRouteRoute,
-} as any)
-const AppGodIntegrationsRoute = AppGodIntegrationsRouteImport.update({
-  id: '/integrations',
-  path: '/integrations',
-  getParentRoute: () => AppGodRouteRoute,
-} as any)
-const AppGodProjectsRoute = AppGodProjectsRouteImport.update({
-  id: '/projects',
-  path: '/projects',
-  getParentRoute: () => AppGodRouteRoute,
-} as any)
-const AppGodRolesRoute = AppGodRolesRouteImport.update({
-  id: '/roles',
-  path: '/roles',
-  getParentRoute: () => AppGodRouteRoute,
-} as any)
-const AppGodStorageRoute = AppGodStorageRouteImport.update({
-  id: '/storage',
-  path: '/storage',
-  getParentRoute: () => AppGodRouteRoute,
-} as any)
-const AppGodUsersRoute = AppGodUsersRouteImport.update({
-  id: '/users',
-  path: '/users',
-  getParentRoute: () => AppGodRouteRoute,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
-  '/god': typeof AppGodRouteRouteWithChildren
-  '/god/audit-log': typeof AppGodAuditLogRoute
-  '/god/email-templates': typeof AppGodEmailTemplatesRoute
-  '/god/integrations': typeof AppGodIntegrationsRoute
-  '/god/projects': typeof AppGodProjectsRoute
-  '/god/roles': typeof AppGodRolesRoute
-  '/god/storage': typeof AppGodStorageRoute
-  '/god/users': typeof AppGodUsersRoute
-  '/god/': typeof AppGodIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/': typeof AppIndexRoute
-  '/god/audit-log': typeof AppGodAuditLogRoute
-  '/god/email-templates': typeof AppGodEmailTemplatesRoute
-  '/god/integrations': typeof AppGodIntegrationsRoute
-  '/god/projects': typeof AppGodProjectsRoute
-  '/god/roles': typeof AppGodRolesRoute
-  '/god/storage': typeof AppGodStorageRoute
-  '/god/users': typeof AppGodUsersRoute
-  '/god': typeof AppGodIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteRouteWithChildren
   '/login': typeof LoginRoute
-  '/_app/god': typeof AppGodRouteRouteWithChildren
   '/_app/': typeof AppIndexRoute
-  '/_app/god/audit-log': typeof AppGodAuditLogRoute
-  '/_app/god/email-templates': typeof AppGodEmailTemplatesRoute
-  '/_app/god/integrations': typeof AppGodIntegrationsRoute
-  '/_app/god/projects': typeof AppGodProjectsRoute
-  '/_app/god/roles': typeof AppGodRolesRoute
-  '/_app/god/storage': typeof AppGodStorageRoute
-  '/_app/god/users': typeof AppGodUsersRoute
-  '/_app/god/': typeof AppGodIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths:
-    | '/'
-    | '/login'
-    | '/god'
-    | '/god/audit-log'
-    | '/god/email-templates'
-    | '/god/integrations'
-    | '/god/projects'
-    | '/god/roles'
-    | '/god/storage'
-    | '/god/users'
-    | '/god/'
+  fullPaths: '/' | '/login'
   fileRoutesByTo: FileRoutesByTo
-  to:
-    | '/login'
-    | '/'
-    | '/god/audit-log'
-    | '/god/email-templates'
-    | '/god/integrations'
-    | '/god/projects'
-    | '/god/roles'
-    | '/god/storage'
-    | '/god/users'
-    | '/god'
-  id:
-    | '__root__'
-    | '/_app'
-    | '/login'
-    | '/_app/god'
-    | '/_app/'
-    | '/_app/god/audit-log'
-    | '/_app/god/email-templates'
-    | '/_app/god/integrations'
-    | '/_app/god/projects'
-    | '/_app/god/roles'
-    | '/_app/god/storage'
-    | '/_app/god/users'
-    | '/_app/god/'
+  to: '/login' | '/'
+  id: '__root__' | '/_app' | '/login' | '/_app/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -192,105 +78,14 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
-    '/_app/god': {
-      id: '/_app/god'
-      path: '/god'
-      fullPath: '/god'
-      preLoaderRoute: typeof AppGodRouteRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
-    '/_app/god/': {
-      id: '/_app/god/'
-      path: '/'
-      fullPath: '/god/'
-      preLoaderRoute: typeof AppGodIndexRouteImport
-      parentRoute: typeof AppGodRouteRoute
-    }
-    '/_app/god/audit-log': {
-      id: '/_app/god/audit-log'
-      path: '/audit-log'
-      fullPath: '/god/audit-log'
-      preLoaderRoute: typeof AppGodAuditLogRouteImport
-      parentRoute: typeof AppGodRouteRoute
-    }
-    '/_app/god/email-templates': {
-      id: '/_app/god/email-templates'
-      path: '/email-templates'
-      fullPath: '/god/email-templates'
-      preLoaderRoute: typeof AppGodEmailTemplatesRouteImport
-      parentRoute: typeof AppGodRouteRoute
-    }
-    '/_app/god/integrations': {
-      id: '/_app/god/integrations'
-      path: '/integrations'
-      fullPath: '/god/integrations'
-      preLoaderRoute: typeof AppGodIntegrationsRouteImport
-      parentRoute: typeof AppGodRouteRoute
-    }
-    '/_app/god/projects': {
-      id: '/_app/god/projects'
-      path: '/projects'
-      fullPath: '/god/projects'
-      preLoaderRoute: typeof AppGodProjectsRouteImport
-      parentRoute: typeof AppGodRouteRoute
-    }
-    '/_app/god/roles': {
-      id: '/_app/god/roles'
-      path: '/roles'
-      fullPath: '/god/roles'
-      preLoaderRoute: typeof AppGodRolesRouteImport
-      parentRoute: typeof AppGodRouteRoute
-    }
-    '/_app/god/storage': {
-      id: '/_app/god/storage'
-      path: '/storage'
-      fullPath: '/god/storage'
-      preLoaderRoute: typeof AppGodStorageRouteImport
-      parentRoute: typeof AppGodRouteRoute
-    }
-    '/_app/god/users': {
-      id: '/_app/god/users'
-      path: '/users'
-      fullPath: '/god/users'
-      preLoaderRoute: typeof AppGodUsersRouteImport
-      parentRoute: typeof AppGodRouteRoute
-    }
   }
 }
 
-interface AppGodRouteRouteChildren {
-  AppGodAuditLogRoute: typeof AppGodAuditLogRoute
-  AppGodEmailTemplatesRoute: typeof AppGodEmailTemplatesRoute
-  AppGodIntegrationsRoute: typeof AppGodIntegrationsRoute
-  AppGodProjectsRoute: typeof AppGodProjectsRoute
-  AppGodRolesRoute: typeof AppGodRolesRoute
-  AppGodStorageRoute: typeof AppGodStorageRoute
-  AppGodUsersRoute: typeof AppGodUsersRoute
-  AppGodIndexRoute: typeof AppGodIndexRoute
-}
-
-const AppGodRouteRouteChildren: AppGodRouteRouteChildren = {
-  AppGodAuditLogRoute: AppGodAuditLogRoute,
-  AppGodEmailTemplatesRoute: AppGodEmailTemplatesRoute,
-  AppGodIntegrationsRoute: AppGodIntegrationsRoute,
-  AppGodProjectsRoute: AppGodProjectsRoute,
-  AppGodRolesRoute: AppGodRolesRoute,
-  AppGodStorageRoute: AppGodStorageRoute,
-  AppGodUsersRoute: AppGodUsersRoute,
-  AppGodIndexRoute: AppGodIndexRoute,
-}
-
-const AppGodRouteRouteWithChildren = AppGodRouteRoute._addFileChildren(
-  AppGodRouteRouteChildren,
-)
-
 interface AppRouteRouteChildren {
-  AppGodRouteRoute: typeof AppGodRouteRouteWithChildren
   AppIndexRoute: typeof AppIndexRoute
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
-  AppGodRouteRoute: AppGodRouteRouteWithChildren,
   AppIndexRoute: AppIndexRoute,
 }
 

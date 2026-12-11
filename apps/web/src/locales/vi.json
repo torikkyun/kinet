@@ -1,0 +1,49 @@
+{
+  "app": {
+    "name": "Kinet",
+    "title": "Kinet"
+  },
+  "nav": {
+    "home": "Trang chủ"
+  },
+  "sidebar": {
+    "tagline": "Quản lý công việc",
+    "workspaceGroup": "Không gian làm việc"
+  },
+  "workspaceSwitcher": {
+    "label": "Chưa có workspace",
+    "hint": "Sẽ có ở M1",
+    "tooltip": "Chọn workspace (sẽ có ở M1)"
+  },
+  "userMenu": {
+    "signedOut": "Chưa đăng nhập",
+    "language": "Ngôn ngữ",
+    "logout": "Đăng xuất"
+  },
+  "language": {
+    "vi": "Tiếng Việt",
+    "en": "English"
+  },
+  "login": {
+    "title": "Đăng nhập",
+    "description": "Đăng nhập vào Kinet",
+    "email": "Email",
+    "password": "Mật khẩu",
+    "submit": "Đăng nhập",
+    "submitting": "Đang đăng nhập…"
+  },
+  "home": {
+    "title": "Nền móng Phase 0",
+    "description": "Kinet đã sẵn sàng. Workspace, work item và các tính năng khác sẽ xuất hiện ở các milestone sau."
+  },
+  "errors": {
+    "UNAUTHENTICATED": "Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.",
+    "FORBIDDEN": "Bạn không có quyền thực hiện thao tác này.",
+    "ORIGIN_FORBIDDEN": "Yêu cầu đến từ nguồn không được phép.",
+    "NOT_FOUND": "Không tìm thấy tài nguyên.",
+    "CONFLICT": "Thao tác vi phạm ràng buộc dữ liệu.",
+    "VALIDATION_FAILED": "Dữ liệu nhập không hợp lệ.",
+    "INTERNAL_ERROR": "Máy chủ gặp lỗi. Vui lòng thử lại.",
+    "UNKNOWN": "Đã xảy ra lỗi không xác định."
+  }
+}
