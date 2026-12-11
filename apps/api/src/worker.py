@@ -54,17 +54,25 @@ def process_once(
     now: datetime | None = None,
     batch_size: int = BATCH_SIZE,
 ) -> int:
-    """Claim and run one batch of due jobs, then commit. Returns jobs processed."""
-    moment = now if now is not None else datetime.now(UTC)
-    jobs = session.scalars(
-        select(Outbox)
-        .where(Outbox.status == "pending", Outbox.next_attempt_at <= moment)
-        .order_by(Outbox.next_attempt_at)
-        .limit(batch_size)
-        .with_for_update(skip_locked=True)
-    ).all()
+    """Claim and run up to `batch_size` due jobs, one transaction per job.
 
-    for job in jobs:
+    Delivery is at-least-once: a job may run again if the worker dies between
+    the handler side effect and the commit. Every handler must be idempotent
+    (M1 email handlers included).
+    """
+    moment = now if now is not None else datetime.now(UTC)
+    processed = 0
+    for _ in range(batch_size):
+        job = session.scalars(
+            select(Outbox)
+            .where(Outbox.status == "pending", Outbox.next_attempt_at <= moment)
+            .order_by(Outbox.next_attempt_at)
+            .limit(1)
+            .with_for_update(skip_locked=True)
+        ).first()
+        if job is None:
+            break
+
         job.attempts += 1
         handler = _handlers.get(job.kind)
         try:
@@ -96,8 +104,13 @@ def process_once(
                 extra={"context": {"outbox_id": str(job.id), "kind": job.kind}},
             )
 
-    session.commit()
-    return len(jobs)
+        try:
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
+        processed += 1
+    return processed
 
 
 def run_forever(interval: float = POLL_INTERVAL_SECONDS) -> None:
