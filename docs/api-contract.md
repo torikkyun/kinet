@@ -36,10 +36,12 @@ File này giữ quy ước, mã lỗi và luật nghiệp vụ mà OpenAPI khôn
 
 | Status | code | Khi nào |
 | --- | --- | --- |
+| 400 | `BAD_REQUEST` | Request sai dạng mà không thuộc lỗi khác |
 | 401 | `UNAUTHENTICATED` | Thiếu, sai hoặc hết session |
 | 403 | `FORBIDDEN` | Đọc được nhưng không được thao tác |
 | 403 | `ORIGIN_FORBIDDEN` | Mutation từ origin không cho phép |
 | 404 | `NOT_FOUND` | Không tồn tại hoặc không có quyền read |
+| 405 | `METHOD_NOT_ALLOWED` | Sai method; có header `Allow` |
 | 409 | `CONFLICT` | Vi phạm luật nghiệp vụ chung (module thêm code riêng) |
 | 422 | `VALIDATION_FAILED` | Input sai; `params.errors: [{"loc": [...], "type": "..."}]` |
 | 500 | `INTERNAL_ERROR` | Lỗi không lường trước |

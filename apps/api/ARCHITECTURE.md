@@ -42,9 +42,14 @@ apps/api/
 ## DB
 
 - UUIDv7 cho mọi khóa. Ngày không giờ là `date`, thời điểm là `timestamptz`.
-- Hai user Postgres: `kinet_owner` chạy migration, `kinet_app` cho API và worker.
-- `kinet_app` không có `UPDATE`/`DELETE` trên `audit_log` (thêm trigger chặn), không có `DELETE` trên `app_user`, `work_item`.
+- Hai user Postgres: `kinet_owner` chạy migration, `kinet_app` cho API và worker. Chỉ bước migrate có URL của owner.
+- `kinet_app` không có `UPDATE`/`DELETE`/`TRUNCATE` trên `audit_log` (trigger chặn cả với owner), không có `DELETE` trên `app_user`, `work_item`.
 - Mật khẩu hash scrypt có salt. Mật khẩu SMTP mã hóa Fernet, khóa từ `SECRET_KEY`.
+
+## Proxy và IP
+
+IP client lấy từ `request.client.host`. Uvicorn chỉ đọc header proxy từ địa chỉ trong `FORWARDED_ALLOW_IPS`
+(prod: Caddy). Code không tự parse `X-Forwarded-For`.
 
 ## Auth
 

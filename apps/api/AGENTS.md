@@ -30,12 +30,14 @@ Python 3.14, FastAPI, SQLModel/SQLAlchemy sync, Alembic, PostgreSQL 18, psycopg,
 - Router mỏng: khai báo quyền → gọi service → `response_model`. Không query trong router.
 - **Mọi route khai báo `Can(resource, action)` hoặc `Public`.** Test meta fail nếu thiếu.
 - **Service không gọi `commit()`.** Mỗi request một transaction, commit ở cuối request trong `get_session`.
+  Route luôn dùng `SessionDep` (`Depends(get_session, scope="function")`) để commit xong trước khi gửi response.
 - **Mọi mutation gọi `audit.record()`** cho từng entity bị đổi, cùng transaction.
-- Email và việc nền: `outbox.enqueue()` cùng transaction, worker gửi. Không gọi SMTP trong request.
+- Email và việc nền: `outbox.enqueue()` cùng transaction, worker gửi. Không gọi SMTP trong request (trừ gửi thử SMTP của godmode).
+  Worker chạy at-least-once: handler phải idempotent.
 - Lỗi: `raise AppError(ErrorCode.X, status, params)`. Không dùng `HTTPException`, không trả câu chữ.
 - Không kiểm tra quyền theo tên role hay loại user. Mọi quyết định đi qua `access.policy`.
 - ID: `uuid.uuid7()`. Thời gian: UTC; "hôm nay" và tuần dùng `core/time.py`.
-- Không trả ra API, log hay audit: mật khẩu, mật khẩu SMTP, token.
+- Không trả ra API, log hay audit: mật khẩu, mật khẩu SMTP, token. Token đi trong body POST, không đặt trên URL.
 - Không xóa cứng `app_user`, `work_item` (dùng `deleted_at`).
 - Model mới import ở `src/infra/db/base.py`; router mới đăng ký ở `src/main.py`.
 - Config qua `src/core/config.py` + env. Không hardcode secret, host.
