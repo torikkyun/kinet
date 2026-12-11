@@ -10,8 +10,8 @@ from src.infra.db.base import SQLModel
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
-# One source of truth for the URL: src/core/config.py (env-file and env vars).
-config.set_main_option("sqlalchemy.url", settings.database_url)
+# Migrations run as kinet_owner; the API and worker connect as kinet_app.
+config.set_main_option("sqlalchemy.url", settings.owner_database_url)
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.

@@ -7,11 +7,13 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    database_url: str = (
-        "postgresql+psycopg://postgres:thisisapassword@localhost:5433/open_project"
-    )
-    jwt_secret: str
-    jwt_ttl_minutes: int = 1440
+    # The API and the worker connect as `kinet_app`; Alembic and seed-time
+    # maintenance use `kinet_owner` via OWNER_DATABASE_URL.
+    database_url: str
+    owner_database_url: str
+    # Fernet key material for instance secrets (SMTP password). Kept separate
+    # from any other secret so it can be rotated on its own.
+    secret_key: str
     admin_email: str = "admin@example.com"
     admin_password: str
     cors_origins: list[str] = [
@@ -20,6 +22,7 @@ class Settings(BaseSettings):
         "http://localhost:3000",
         "http://localhost:5173",
     ]
+    log_level: str = "INFO"
 
 
 def load_settings(**overrides: Any) -> Settings:
