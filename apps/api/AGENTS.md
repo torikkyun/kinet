@@ -1,63 +1,71 @@
 # AGENTS.md — Backend
 
-Quy ước cho mọi thay đổi trong `apps/api`. Chạy mọi lệnh từ thư mục gốc repo.
+Quy ước cho mọi thay đổi trong `apps/api`. Chạy lệnh từ thư mục gốc repo.
+Kiến trúc: `ARCHITECTURE.md`. Quy ước API và mã lỗi: `docs/api-contract.md`.
 
 ## Lệnh
 
 ```bash
-make docker-dev            # build + chạy Postgres + API: http://localhost:8000/docs
-make docker-down           # tắt stack, giữ volume DB
-make psql                  # psql vào service postgres
-make test                  # pytest trên Postgres (service postgres-test)
+make docker-dev            # Postgres + API :8000 + worker + web :3101 + Mailpit :8025
+make docker-down           # tắt stack, giữ volume
+make psql                  # psql vào DB dev
+make test                  # pytest trên postgres-test
 make lint                  # ruff check + format --check
 make fmt                   # ruff format
-make migration-new message="..."   # sinh revision
-make migration-up                  # upgrade head
-make migration-current             # revision hiện tại
-make migration-history             # lịch sử
-make migration-down revision=<id>
-make seed                  # admin + role template + cấu hình mặc định
+make contract              # sinh docs/openapi.json + apps/web/src/api/schema.gen.ts
+make migration-new message="..."
+make migration-up
+make seed                  # godmode đầu tiên từ env, dữ liệu nền; idempotent
 ```
 
-Chạy trên host (không bắt buộc): `uv sync` → `uv run fastapi dev src/main.py`,
-`uv run pytest`, `uv run ruff check src tests`.
+## Stack
 
-Lần đầu dựng máy: `make docker-dev` → `make migration-up` → `make seed`.
+Python 3.14, FastAPI, SQLModel/SQLAlchemy sync, Alembic, PostgreSQL 18, psycopg, uv, ruff, pytest.
 
-## Stack và quy ước
+## Quy ước bắt buộc
 
-- Python 3.14, FastAPI, SQLModel/SQLAlchemy (sync), Alembic, PostgreSQL 18, uv;
-  pytest, httpx, ruff. Dev runtime bằng Docker.
-- Layout: `src/core` (config, db, security), `src/infra/db` (metadata, seed),
-  `src/modules/<tên>/{models,schemas,router,service}.py`.
-- ID: UUID v4 (`uuid4`) cho mọi khóa chính/ngoại; API nhận và trả UUID dạng chuỗi.
-- Đổi API (route, schema, mã lỗi) → cập nhật `docs/api-contract.md` trong cùng commit.
-  Đây là hợp đồng để frontend code song song; OpenAPI: `GET /openapi.json`.
-- Router mỏng: validate input → gọi service → trả `response_model`.
-  Query và nghiệp vụ nằm trong `service.py`, không query trong router.
-- Model mới phải import ở `src/infra/db/base.py`; router mới đăng ký ở `src/main.py`.
-- Đổi schema: sửa model → `make migration-new` → review file sinh ra → `make migration-up`.
-  Không dựa vào `create_all` ngoài test.
-- Cấu hình qua `src/core/config.py` + env; không hardcode secret hay host DB.
-- Lỗi: `HTTPException` với đúng mã 400/401/403/404/409.
-- Test đặt trong `tests/`, chạy trên Postgres `postgres-test`; `tests/conftest.py` từ chối
-  DB không có hậu tố `_test`.
-- Thêm dependency: `uv add <pkg>` (dev: `uv add --group dev <pkg>`), rồi `make docker-dev`
-  để rebuild image.
+- Layout `src/modules/<feature>/{models,schemas,router,service,rules}.py`. `rules.py` là luật thuần, không chạm DB.
+- `modules → core`. `core` không import `modules`. Module khác chỉ gọi hàm public trong `service.py`.
+  `access`, `audit`, `outbox` không import module nghiệp vụ.
+- Router mỏng: khai báo quyền → gọi service → `response_model`. Không query trong router.
+- **Mọi route khai báo `Can(resource, action)` hoặc `Public`.** Test meta fail nếu thiếu.
+- **Service không gọi `commit()`.** Mỗi request một transaction, commit ở cuối request trong `get_session`.
+- **Mọi mutation gọi `audit.record()`** cho từng entity bị đổi, cùng transaction.
+- Email và việc nền: `outbox.enqueue()` cùng transaction, worker gửi. Không gọi SMTP trong request.
+- Lỗi: `raise AppError(ErrorCode.X, status, params)`. Không dùng `HTTPException`, không trả câu chữ.
+- Không kiểm tra quyền theo tên role hay loại user. Mọi quyết định đi qua `access.policy`.
+- ID: `uuid.uuid7()`. Thời gian: UTC; "hôm nay" và tuần dùng `core/time.py`.
+- Không trả ra API, log hay audit: mật khẩu, mật khẩu SMTP, token.
+- Không xóa cứng `app_user`, `work_item` (dùng `deleted_at`).
+- Model mới import ở `src/infra/db/base.py`; router mới đăng ký ở `src/main.py`.
+- Config qua `src/core/config.py` + env. Không hardcode secret, host.
+
+## Contract-first
+
+1. PR contract: `schemas.py` + route khai báo quyền và `response_model`, thân hàm trả 501.
+   Chạy `make contract`, cập nhật `docs/api-contract.md` nếu thêm mã lỗi hoặc luật.
+2. PR service thay thân hàm. Đổi contract sau khi merge là PR riêng.
+
+## Migration
+
+- Một revision mỗi thay đổi schema, commit riêng. Không sửa revision đã merge.
+- Sửa model → `make migration-new` → đọc lại file sinh ra → `make migration-up`.
+
+## Test
+
+- `tests/unit` (luật thuần), `tests/integration` (HTTP + Postgres thật), `tests/permission_matrix`, `tests/leak`.
+- Schema test tạo bằng Alembic. DB test phải có hậu tố `_test`.
 
 ## Không đụng
 
-- `alembic/versions/*` đã commit: tạo revision mới, không sửa/xoá.
-- `uv.lock` (do uv sinh), `.env` thật, `__pycache__`, `.venv`, cache, build output.
-- Code ngoài phạm vi yêu cầu và app khác trong repo.
-- Không tự commit, push, force-push hay tạo PR khi chưa được yêu cầu.
+- Migration đã merge, `uv.lock` (do uv sinh), `.env` thật, cache, build output.
+- Code ngoài phạm vi task. Không commit, push hay tạo PR khi chưa được giao.
 
 ## Definition of Done
 
-1. `make lint` pass.
-2. `make test` pass; logic mới có test happy path + lỗi chính.
-3. Đổi model → có migration mới, `make migration-up` sạch, `make seed` vẫn chạy.
-4. `make docker-dev` boot; `/docs` trả 200; login admin OK.
-5. Đổi API → `docs/api-contract.md` đã cập nhật.
-6. Cập nhật `AGENTS.md`/`ARCHITECTURE.md` khi quy ước hoặc kiến trúc đổi.
-7. Không commit secret hay file sinh ra ngoài ý muốn.
+1. `make lint`, `make test` xanh; logic mới có test happy path + lỗi chính.
+2. Route mới có `Can`/`Public`; mutation mới có audit và test kiểm bản ghi audit.
+3. Đổi model → migration mới, `make migration-up` và `make seed` sạch.
+4. Đổi API → `make contract` đã chạy, `docs/api-contract.md` cập nhật.
+5. Commit nhỏ, Conventional Commits (`feat(access): ...`), ghi ID yêu cầu (A-xx, W-xx, P-xx).
+6. Không secret, không file sinh ngoài ý muốn.

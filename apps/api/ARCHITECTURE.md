@@ -1,65 +1,59 @@
 # ARCHITECTURE.md — Backend
 
-Một process FastAPI, REST JSON, PostgreSQL. Không cache, không queue.
+Một process API (FastAPI), một process worker (cùng image), một PostgreSQL 18. Không scale ngang.
 
 ## Luồng request
 
-`client → router (deps xác thực) → service → SQLModel/session → Postgres`
-
-Router chỉ lo HTTP: validate, gọi service, trả `response_model`. Service giữ nghiệp vụ
-và là nơi duy nhất query DB.
+```
+middleware (request_id, actor, locale) → router (Can/Public) → service → session → Postgres
+                                                                 └─ audit.record / outbox.enqueue (cùng transaction)
+get_session: commit cuối request, lỗi thì rollback
+```
 
 ## Layout
 
 ```
 apps/api/
-  src/main.py        tạo app, CORS, đăng ký router
-  src/core/          config (pydantic-settings), db (engine/session), security (JWT, hash)
-  src/infra/db/      base.py gom model cho Alembic, seed.py tạo dữ liệu nền
-  src/modules/<tên>/ models.py, schemas.py, router.py, service.py
-  alembic/           env.py + versions/
-  tests/             conftest.py + test_*.py
+  src/main.py          tạo app, middleware, exception handler, đăng ký router
+  src/worker.py        poll bảng outbox mỗi 5 giây, gửi email, thử lại
+  src/core/            config, db, security, context, errors, time, logging
+  src/modules/         identity, workspaces, access, audit, instance, outbox,
+                       work_items (M2), planning (M3)
+  src/infra/db/        base.py gom model cho Alembic, seed.py
+  alembic/versions/
+  tests/{unit,integration,permission_matrix,leak}/
 ```
 
-Phụ thuộc một chiều: `modules → core/infra`. `core` không import `modules`.
+## Nền móng dùng chung
 
-## DB và migration
+| Thành phần | Nơi | Trách nhiệm |
+| --- | --- | --- |
+| RequestContext | `core/context.py` | request_id, actor, ip, user_agent, locale qua `contextvars`; header `X-Request-Id` |
+| Unit of work | `core/db.py` `get_session` | Một transaction mỗi request, commit ở cuối |
+| Lỗi chuẩn | `core/errors.py` | `AppError(code, status, params)`, enum `ErrorCode`, handler đổi 422 sang dạng chuẩn |
+| Thời gian | `core/time.py` | "Hôm nay", tuần bắt đầu thứ Hai theo timezone instance |
+| Log | `core/logging.py` | JSON kèm request_id; lọc field nhạy cảm |
+| `audit.record()` | `modules/audit` | Diff before/after, bỏ field nhạy cảm, `session.add`, không commit |
+| `outbox.enqueue()` | `modules/outbox` | Ghi việc nền cùng transaction |
+| `policy` | `modules/access/policy.py` | Kiểm tra quyền và chống leo thang (spec 4.4, 4.5), hàm thuần |
+| `permission_filter` | `modules/access/filters.py` | Grant + scope → điều kiện `where` cho list và số liệu |
+| `Can` / `Public` | `modules/access/deps.py` | Dependency bắt buộc trên mọi route |
 
-- Postgres là DB duy nhất khi chạy thật; driver `psycopg` (sync).
-- Khóa chính/ngoại là UUID v4 (`uuid.UUID`, `default_factory=uuid4`); API trao đổi dạng chuỗi.
-  Bảng `email_provider` và `storage_config` là singleton, service lấy dòng đầu tiên.
-- Một metadata SQLModel. Mọi model phải import trong `src/infra/db/base.py`, nếu không
-  Alembic không thấy bảng.
-- Alembic lấy URL từ `src/core/config.py` (`settings.database_url`). Sửa schema =
-  sửa model → migration mới → `upgrade head`. Migration đã commit là lịch sử, không sửa.
-- `src/infra/db/seed.py` tạo admin, role template và các cấu hình singleton; idempotent.
+## DB
 
-## Config và auth
+- UUIDv7 cho mọi khóa. Ngày không giờ là `date`, thời điểm là `timestamptz`.
+- Hai user Postgres: `kinet_owner` chạy migration, `kinet_app` cho API và worker.
+- `kinet_app` không có `UPDATE`/`DELETE` trên `audit_log` (thêm trigger chặn), không có `DELETE` trên `app_user`, `work_item`.
+- Mật khẩu hash scrypt có salt. Mật khẩu SMTP mã hóa Fernet, khóa từ `SECRET_KEY`.
 
-- `Settings` đọc env/.env: `DATABASE_URL`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
-- Auth JWT HS256 qua header `Authorization: Bearer`; mật khẩu hash scrypt.
-- `AppRole` (user/admin/superadmin) cho quyền hệ thống; `RoleTemplate` cho quyền
-  trong từng dự án.
+## Auth
 
-## Môi trường dev
+Session lưu bảng DB, cookie httpOnly `kinet_session`. Đăng xuất, disable user, thu hồi membership
+có hiệu lực ở request kế tiếp vì mỗi request đọc session và trạng thái user từ DB.
 
-- `docker/compose.dev.yml`: `postgres` (Postgres 18, volume, healthcheck), `dbx`
-  (giao diện DB, host `4224`) và `api-dev` (build `dockerfile.dev`, `env_file` `.env`,
-  bind mount `src`/`alembic`/`tests`, `fastapi dev` reload, host `8000`).
-- `docker/compose.test.yml`: `postgres-test` (DB test, không volume, host `5434`), cùng
-  project `open-project` nên chung network mặc định với `api-dev`.
-- `api-dev` lấy `DATABASE_URL` từ `apps/api/.env`, trỏ `postgres:5432` bên trong compose.
+## Môi trường
 
-## Test
-
-- pytest + FastAPI TestClient chạy trên Postgres `postgres-test` qua `TEST_DATABASE_URL`.
-  `tests/conftest.py` từ chối DB không có hậu tố `_test`, rồi drop/create schema mỗi session.
-- `make test` tự bật `postgres-test` từ `docker/compose.test.yml`; cần `api-dev` đang
-  chạy (`make docker-dev`).
-- Schema test tạo bằng metadata, không qua Alembic; migration vẫn phải smoke riêng.
-- Hợp đồng frontend: `docs/api-contract.md`; OpenAPI: `GET /openapi.json`.
-
-## Giới hạn hiện tại
-
-- Sync, một process; không queue/cache/service ngoài. File/media lưu local.
-- Chưa có test rollback migration tự động.
+- Dev `docker/compose.dev.yml`: `postgres`, `dbx`, `api-dev`, `worker-dev`, `web-dev`, `mailpit`.
+- Test `docker/compose.test.yml`: `postgres-test`, `mailpit`.
+- Prod `docker/compose.prod.yml`: `postgres`, `api`, `worker`, `web`, `caddy`, `backup`.
+  Entrypoint API chạy `alembic upgrade head` rồi `seed`.

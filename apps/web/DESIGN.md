@@ -38,7 +38,8 @@ Giữ theme shadcn mặc định cho demo/MVP:
 - Loading dùng `Skeleton`; lỗi dùng `Alert`; rỗng dùng `Empty`; trạng thái dùng `Badge`.
 - Dialog/Sheet luôn có title; control luôn có nhãn hoặc `aria-label`.
 - Icon trong Button dùng `data-icon`, không tự set size.
-- Nội dung tiếng Việt; bố cục responsive, không tràn ngang ở mobile.
+- Chữ qua i18n (vi, en), không hardcode; chừa chỗ cho chuỗi tiếng Anh dài hơn.
+- Bố cục responsive, không tràn ngang ở mobile.
 
 ## Accessibility
 

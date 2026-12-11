@@ -1,61 +1,52 @@
 # AGENTS.md — Frontend
 
 Quy ước cho mọi thay đổi trong `apps/web`. Chạy lệnh từ thư mục gốc repo.
+Kiến trúc: `ARCHITECTURE.md`. Giao diện: `DESIGN.md`. API: `docs/api-contract.md`.
 
 ## Lệnh
 
 ```bash
-make docker-dev       # dựng Postgres + API :8000 + web :3101
-make docker-down      # tắt stack, giữ volume
-make web-lint         # oxlint trong container
-make web-typecheck    # tsc --noEmit trong container
-make web-build        # vite build trong container
+make docker-dev       # stack dev, web :3101
+make web-lint         # oxlint
+make web-typecheck    # tsc --noEmit
+make web-build        # vite build
+make web-test         # vitest
+make e2e              # playwright trên compose test
+make contract         # sinh src/api/schema.gen.ts từ OpenAPI
 ```
 
-Chạy trên host (không bắt buộc):
+Thêm component shadcn: `pnpm exec shadcn add <tên>` trong `apps/web`.
 
-```bash
-cd apps/web
-pnpm dev
-pnpm lint
-pnpm typecheck
-pnpm build
-```
+## Stack
 
-Thêm component shadcn trong `apps/web`: `pnpm exec shadcn add <tên>`.
-Trước khi dùng ui-sdk, đọc `node_modules/@ui-sdk/react/docs/llms.txt`.
+React 19, TypeScript, TanStack Start + Router + Query, Vite, Tailwind 4, shadcn/ui, react-i18next, pnpm.
+Vitest cho logic thuần, Playwright cho luồng chính.
 
-## Stack và quy ước
+## Quy ước bắt buộc
 
-- React 19, TypeScript, TanStack Start + Router, Vite 8, Tailwind 4, pnpm.
-- UI: mặc định chỉ shadcn/ui (`base-nova`, Base UI) và biến thể có sẵn; ui-sdk chỉ
-  để dựng component shadcn chưa có. Chi tiết trong `DESIGN.md`.
-- Route file chỉ khai báo `Route` và mount page, mục tiêu ≤ 12 dòng. Ngoại lệ:
-  `__root.tsx` giữ document/provider; `_app/god/index.tsx` chỉ redirect.
-- `src/features/<domain>/`: page (UI), `hooks/` (logic, gọi API, filter, mutation),
-  `components/` (UI riêng của domain).
-- `src/api/client.ts`: transport duy nhất. `src/api/endpoints/`: một file mỗi domain.
-  `src/api/types.ts`: DTO và input type. Không fetch ngoài `api/client.ts`.
-- DTO bám `docs/api-contract.md`. ID và `*_id` là UUID dạng chuỗi; không `Number(id)`.
-- Feature không import feature khác. Shared layer (`components`, `hooks`, `api`, `lib`)
-  không import `features/*`.
-- Import alias `@/`; file kebab-case; export có tên. UI tiếng Việt, control có nhãn.
-- Không thêm dependency, abstraction hay state toàn cục khi chưa cần.
+- Route chỉ khai báo `Route` và mount page, ≤ 12 dòng. Route sau đăng nhập nằm dưới `_app` (`ssr: false`).
+- Workspace hiện tại trên URL: `/w/$workspaceSlug/...`.
+- `features/<feature>/`: page, `hooks/` (TanStack Query, mutation), `components/`.
+  Feature không import feature khác. Shared (`api`, `components`, `hooks`, `lib`) không import `features`.
+- `api/client.ts` là transport duy nhất (`credentials: "include"`, ném `ApiError` có `code`).
+  `api/endpoints/<feature>.ts` dựng path. Type lấy từ `api/schema.gen.ts`, không viết tay DTO.
+- Không tự suy quyền. Ẩn/hiện nút theo `can` trong response (`useCan` chỉ đọc).
+- Mọi chữ hiển thị qua i18n (`src/locales/vi.json`, `en.json`), kể cả lỗi dịch từ `code`.
+- Mô tả và comment: Markdown, render có sanitize.
+- File kebab-case, export có tên, alias `@/`. Không thêm dependency hay state toàn cục khi chưa cần.
 
 ## Không đụng
 
-- `src/routeTree.gen.ts` (TanStack Router sinh).
-- `src/components/ui/*` (shadcn CLI ghi đè; thêm lại bằng CLI, không sửa tay).
-- `pnpm-lock.yaml`, `node_modules`, `.env`, `dist`, `.output`, `.nitro`, `.tanstack`.
-- `apps/api` và `docs/api-contract.md` ngoài phạm vi; đổi API phải phối hợp backend.
-- Không tự commit, push, force-push hay tạo PR khi chưa được yêu cầu.
+- `src/routeTree.gen.ts`, `src/api/schema.gen.ts` (file sinh).
+- `src/components/ui/*` (shadcn CLI quản lý).
+- `pnpm-lock.yaml` ngoài lệnh pnpm, `node_modules`, `.env`, build output.
+- `apps/api`. Đổi API phải qua PR contract.
+- Không commit, push hay tạo PR khi chưa được giao.
 
 ## Definition of Done
 
-1. `make web-lint` pass, không có error.
-2. `make web-typecheck` pass.
-3. `make web-build` pass.
-4. `make docker-dev` boot; `http://localhost:3101` tải được, login và các trang chính
-   không lỗi console, HMR hoạt động.
-5. Cập nhật `ARCHITECTURE.md`/`DESIGN.md` khi ranh giới hoặc quy tắc giao diện đổi.
-6. Không commit secret, file sinh hay thay đổi ngoài phạm vi.
+1. `make web-lint`, `make web-typecheck`, `make web-build`, `make web-test` xanh.
+2. Chữ mới có cả `vi` và `en`.
+3. Luồng chính bị đổi có test Playwright.
+4. Không lỗi console; kiểm tra light và dark.
+5. Commit nhỏ, Conventional Commits (`feat(web/planning): ...`), ghi ID yêu cầu.
