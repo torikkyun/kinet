@@ -20,6 +20,8 @@ class ErrorCode(StrEnum):
     FORBIDDEN = "FORBIDDEN"
     ORIGIN_FORBIDDEN = "ORIGIN_FORBIDDEN"
     NOT_FOUND = "NOT_FOUND"
+    BAD_REQUEST = "BAD_REQUEST"
+    METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED"
     CONFLICT = "CONFLICT"
     VALIDATION_FAILED = "VALIDATION_FAILED"
     INTERNAL_ERROR = "INTERNAL_ERROR"
@@ -30,15 +32,19 @@ _DEFAULT_STATUS = {
     ErrorCode.FORBIDDEN: 403,
     ErrorCode.ORIGIN_FORBIDDEN: 403,
     ErrorCode.NOT_FOUND: 404,
+    ErrorCode.BAD_REQUEST: 400,
+    ErrorCode.METHOD_NOT_ALLOWED: 405,
     ErrorCode.CONFLICT: 409,
     ErrorCode.VALIDATION_FAILED: 422,
     ErrorCode.INTERNAL_ERROR: 500,
 }
 
 _STATUS_TO_CODE = {
+    400: ErrorCode.BAD_REQUEST,
     401: ErrorCode.UNAUTHENTICATED,
     403: ErrorCode.FORBIDDEN,
     404: ErrorCode.NOT_FOUND,
+    405: ErrorCode.METHOD_NOT_ALLOWED,
     409: ErrorCode.CONFLICT,
     422: ErrorCode.VALIDATION_FAILED,
 }
@@ -71,8 +77,11 @@ def _error_response(
     status: int,
     code: ErrorCode,
     params: Mapping[str, Any] | None = None,
+    headers: Mapping[str, str] | None = None,
 ) -> JSONResponse:
     request_id = request_id_from(request)
+    response_headers = dict(headers or {})
+    response_headers[REQUEST_ID_HEADER] = request_id
     return JSONResponse(
         status_code=status,
         content={
@@ -82,7 +91,7 @@ def _error_response(
                 "request_id": request_id,
             }
         },
-        headers={REQUEST_ID_HEADER: request_id},
+        headers=response_headers,
     )
 
 
@@ -108,8 +117,16 @@ async def validation_error_handler(
 async def http_exception_handler(
     request: Request, exc: StarletteHTTPException
 ) -> JSONResponse:
-    code = _STATUS_TO_CODE.get(exc.status_code, ErrorCode.INTERNAL_ERROR)
-    return _error_response(request, status=exc.status_code, code=code)
+    code = _STATUS_TO_CODE.get(exc.status_code)
+    if code is None:
+        code = (
+            ErrorCode.BAD_REQUEST
+            if exc.status_code < 500
+            else ErrorCode.INTERNAL_ERROR
+        )
+    return _error_response(
+        request, status=exc.status_code, code=code, headers=exc.headers
+    )
 
 
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:

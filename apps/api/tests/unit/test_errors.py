@@ -1,5 +1,5 @@
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from src.core.errors import AppError, ErrorCode, register_exception_handlers
@@ -9,6 +9,8 @@ CONTRACT_CODES = {
     "FORBIDDEN",
     "ORIGIN_FORBIDDEN",
     "NOT_FOUND",
+    "BAD_REQUEST",
+    "METHOD_NOT_ALLOWED",
     "CONFLICT",
     "VALIDATION_FAILED",
     "INTERNAL_ERROR",
@@ -27,6 +29,14 @@ def error_app() -> FastAPI:
     @app.get("/validation")
     def validation(limit: int = 0):
         return {"limit": limit}
+
+    @app.get("/http-400")
+    def http_400():
+        raise HTTPException(status_code=400, detail="bad request")
+
+    @app.get("/only-get")
+    def only_get():
+        return {"ok": True}
 
     @app.get("/boom")
     def boom():
@@ -61,6 +71,25 @@ def test_fastapi_validation_error_becomes_validation_failed(error_app):
     assert body["error"]["params"]["errors"]
     assert body["error"]["params"]["errors"][0]["loc"] == ["query", "limit"]
     assert "type" in body["error"]["params"]["errors"][0]
+
+
+def test_http_400_becomes_bad_request(error_app):
+    with TestClient(error_app) as client:
+        response = client.get("/http-400")
+
+    body = response.json()
+    assert response.status_code == 400
+    assert body["error"]["code"] == "BAD_REQUEST"
+
+
+def test_method_not_allowed_keeps_allow_header(error_app):
+    with TestClient(error_app) as client:
+        response = client.post("/only-get")
+
+    body = response.json()
+    assert response.status_code == 405
+    assert body["error"]["code"] == "METHOD_NOT_ALLOWED"
+    assert "GET" in response.headers["allow"]
 
 
 def test_unhandled_error_is_internal_error_without_details(error_app):
