@@ -46,7 +46,7 @@ describe("api client", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/health")
   })
 
-  it("gắn content-type JSON khi có body", async () => {
+  it("gắn content-type JSON khi body là chuỗi JSON", async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, {}))
     vi.stubGlobal("fetch", fetchMock)
 
@@ -54,6 +54,25 @@ describe("api client", () => {
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(new Headers(init.headers).get("content-type")).toBe("application/json")
+  })
+
+  it("không gắn content-type cho FormData, Blob và chuỗi không phải JSON", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, {}))
+    vi.stubGlobal("fetch", fetchMock)
+
+    const form = new FormData()
+    form.set("file", new Blob(["x"]), "x.txt")
+    await api("/upload", { method: "POST", body: form })
+    await api("/upload", {
+      method: "POST",
+      body: new Blob(['{"a":1}'], { type: "application/json" }),
+    })
+    await api("/raw", { method: "POST", body: "not-json" })
+
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    for (const [, init] of fetchMock.mock.calls as [string, RequestInit][]) {
+      expect(new Headers(init.headers).has("content-type")).toBe(false)
+    }
   })
 
   it("parse lỗi {error: {code, params, request_id}} thành ApiError", async () => {

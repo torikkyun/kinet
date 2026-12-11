@@ -61,9 +61,19 @@ function notifyUnauthorized(code: string) {
   window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT, { detail: { code } }))
 }
 
+function isJsonBody(body: BodyInit | null | undefined): boolean {
+  if (typeof body !== "string") return false
+  try {
+    JSON.parse(body)
+    return true
+  } catch {
+    return false
+  }
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
-  if (init.body !== undefined && !headers.has("content-type")) {
+  if (isJsonBody(init.body) && !headers.has("content-type")) {
     headers.set("content-type", "application/json")
   }
 
