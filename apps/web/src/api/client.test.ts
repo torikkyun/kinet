@@ -125,6 +125,21 @@ describe("api client", () => {
     expect(event.detail).toEqual({ code: "UNAUTHENTICATED" })
   })
 
+  it.each([
+    { status: 403, code: "FORBIDDEN" },
+    { status: 422, code: "VALIDATION_FAILED" },
+  ])("không phát sự kiện unauthorized khi $status", async ({ status, code }) => {
+    const unauthorized = vi.fn()
+    window.addEventListener(UNAUTHORIZED_EVENT, unauthorized)
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(status, { error: { code } }))
+    vi.stubGlobal("fetch", fetchMock)
+
+    await expect(api("/protected")).rejects.toMatchObject({ status, code })
+
+    expect(unauthorized).not.toHaveBeenCalled()
+    window.removeEventListener(UNAUTHORIZED_EVENT, unauthorized)
+  })
+
   it("trả undefined với 204", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })))
 
