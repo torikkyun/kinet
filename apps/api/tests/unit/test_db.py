@@ -1,4 +1,4 @@
-from src.core.db import SessionDep, get_session
+from src.core.db import SessionDep, engine, get_session
 
 
 def test_session_dependency_runs_before_the_response_is_sent():
@@ -6,3 +6,7 @@ def test_session_dependency_runs_before_the_response_is_sent():
 
     assert dependency.dependency is get_session
     assert dependency.scope == "function"
+
+
+def test_engine_hides_sql_parameters_in_logs():
+    assert engine.hide_parameters is True

@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from src.core.context import current_request_id
-from src.core.security import redact_sensitive
+from src.core.security import is_sensitive_field, redact_sensitive
 
 _RESERVED_ATTRS = frozenset(
     {
@@ -66,7 +66,9 @@ class JsonFormatter(logging.Formatter):
         for key, value in record.__dict__.items():
             if key in _RESERVED_ATTRS or key == "context" or key.startswith("_"):
                 continue
-            payload[key] = redact_sensitive(value)
+            payload[key] = (
+                "***" if is_sensitive_field(key) else redact_sensitive(value)
+            )
 
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
