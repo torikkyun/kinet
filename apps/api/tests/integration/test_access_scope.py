@@ -595,6 +595,33 @@ def test_can_for_a_viewer_never_includes_member_writes(db_session):
     assert override.delete is False
 
 
+def test_filters_join_a_query_that_already_has_membership_tables(db_session):
+    """F7: correlated EXISTS must not be auto-correlated to the outer join."""
+    workspace, roles = _workspace(db_session)
+    project = _project(db_session, workspace)
+    user = _user(db_session)
+    _member(db_session, user, workspace, roles["Viewer"])
+    _override(db_session, user, project, roles["Viewer"])
+    actor = _actor(user)
+
+    project_keys = db_session.execute(
+        select(Project.key)
+        .join(ProjectMembership, ProjectMembership.project_id == Project.id)
+        .where(visible_projects(actor, workspace.id))
+    ).all()
+    workspace_slugs = db_session.execute(
+        select(Workspace.slug)
+        .join(
+            WorkspaceMembership,
+            WorkspaceMembership.workspace_id == Workspace.id,
+        )
+        .where(visible_workspaces(actor))
+    ).all()
+
+    assert project_keys == [("KIN",)]
+    assert workspace_slugs == [("acme",)]
+
+
 def test_role_can_follows_godmode_and_archive(db_session):
     workspace, _ = _workspace(db_session)
     god = _user(db_session, is_godmode=True)

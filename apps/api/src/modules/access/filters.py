@@ -21,6 +21,9 @@ from src.modules.workspaces.models import (
 )
 
 
+# Every subquery below names its own FROM explicitly and correlates only that
+# table: a caller may already join WorkspaceMembership/ProjectMembership, and
+# without correlate_except SQLAlchemy would drop the FROM and fail to compile.
 def _workspace_grant_exists(
     workspace, user_id: UUID, resource: str, action: str
 ) -> ColumnElement[bool]:
@@ -29,6 +32,7 @@ def _workspace_grant_exists(
         select(1)
         .select_from(WorkspaceMembership)
         .join(RoleGrant, RoleGrant.role_id == WorkspaceMembership.role_id)
+        .correlate_except(WorkspaceMembership)
         .where(
             WorkspaceMembership.user_id == user_id,
             WorkspaceMembership.workspace_id == workspace,
@@ -47,6 +51,7 @@ def _override_grant_exists(
         select(1)
         .select_from(ProjectMembership)
         .join(RoleGrant, RoleGrant.role_id == ProjectMembership.role_id)
+        .correlate_except(ProjectMembership)
         .where(
             ProjectMembership.user_id == user_id,
             ProjectMembership.project_id == project,
@@ -61,6 +66,7 @@ def _has_override(project, user_id: UUID) -> ColumnElement[bool]:
     return exists(
         select(1)
         .select_from(ProjectMembership)
+        .correlate_except(ProjectMembership)
         .where(
             ProjectMembership.user_id == user_id,
             ProjectMembership.project_id == project,
@@ -75,6 +81,7 @@ def visible_workspaces(actor: Actor) -> ColumnElement[bool]:
     return exists(
         select(1)
         .select_from(WorkspaceMembership)
+        .correlate_except(WorkspaceMembership)
         .where(
             WorkspaceMembership.user_id == actor.id,
             WorkspaceMembership.workspace_id == Workspace.id,
