@@ -1,0 +1,23 @@
+{
+	# The stack is a reverse proxy only; there is no need for the admin API.
+	admin off
+
+	# Caddy v2 does not collect telemetry, so there is nothing to opt out of.
+	# (http://caddyserver.com/docs/telemetry)
+}
+
+# One origin for the browser: /api goes to FastAPI, everything else to Nitro.
+# DOMAIN comes from docker/.env. Caddy picks the issuer by hostname on its own:
+# localhost gets its internal CA (the deploy smoke test uses `curl -k`), a real
+# domain gets an automatic public certificate.
+{$DOMAIN:localhost} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

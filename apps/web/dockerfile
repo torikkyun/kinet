@@ -1,0 +1,34 @@
+# Production image: build the TanStack Start app, then serve Nitro's node
+# output. The build never needs the API (same-origin /api through Caddy).
+FROM node:24-alpine AS build
+
+WORKDIR /app
+
+RUN npm install -g pnpm@12.26.0 --no-fund --no-audit
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY tools/openapi/package.json ./tools/openapi/
+RUN pnpm install --frozen-lockfile
+
+COPY . .
+ARG VITE_API_URL=
+ENV VITE_API_URL=$VITE_API_URL
+RUN pnpm build
+
+
+FROM node:24-alpine AS runtime
+
+WORKDIR /app
+
+ENV NODE_ENV=production \
+    PORT=3000 \
+    HOST=0.0.0.0
+
+# node:24-alpine ships an unprivileged `node` user (uid 1000).
+COPY --from=build --chown=node:node /app/.output ./.output
+
+USER node
+
+EXPOSE 3000
+
+CMD ["node", ".output/server/index.mjs"]

@@ -1,0 +1,11 @@
+{
+  "name": "@kinet/openapi-tools",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Generates apps/web/src/api/schema.gen.ts from docs/openapi.json.",
+  "type": "module",
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0",
+    "typescript": "5.9.3"
+  }
+}
