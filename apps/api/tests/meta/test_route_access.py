@@ -1,7 +1,7 @@
 import inspect
+from typing import Annotated
 
 from fastapi import Depends, FastAPI
-from fastapi.params import Depends as DependsParam
 from fastapi.routing import APIRoute
 from sqlalchemy.orm import Session
 
@@ -48,12 +48,9 @@ def _collect_rules(dependant) -> list:
 
 
 def _route_rules(route: APIRoute) -> list:
-    rules = _collect_rules(route.dependant)
-    for dependency in getattr(route, "dependencies", []):
-        rule = getattr(dependency.dependency, ACCESS_MARKER, None)
-        if rule is not None:
-            rules.append(rule)
-    return rules
+    # route.dependencies are already part of route.dependant; scanning both
+    # would double-count and hide a route that declares the same rule twice.
+    return _collect_rules(route.dependant)
 
 
 def _route_label(route: APIRoute) -> str:
@@ -67,30 +64,49 @@ def route_issues(routes) -> tuple[list[str], list[str]]:
     for route in iter_api_routes(routes):
         if route.path in IGNORED_PATHS:
             continue
-        kinds = {rule.kind for rule in _route_rules(route)}
-        if not kinds:
+        rules = _route_rules(route)
+        if not rules:
             missing.append(_route_label(route))
-        elif len(kinds) > 1 or not kinds <= ACCESS_KINDS:
+        elif len(rules) > 1 or any(rule.kind not in ACCESS_KINDS for rule in rules):
             conflicting.append(_route_label(route))
     return missing, conflicting
 
 
+def _dependants(dependant):
+    for dependency in dependant.dependencies:
+        yield dependency
+        yield from _dependants(dependency)
+
+
+def _session_dep_params(route: APIRoute) -> int:
+    return sum(
+        1
+        for parameter in inspect.signature(route.endpoint).parameters.values()
+        if parameter.annotation is SessionDep
+    )
+
+
 def direct_session_issues(routes) -> list[str]:
-    """Routes that take `Depends(get_session)` instead of `SessionDep`."""
+    """Routes taking get_session outside a `SessionDep` parameter (or wrong scope).
+
+    `SessionDep` already carries `scope="function"`, so a dependency created any
+    other way (parameter default, Annotated, route dependencies) is a direct use
+    even when it reaches the same function.
+    """
     issues: list[str] = []
     for route in iter_api_routes(routes):
         if route.path in SESSION_EXEMPT_PATHS:
             continue
-        dependencies = [getattr(dep, "dependency", None) for dep in route.dependencies]
-        if get_session in dependencies:
+        session_deps = [
+            dependency
+            for dependency in _dependants(route.dependant)
+            if dependency.call is get_session
+        ]
+        allowed = _session_dep_params(route)
+        if len(session_deps) != allowed or any(
+            dependency.scope != "function" for dependency in session_deps
+        ):
             issues.append(_route_label(route))
-            continue
-        signature = inspect.signature(route.endpoint)
-        for parameter in signature.parameters.values():
-            default = parameter.default
-            if isinstance(default, DependsParam) and default.dependency is get_session:
-                issues.append(_route_label(route))
-                break
     return issues
 
 
@@ -189,17 +205,57 @@ def test_meta_self_test_accepts_all_five_access_kinds():
     assert route_issues(mini.routes) == ([], [])
 
 
-def test_meta_self_test_flags_direct_get_session_and_accepts_session_dep():
-    def get_session_direct_route(session: Session = Depends(get_session)):
+def test_meta_self_test_flags_two_can_rules_on_one_route():
+    mini = FastAPI()
+
+    @mini.get(
+        "/two-cans",
+        dependencies=[
+            Depends(Can("workspace", "read")),
+            Depends(Can("project", "read")),
+        ],
+    )
+    def two_cans():
+        return {"ok": True}
+
+    assert route_issues(mini.routes) == ([], ["GET /two-cans"])
+
+
+def test_meta_self_test_flags_every_direct_get_session_form():
+    def by_default(session: Session = Depends(get_session)):
+        return {"ok": True}
+
+    def by_annotation(session: Annotated[Session, Depends(get_session)]):
+        return {"ok": True}
+
+    def by_annotation_with_scope(
+        session: Annotated[Session, Depends(get_session, scope="function")],
+    ):
         return {"ok": True}
 
     def session_dep_route(session: SessionDep):
         return {"ok": True}
 
-    direct = FastAPI()
-    direct.get("/direct", dependencies=[Depends(Public)])(get_session_direct_route)
+    declared = FastAPI()
+    declared.get("/by-default", dependencies=[Depends(Public)])(by_default)
+    declared.get("/by-annotation", dependencies=[Depends(Public)])(by_annotation)
+    declared.get("/by-annotation-scope", dependencies=[Depends(Public)])(
+        by_annotation_with_scope
+    )
+
+    route_dependency = FastAPI()
+    route_dependency.get(
+        "/route-dependency",
+        dependencies=[Depends(Public), Depends(get_session)],
+    )(lambda: {"ok": True})
+
     via_dep = FastAPI()
     via_dep.get("/via-dep", dependencies=[Depends(Public)])(session_dep_route)
 
-    assert direct_session_issues(direct.routes) == ["GET /direct"]
+    assert direct_session_issues(declared.routes) == [
+        "GET /by-default",
+        "GET /by-annotation",
+        "GET /by-annotation-scope",
+    ]
+    assert direct_session_issues(route_dependency.routes) == ["GET /route-dependency"]
     assert direct_session_issues(via_dep.routes) == []
