@@ -1,9 +1,11 @@
-.PHONY: docker-dev docker-down docker-test-down psql migration-new migration-up migration-current migration-history migration-down seed test lint fmt worker-logs web-lint web-typecheck web-build
+.PHONY: docker-dev docker-down docker-test-down psql migration-new migration-up migration-current migration-history migration-down seed test lint fmt worker-logs web-lint web-typecheck web-test web-build contract contract-check prod-up prod-down
 
 COMPOSE_DEV := docker compose -f docker/compose.dev.yml
 COMPOSE_TEST := docker compose -f docker/compose.test.yml
+COMPOSE_PROD := docker compose -f docker/compose.prod.yml
 ALEMBIC := /opt/venv/bin/alembic
 PY := /opt/venv/bin/python
+CONTRACT_FILES := docs/openapi.json apps/web/src/api/schema.gen.ts
 
 docker-dev:
 	$(COMPOSE_DEV) up -d --build
@@ -44,5 +46,19 @@ web-lint:
 	$(COMPOSE_DEV) exec web-dev pnpm lint
 web-typecheck:
 	$(COMPOSE_DEV) exec web-dev pnpm typecheck
+web-test:
+	$(COMPOSE_DEV) exec web-dev pnpm test
 web-build:
 	$(COMPOSE_DEV) exec web-dev pnpm build
+
+contract:
+	cd apps/api && uv run --frozen --no-dev --isolated python -m src.infra.openapi ../../docs/openapi.json
+	cd apps/web && pnpm contract
+contract-check:
+	$(MAKE) contract
+	git diff --exit-code -- $(CONTRACT_FILES)
+
+prod-up:
+	$(COMPOSE_PROD) up -d --build
+prod-down:
+	$(COMPOSE_PROD) down
