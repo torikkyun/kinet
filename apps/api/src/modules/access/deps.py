@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Annotated
@@ -58,7 +59,7 @@ def Public() -> None:
 _mark(Public, AccessRule("public"))
 
 
-def current_user(request: Request, session: SessionDep) -> CurrentUser:
+def current_user(request: Request, session: SessionDep) -> Iterator[CurrentUser]:
     """Resolve the session cookie to an active user, or deny with 401.
 
     The session row and the user are read from the database on every request, so
@@ -84,10 +85,24 @@ def current_user(request: Request, session: SessionDep) -> CurrentUser:
     if user is None or user.status != "active":
         raise AppError(ErrorCode.UNAUTHENTICATED)
 
+    # K2: sync dependencies run in a threadpool with a copy of the contextvars
+    # state, so ContextVar.set() here would not reach the service. Mutate the
+    # shared object instead.
+    context = get_request_context()
+    if context is not None:
+        context.actor = Actor(actor_type="user", actor_id=user.id)
+        context.locale = user.locale
+
+    yield CurrentUser(id=user.id, is_godmode=user.is_godmode)
+
     if row.last_used_at < now - SESSION_TOUCH_AFTER:
-        # K11 + F6: a direct UPDATE ignores a row deleted between read and
-        # commit (the ORM would raise StaleDataError). SKIP LOCKED keeps
+        # Written after the handler, not during it: the row lock lasts until
+        # commit, and revoking a session locks the user before the session, so
+        # holding the session row while waiting for the user row would deadlock
+        # (R1). K11 + F6: a direct UPDATE ignores a row deleted between read and
+        # commit (the ORM would raise StaleDataError), and SKIP LOCKED keeps
         # parallel requests of the same user from queueing on the row.
+        session.flush()
         session.execute(
             update(UserSession)
             .where(
@@ -101,18 +116,8 @@ def current_user(request: Request, session: SessionDep) -> CurrentUser:
             .execution_options(synchronize_session=False)
         )
 
-    # K2: sync dependencies run in a threadpool with a copy of the contextvars
-    # state, so ContextVar.set() here would not reach the service. Mutate the
-    # shared object instead.
-    context = get_request_context()
-    if context is not None:
-        context.actor = Actor(actor_type="user", actor_id=user.id)
-        context.locale = user.locale
 
-    return CurrentUser(id=user.id, is_godmode=user.is_godmode)
-
-
-CurrentUserDep = Annotated[CurrentUser, Depends(current_user)]
+CurrentUserDep = Annotated[CurrentUser, Depends(current_user, scope="function")]
 
 
 def Authenticated(_: CurrentUserDep) -> None:

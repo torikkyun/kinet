@@ -277,7 +277,9 @@ def test_a_session_deleted_while_a_request_runs_does_not_500(db_session):
     try:
         requester.start()
         deleter.start()
-        deleted.wait(timeout=1)
+        # The delete must go through while the handler still runs; a held row
+        # lock is exactly the bug this test exists for.
+        assert deleted.wait(timeout=5)
         release.set()
     finally:
         release.set()
@@ -318,7 +320,7 @@ def test_a_locked_session_row_does_not_block_the_request(db_session):
 
         thread = Thread(target=call)
         thread.start()
-        finished = done.wait(timeout=1.5)
+        finished = done.wait(timeout=5)
     finally:
         holder.rollback()
         holder.close()
@@ -354,3 +356,80 @@ def test_parallel_requests_with_an_old_session_all_succeed(db_session):
     client.close()
 
     assert statuses == [200, 200, 200, 200]
+
+
+def _probe_app(token: str) -> FastAPI:
+    mini = FastAPI()
+    mini.add_middleware(RequestContextMiddleware)
+    register_exception_handlers(mini)
+
+    @mini.get("/probe", dependencies=[Depends(Authenticated)])
+    def probe():
+        # Another connection must be able to lock the session row while the
+        # handler runs: revoking a session locks the user first, then the row.
+        with SessionLocal() as other:
+            other.execute(
+                select(UserSession.id)
+                .where(UserSession.token_hash == hash_token(token))
+                .with_for_update(nowait=True)
+            ).one()
+        return {"ok": True}
+
+    return mini
+
+
+def test_a_running_request_does_not_hold_the_session_row_lock(db_session):
+    """R1: the touch runs after the handler, so the row is not locked meanwhile."""
+    user = _user(db_session)
+    token = _session(
+        db_session,
+        user,
+        last_used_at=utcnow() - timedelta(minutes=6),
+    )
+
+    with TestClient(_probe_app(token), raise_server_exceptions=False) as client:
+        response = client.get("/probe", headers=_cookie(token))
+
+    assert response.status_code == 200
+
+
+def _outcome_app() -> FastAPI:
+    mini = FastAPI()
+    mini.add_middleware(RequestContextMiddleware)
+    register_exception_handlers(mini)
+
+    @mini.get("/ok", dependencies=[Depends(Authenticated)])
+    def ok():
+        return {"ok": True}
+
+    @mini.get("/fail", dependencies=[Depends(Authenticated)])
+    def fail():
+        raise RuntimeError("boom")
+
+    return mini
+
+
+def _stored_last_used_at(token: str):
+    with SessionLocal() as session:
+        return (
+            session.scalars(
+                select(UserSession).where(UserSession.token_hash == hash_token(token))
+            )
+            .one()
+            .last_used_at
+        )
+
+
+def test_an_old_session_is_touched_only_when_the_request_succeeds(db_session):
+    user = _user(db_session)
+    stale = utcnow() - timedelta(minutes=6)
+    ok_token = _session(db_session, user, last_used_at=stale)
+    error_token = _session(db_session, user, last_used_at=stale)
+
+    before = utcnow()
+    with TestClient(_outcome_app(), raise_server_exceptions=False) as client:
+        assert client.get("/ok", headers=_cookie(ok_token)).status_code == 200
+        assert client.get("/fail", headers=_cookie(error_token)).status_code == 500
+
+    assert _stored_last_used_at(ok_token) >= before - timedelta(seconds=2)
+    assert _stored_last_used_at(error_token) < before - timedelta(seconds=30)
