@@ -1,18 +1,22 @@
 import logging
+import threading
 import uuid
 from datetime import timedelta
 
+from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
 from src.core.db import SessionLocal
 from src.core.security import generate_token, hash_password, hash_token, verify_password
 from src.core.time import utcnow
+from src.main import app
 from src.modules.audit.models import AuditLog
 from src.modules.identity.models import AppUser, PasswordResetToken, UserSession
 from src.modules.outbox.models import Outbox
 
 PASSWORD = "correct horse battery"
 NEW_PASSWORD = "another correct horse"
+_ORIGIN = {"Origin": "http://localhost:3101"}
 
 
 def _create_user(
@@ -243,3 +247,36 @@ def test_no_password_or_token_leaks_into_response_audit_or_logs(client, caplog):
     assert rows[0].changes == {}
     assert token not in str(rows[0].changes)
     assert NEW_PASSWORD not in str(rows[0].changes)
+
+
+def _reset_concurrently(tokens: tuple[str, str]) -> list[int]:
+    barrier = threading.Barrier(2)
+    statuses: list[int] = []
+
+    def attempt(token: str) -> None:
+        with TestClient(app, headers=_ORIGIN) as c:
+            barrier.wait()
+            statuses.append(_reset(c, token).status_code)
+
+    threads = [threading.Thread(target=attempt, args=(token,)) for token in tokens]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    return statuses
+
+
+def test_two_resets_for_one_user_do_not_deadlock(client):
+    # Two live reset links for one user are realistic: one request per five
+    # minutes and links live an hour. Lock order must not invert against the
+    # godmode paths that lock the user first.
+    for attempt in range(10):
+        user_id = _create_user(f"user{attempt}@example.com")
+        first = generate_token()
+        second = generate_token()
+        _add_reset(user_id, first)
+        _add_reset(user_id, second)
+
+        statuses = _reset_concurrently((first, second))
+
+        assert sorted(statuses) == [204, 400], f"iteration {attempt}: {statuses}"

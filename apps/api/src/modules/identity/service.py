@@ -278,23 +278,41 @@ def request_password_reset(session: Session, payload: ForgotPasswordRequest) -> 
 
 
 def reset_password(session: Session, payload: ResetPasswordRequest) -> None:
+    token_hash = hash_token(payload.token)
+    # N3: find the owner without locking the token, then take the user lock
+    # first. Every other path that touches both rows (disable, email change,
+    # another reset) locks the user first, so this order cannot deadlock.
+    owner = session.execute(
+        select(PasswordResetToken.id, PasswordResetToken.user_id).where(
+            PasswordResetToken.token_hash == token_hash
+        )
+    ).first()
+    if owner is None:
+        raise AppError(ErrorCode.TOKEN_INVALID)
+    reset_id, user_id = owner
+
+    user = session.scalars(
+        select(AppUser)
+        .where(AppUser.id == user_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).one_or_none()
+    if user is None or user.status != "active":
+        raise AppError(ErrorCode.TOKEN_INVALID)
+
     now = utcnow()
+    # The token may have expired, been used or been cancelled while this request
+    # waited for the user lock: re-check it under its own row lock.
     reset = session.scalars(
         select(PasswordResetToken)
         .where(
-            PasswordResetToken.token_hash == hash_token(payload.token),
+            PasswordResetToken.id == reset_id,
             PasswordResetToken.used_at.is_(None),
             PasswordResetToken.expires_at > now,
         )
         .with_for_update()
-    ).first()
+    ).one_or_none()
     if reset is None:
-        raise AppError(ErrorCode.TOKEN_INVALID)
-
-    user = session.scalars(
-        select(AppUser).where(AppUser.id == reset.user_id).with_for_update()
-    ).first()
-    if user is None or user.status != "active":
         raise AppError(ErrorCode.TOKEN_INVALID)
 
     # One-time: mark every unused reset row of the user used, including this
