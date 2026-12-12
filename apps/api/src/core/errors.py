@@ -103,6 +103,11 @@ class AppError(Exception):
         self.params = dict(params or {})
 
 
+def status_for(code: ErrorCode) -> int:
+    """The contract status for a code, for handlers that build a response directly."""
+    return _DEFAULT_STATUS[code]
+
+
 def request_id_from(request: Request) -> str:
     return (
         getattr(request.state, "request_id", None)
@@ -111,7 +116,7 @@ def request_id_from(request: Request) -> str:
     )
 
 
-def _error_response(
+def error_response(
     request: Request,
     *,
     status: int,
@@ -136,7 +141,7 @@ def _error_response(
 
 
 async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
-    return _error_response(request, status=exc.status, code=exc.code, params=exc.params)
+    return error_response(request, status=exc.status, code=exc.code, params=exc.params)
 
 
 async def validation_error_handler(
@@ -146,7 +151,7 @@ async def validation_error_handler(
         {"loc": list(error.get("loc", ())), "type": str(error.get("type", ""))}
         for error in exc.errors()
     ]
-    return _error_response(
+    return error_response(
         request,
         status=422,
         code=ErrorCode.VALIDATION_FAILED,
@@ -162,7 +167,7 @@ async def http_exception_handler(
         code = (
             ErrorCode.BAD_REQUEST if exc.status_code < 500 else ErrorCode.INTERNAL_ERROR
         )
-    return _error_response(
+    return error_response(
         request, status=exc.status_code, code=code, headers=exc.headers
     )
 
@@ -175,7 +180,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
         exc_info=exc,
         extra={"context": {"request_id": request_id_from(request)}},
     )
-    return _error_response(request, status=500, code=ErrorCode.INTERNAL_ERROR)
+    return error_response(request, status=500, code=ErrorCode.INTERNAL_ERROR)
 
 
 class UnhandledErrorMiddleware:

@@ -4,7 +4,12 @@ from pydantic import ValidationError
 from src.core.errors import AppError, ErrorCode
 from src.modules.access.schemas import RoleUpdate
 from src.modules.audit.router import instance_audit_filters
-from src.modules.identity.schemas import ProfileUpdate
+from src.modules.identity.schemas import (
+    LoginRequest,
+    ProfileUpdate,
+    SetupCreate,
+    UserPatch,
+)
 from src.modules.instance.schemas import SmtpSettingsUpdate
 from src.modules.workspaces.schemas import MemberUpdate, ProjectUpdate
 
@@ -52,3 +57,49 @@ def test_instance_audit_filter_requires_workspace_for_a_project():
 
     filters = instance_audit_filters(project="KIN", workspace="acme")
     assert (filters.workspace, filters.project) == ("acme", "KIN")
+
+
+def test_email_is_normalized_in_python():
+    request = LoginRequest(email="  User@Example.COM  ", password="not-checked")
+
+    assert request.email == "user@example.com"
+
+
+@pytest.mark.parametrize(
+    "email", ["a\x00b@example.com", "a\nb@example.com", "a\x7fb@example.com"]
+)
+def test_email_rejects_control_characters(email):
+    with pytest.raises(ValidationError):
+        LoginRequest(email=email, password="x")
+
+
+@pytest.mark.parametrize("name", ["bad\x00name", "line\nbreak", "tab\tname"])
+def test_name_rejects_control_characters(name):
+    with pytest.raises(ValidationError):
+        SetupCreate(email="a@example.com", name=name, password="a" * 10)
+
+    with pytest.raises(ValidationError):
+        ProfileUpdate(name=name)
+
+
+def test_user_patch_allows_exactly_one_change():
+    with pytest.raises(ValidationError):
+        UserPatch()
+    with pytest.raises(ValidationError):
+        UserPatch(email="a@example.com", disabled=True)
+
+    assert UserPatch(disabled=False).disabled is False
+    assert UserPatch(email=" A@Example.COM ").email == "a@example.com"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"email": "a@example.com", "disabled": None},
+        {"email": "a@example.com", "is_godmode": None},
+        {"disabled": None},
+    ],
+)
+def test_user_patch_rejects_an_explicit_null(payload):
+    with pytest.raises(ValidationError):
+        UserPatch(**payload)

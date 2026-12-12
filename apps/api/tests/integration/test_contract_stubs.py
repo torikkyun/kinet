@@ -4,7 +4,10 @@ from src.main import app
 
 
 def test_public_stub_returns_not_implemented(client):
-    response = client.get("/api/v1/setup")
+    response = client.post(
+        "/api/v1/auth/activate",
+        json={"token": "token", "password": "a" * 10, "name": "N"},
+    )
 
     assert response.status_code == 501
     assert response.json()["error"]["code"] == "NOT_IMPLEMENTED"
@@ -31,11 +34,11 @@ def test_workspace_member_stub_denies_with_unauthenticated(client):
     assert response.json()["error"]["code"] == "UNAUTHENTICATED"
 
 
-def test_can_stub_keeps_the_current_forbidden_denial(client):
+def test_can_stub_denies_without_a_session_first(client):
     response = client.get("/api/v1/workspaces/acme")
 
-    assert response.status_code == 403
-    assert response.json()["error"]["code"] == "FORBIDDEN"
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "UNAUTHENTICATED"
 
 
 def test_csv_stub_is_reachable(client):
@@ -62,8 +65,9 @@ def test_client_fixture_sends_the_public_origin(client):
     )
 
 
-def test_app_without_origin_is_still_served_until_the_middleware_lands():
+def test_safe_read_without_origin_is_served():
+    # K8 only guards writes; a plain GET needs no Origin.
     with TestClient(app) as bare:
         response = bare.get("/api/v1/setup")
 
-    assert response.status_code == 501
+    assert response.status_code == 200

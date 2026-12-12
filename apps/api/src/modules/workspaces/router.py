@@ -138,7 +138,7 @@ def archive_project(workspace_slug: str, project_key: str) -> ProjectRead:
 @router.post(
     _PROJECT + "/unarchive",
     response_model=ProjectRead,
-    dependencies=[Depends(Can("project", "delete"))],
+    dependencies=[Depends(Can("project", "delete", allow_archived=True))],
 )
 def unarchive_project(workspace_slug: str, project_key: str) -> ProjectRead:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
@@ -177,7 +177,7 @@ def update_member(
 @router.delete(
     _MEMBERS + "/{user_id}",
     status_code=204,
-    dependencies=[Depends(Can("member", "delete"))],
+    dependencies=[Depends(Can("member", "delete", allow_archived=True))],
 )
 def remove_member(workspace_slug: str, user_id: UUID) -> None:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
