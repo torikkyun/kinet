@@ -3,8 +3,9 @@
 from types import SimpleNamespace
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import event, select
 
+from src.core.db import engine
 from src.modules.access.catalog import DEFAULT_ROLE_GRANTS, Grant
 from src.modules.access.filters import (
     visible_audit,
@@ -199,6 +200,8 @@ def test_audit_filter_follows_the_scope_rules(db_session):
         workspace_row.id,
         project_row.id,
     }
+    # Instance-level rows have no workspace and are godmode-only.
+    assert session_audit_ids(db_session, owner) == set()
     assert _visible_audit_ids(db_session, viewer, workspace) == set()
     # The override has audit_log:read, so the project row is visible.
     assert _visible_audit_ids(db_session, auditor_user, workspace) == {project_row.id}
@@ -309,6 +312,38 @@ def test_can_for_projects_hides_writes_when_the_workspace_is_archived(db_session
     assert can.update is False
     assert can.update_members is False
     assert can.read_members is True
+
+
+def test_can_for_members_does_not_query_per_row(db_session):
+    workspace, roles = _workspace(db_session)
+    owner = _user(db_session)
+    _member(db_session, owner, workspace, roles["Owner"])
+
+    def add_member() -> SimpleNamespace:
+        user = _user(db_session)
+        _member(db_session, user, workspace, roles["Viewer"])
+        return SimpleNamespace(user_id=user.id, status="active")
+
+    one = [add_member()]
+    five = [add_member() for _ in range(5)]
+
+    def count(call) -> int:
+        statements: list[str] = []
+
+        def listener(*args):
+            statements.append(args[2])
+
+        event.listen(engine, "before_cursor_execute", listener)
+        try:
+            call()
+        finally:
+            event.remove(engine, "before_cursor_execute", listener)
+        return len(statements)
+
+    small = count(lambda: can_for_members(db_session, _actor(owner), workspace, one))
+    large = count(lambda: can_for_members(db_session, _actor(owner), workspace, five))
+
+    assert small == large
 
 
 def test_can_for_members_returns_one_entry_per_member_without_extra_queries(

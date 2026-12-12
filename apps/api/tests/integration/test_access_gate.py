@@ -1,0 +1,483 @@
+"""The real route gates: 401 -> 404 -> 403 -> 409, K5 and leak equality."""
+
+from datetime import timedelta
+from types import SimpleNamespace
+from uuid import uuid4
+
+from src.core.security import generate_token, hash_token
+from src.core.time import utcnow
+from src.modules.access.catalog import DEFAULT_ROLE_GRANTS
+from src.modules.access.deps import SESSION_COOKIE
+from src.modules.access.models import Role, RoleGrant
+from src.modules.access.service import can_for_projects, can_for_workspaces
+from src.modules.identity.models import AppUser, UserSession
+from src.modules.workspaces.models import (
+    Project,
+    ProjectMembership,
+    Workspace,
+    WorkspaceMembership,
+)
+
+
+def _user(session, *, is_godmode=False) -> AppUser:
+    user = AppUser(
+        email=f"{uuid4().hex}@example.com",
+        name="Person",
+        status="active",
+        is_godmode=is_godmode,
+    )
+    session.add(user)
+    session.commit()
+    return user
+
+
+def _role(session, workspace: Workspace, name: str, grants) -> Role:
+    role = Role(workspace_id=workspace.id, name=name)
+    session.add(role)
+    session.flush()
+    for grant in grants:
+        session.add(
+            RoleGrant(
+                role_id=role.id,
+                resource=grant.resource,
+                action=grant.action,
+                scope=grant.scope,
+                field_groups=list(grant.field_groups),
+            )
+        )
+    session.commit()
+    return role
+
+
+def _workspace(session, slug: str = "acme") -> tuple[Workspace, dict[str, Role]]:
+    workspace = Workspace(name="ACME", slug=slug)
+    session.add(workspace)
+    session.flush()
+    roles = {
+        name: _role(session, workspace, name, grants)
+        for name, grants in DEFAULT_ROLE_GRANTS.items()
+    }
+    return workspace, roles
+
+
+def _project(session, workspace: Workspace, key: str = "KIN") -> Project:
+    project = Project(workspace_id=workspace.id, key=key, name="Kinet")
+    session.add(project)
+    session.commit()
+    return project
+
+
+def _member(session, user, workspace, role=None) -> None:
+    session.add(
+        WorkspaceMembership(
+            user_id=user.id,
+            workspace_id=workspace.id,
+            role_id=role.id if role is not None else None,
+        )
+    )
+    session.commit()
+
+
+def _override(session, user, project, role) -> None:
+    session.add(
+        ProjectMembership(
+            user_id=user.id,
+            project_id=project.id,
+            workspace_id=project.workspace_id,
+            role_id=role.id,
+        )
+    )
+    session.commit()
+
+
+def _login(client, session, user) -> None:
+    token = generate_token()
+    session.add(
+        UserSession(
+            user_id=user.id,
+            token_hash=hash_token(token),
+            last_used_at=utcnow(),
+            expires_at=utcnow() + timedelta(days=30),
+        )
+    )
+    session.commit()
+    client.headers["Cookie"] = f"{SESSION_COOKIE}={token}"
+
+
+def _world(session) -> SimpleNamespace:
+    workspace, roles = _workspace(session)
+    project = _project(session, workspace)
+    owner = _user(session)
+    member = _user(session)
+    viewer = _user(session)
+    empty = _user(session)
+    outsider = _user(session)
+    _member(session, owner, workspace, roles["Owner"])
+    _member(session, member, workspace, roles["Member"])
+    _member(session, viewer, workspace, roles["Viewer"])
+    _member(session, empty, workspace, None)
+    return SimpleNamespace(
+        workspace=workspace,
+        roles=roles,
+        project=project,
+        owner=owner,
+        member=member,
+        viewer=viewer,
+        empty=empty,
+        outsider=outsider,
+    )
+
+
+def _signature(response) -> tuple:
+    error = response.json()["error"]
+    return response.status_code, error["code"], error["params"]
+
+
+def _body_without_request_id(response) -> dict:
+    payload = response.json()
+    payload["error"].pop("request_id", None)
+    return payload
+
+
+def test_no_session_is_401_even_for_a_missing_workspace(client):
+    response = client.get("/api/v1/workspaces/does-not-exist")
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "UNAUTHENTICATED"
+
+
+def test_a_member_gets_404_for_a_missing_workspace(client, db_session):
+    world = _world(db_session)
+    _login(client, db_session, world.viewer)
+
+    response = client.get("/api/v1/workspaces/missing")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_a_non_member_cannot_tell_another_workspace_from_a_missing_one(
+    client, db_session
+):
+    world = _world(db_session)
+    _login(client, db_session, world.outsider)
+
+    foreign = client.get("/api/v1/workspaces/acme")
+    missing = client.get("/api/v1/workspaces/ghost")
+
+    assert foreign.status_code == missing.status_code == 404
+    assert _body_without_request_id(foreign) == _body_without_request_id(missing)
+
+
+def test_a_member_with_an_empty_role_cannot_read_the_workspace(client, db_session):
+    """The workspace is only reachable through GET /workspaces, which lists it."""
+    world = _world(db_session)
+    _login(client, db_session, world.empty)
+
+    missing = client.get("/api/v1/workspaces/ghost")
+    response = client.get("/api/v1/workspaces/acme")
+
+    assert _signature(response) == _signature(missing)
+
+
+def test_a_reader_without_the_write_grant_gets_403(client, db_session):
+    world = _world(db_session)
+    _login(client, db_session, world.viewer)
+
+    response = client.patch("/api/v1/workspaces/acme", json={"name": "Renamed"})
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "FORBIDDEN"
+
+
+def test_a_project_of_another_workspace_looks_like_a_missing_project(
+    client, db_session
+):
+    world = _world(db_session)
+    other, _ = _workspace(db_session, "other")
+    _project(db_session, other, "OTH")
+    _login(client, db_session, world.viewer)
+
+    foreign = client.get("/api/v1/workspaces/acme/projects/OTH")
+    missing = client.get("/api/v1/workspaces/acme/projects/NOPE")
+
+    assert foreign.status_code == missing.status_code == 404
+    assert _body_without_request_id(foreign) == _body_without_request_id(missing)
+
+
+def test_an_archived_workspace_allows_reads_but_not_writes(client, db_session):
+    world = _world(db_session)
+    world.workspace.archived_at = utcnow()
+    db_session.add(world.workspace)
+    db_session.commit()
+    _login(client, db_session, world.owner)
+
+    assert client.get("/api/v1/workspaces/acme").status_code == 501
+    response = client.patch("/api/v1/workspaces/acme", json={"name": "Renamed"})
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "ARCHIVED"
+
+
+def test_an_archived_project_blocks_writes_but_not_unarchive(client, db_session):
+    world = _world(db_session)
+    world.project.archived_at = utcnow()
+    db_session.add(world.project)
+    db_session.commit()
+    _login(client, db_session, world.owner)
+
+    assert client.get("/api/v1/workspaces/acme/projects/KIN").status_code == 501
+    blocked = client.patch(
+        "/api/v1/workspaces/acme/projects/KIN", json={"name": "Renamed"}
+    )
+    unarchive = client.post("/api/v1/workspaces/acme/projects/KIN/unarchive")
+
+    assert blocked.status_code == 409
+    assert blocked.json()["error"]["code"] == "ARCHIVED"
+    assert unarchive.status_code == 501
+
+
+def test_revoking_a_membership_takes_effect_on_the_next_request(client, db_session):
+    world = _world(db_session)
+    _login(client, db_session, world.viewer)
+    assert client.get("/api/v1/workspaces/acme/projects").status_code == 501
+
+    membership = db_session.get(
+        WorkspaceMembership, (world.viewer.id, world.workspace.id)
+    )
+    db_session.delete(membership)
+    db_session.commit()
+
+    response = client.get("/api/v1/workspaces/acme/projects")
+
+    assert response.status_code == 404
+
+
+def test_revoking_a_membership_skips_the_archive_step(client, db_session):
+    world = _world(db_session)
+    world.workspace.archived_at = utcnow()
+    db_session.add(world.workspace)
+    db_session.commit()
+    _login(client, db_session, world.owner)
+
+    response = client.delete(f"/api/v1/workspaces/acme/members/{world.viewer.id}")
+
+    assert response.status_code == 501
+
+
+def test_project_create_uses_the_workspace_role_not_a_project_override(
+    client, db_session
+):
+    world = _world(db_session)
+    _override(db_session, world.viewer, world.project, world.roles["Owner"])
+    _login(client, db_session, world.viewer)
+
+    response = client.post(
+        "/api/v1/workspaces/acme/projects", json={"key": "NEW", "name": "New"}
+    )
+
+    # The workspace role is Viewer, so project:create is missing even though the
+    # project override is Owner (K5: workspace-level resources use that role).
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "FORBIDDEN"
+
+
+def test_workspace_member_routes_use_the_workspace_role(client, db_session):
+    world = _world(db_session)
+    _override(db_session, world.viewer, world.project, world.roles["Owner"])
+    _login(client, db_session, world.viewer)
+
+    response = client.patch(
+        f"/api/v1/workspaces/acme/members/{world.member.id}",
+        json={"role_id": None},
+    )
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "FORBIDDEN"
+
+
+def test_workspace_member_gate_lets_an_empty_role_member_through(client, db_session):
+    world = _world(db_session)
+    _login(client, db_session, world.empty)
+
+    assert client.get("/api/v1/workspaces/acme/projects").status_code == 501
+
+    client.headers.pop("Cookie")
+    _login(client, db_session, world.outsider)
+    assert client.get("/api/v1/workspaces/acme/projects").status_code == 404
+
+
+def test_godmode_reaches_a_workspace_without_membership(client, db_session):
+    _world(db_session)
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    assert client.get("/api/v1/workspaces/acme/projects").status_code == 501
+
+
+def test_godmode_reaches_project_gates_without_membership(client, db_session):
+    world = _world(db_session)
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    project = client.patch(
+        "/api/v1/workspaces/acme/projects/KIN", json={"name": "Renamed"}
+    )
+    revoke = client.delete(f"/api/v1/workspaces/acme/members/{world.viewer.id}")
+
+    assert project.status_code == 501
+    assert revoke.status_code == 501
+
+
+def test_godmode_still_gets_archived_on_a_write(client, db_session):
+    world = _world(db_session)
+    world.workspace.archived_at = utcnow()
+    db_session.add(world.workspace)
+    db_session.commit()
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    response = client.patch(
+        "/api/v1/workspaces/acme/projects/KIN", json={"name": "Renamed"}
+    )
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "ARCHIVED"
+
+
+def test_role_edits_are_403_with_role_read_and_404_without(client, db_session):
+    world = _world(db_session)
+
+    _login(client, db_session, world.member)
+    forbidden = client.post("/api/v1/workspaces/acme/roles", json={"name": "New"})
+
+    client.headers.pop("Cookie")
+    _login(client, db_session, world.empty)
+    hidden = client.post("/api/v1/workspaces/acme/roles", json={"name": "New"})
+
+    assert forbidden.status_code == 403
+    assert forbidden.json()["error"]["code"] == "FORBIDDEN"
+    assert hidden.status_code == 404
+
+    client.headers.pop("Cookie")
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+    assert (
+        client.post("/api/v1/workspaces/acme/roles", json={"name": "New"}).status_code
+        == 501
+    )
+
+
+def _gate(response, allowed: bool) -> None:
+    if allowed:
+        assert response.status_code == 501, response.json()
+    else:
+        assert response.status_code in (403, 404), response.json()
+
+
+def test_workspace_can_matches_the_workspace_route_gates(client, db_session):
+    world = _world(db_session)
+    workspace_id = world.workspace.id
+
+    for user in (world.owner, world.viewer, world.member, world.empty):
+        _login(client, db_session, user)
+        can = can_for_workspaces(
+            db_session,
+            SimpleNamespace(id=user.id, is_godmode=user.is_godmode),
+            [world.workspace],
+        )[workspace_id]
+
+        _gate(client.get("/api/v1/workspaces/acme"), can.read)
+        _gate(
+            client.patch("/api/v1/workspaces/acme", json={"name": "Renamed"}),
+            can.update,
+        )
+        _gate(
+            client.post(
+                "/api/v1/workspaces/acme/projects",
+                json={"key": "NEW", "name": "New"},
+            ),
+            can.create_project,
+        )
+        _gate(client.get("/api/v1/workspaces/acme/members"), can.read_members)
+        _gate(
+            client.post(
+                "/api/v1/workspaces/acme/members",
+                json={"email": "new@example.com"},
+            ),
+            can.create_member,
+        )
+        _gate(
+            client.patch(
+                f"/api/v1/workspaces/acme/members/{world.viewer.id}",
+                json={"role_id": None},
+            ),
+            can.update_member,
+        )
+        _gate(
+            client.delete(f"/api/v1/workspaces/acme/members/{world.viewer.id}"),
+            can.delete_member,
+        )
+        _gate(client.get("/api/v1/workspaces/acme/roles"), can.read_roles)
+
+        client.headers.pop("Cookie")
+
+
+def test_project_can_matches_the_project_route_gates(client, db_session):
+    world = _world(db_session)
+    project_id = world.project.id
+
+    for user in (world.owner, world.viewer, world.member, world.empty):
+        _login(client, db_session, user)
+        can = can_for_projects(
+            db_session,
+            SimpleNamespace(id=user.id, is_godmode=user.is_godmode),
+            [world.project],
+            workspace_archived=False,
+        )[project_id]
+
+        _gate(
+            client.patch(
+                "/api/v1/workspaces/acme/projects/KIN", json={"name": "Renamed"}
+            ),
+            can.update,
+        )
+        _gate(client.post("/api/v1/workspaces/acme/projects/KIN/archive"), can.archive)
+        _gate(
+            client.get("/api/v1/workspaces/acme/projects/KIN/members"),
+            can.read_members,
+        )
+        _gate(
+            client.put(
+                f"/api/v1/workspaces/acme/projects/KIN/members/{world.member.id}",
+                json={"role_id": str(world.roles["Viewer"].id)},
+            ),
+            can.update_members,
+        )
+
+        client.headers.pop("Cookie")
+
+
+def test_project_override_replaces_the_workspace_role_at_the_gate(client, db_session):
+    world = _world(db_session)
+    # The workspace role is Owner, but the override is read-only.
+    _override(db_session, world.owner, world.project, world.roles["External-Client"])
+    _login(client, db_session, world.owner)
+
+    response = client.patch(
+        "/api/v1/workspaces/acme/projects/KIN", json={"name": "Renamed"}
+    )
+
+    assert response.status_code == 403
+
+
+def test_a_role_list_is_scoped_to_the_workspace(client, db_session):
+    world = _world(db_session)
+    other, _ = _workspace(db_session, "other")
+    _login(client, db_session, world.owner)
+
+    response = client.get(
+        f"/api/v1/workspaces/{other.slug}/roles",
+    )
+
+    assert response.status_code == 404
