@@ -4,7 +4,12 @@ from pydantic import ValidationError
 from src.core.errors import AppError, ErrorCode
 from src.modules.access.schemas import RoleUpdate
 from src.modules.audit.router import instance_audit_filters
-from src.modules.identity.schemas import LoginRequest, ProfileUpdate, SetupCreate
+from src.modules.identity.schemas import (
+    LoginRequest,
+    ProfileUpdate,
+    SetupCreate,
+    UserPatch,
+)
 from src.modules.instance.schemas import SmtpSettingsUpdate
 from src.modules.workspaces.schemas import MemberUpdate, ProjectUpdate
 
@@ -75,3 +80,13 @@ def test_name_rejects_control_characters(name):
 
     with pytest.raises(ValidationError):
         ProfileUpdate(name=name)
+
+
+def test_user_patch_allows_exactly_one_change():
+    with pytest.raises(ValidationError):
+        UserPatch()
+    with pytest.raises(ValidationError):
+        UserPatch(email="a@example.com", disabled=True)
+
+    assert UserPatch(disabled=False).disabled is False
+    assert UserPatch(email=" A@Example.COM ").email == "a@example.com"

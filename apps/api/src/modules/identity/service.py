@@ -3,6 +3,7 @@
 import hmac
 from dataclasses import dataclass
 from datetime import datetime
+from uuid import UUID
 
 from sqlalchemy import delete, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -38,15 +39,23 @@ from src.modules.identity.schemas import (
     ForgotPasswordRequest,
     LoginRequest,
     MeRead,
+    PasswordChange,
+    ProfileUpdate,
     ResetPasswordRequest,
     SetupCreate,
     SetupStatus,
+    UserList,
+    UserPatch,
+    UserRead,
 )
 from src.modules.outbox import service as outbox
 
 # Transaction-scoped advisory lock that serialises the "only one first user"
 # check across concurrent /setup requests (plan 2.1, K6).
 SETUP_LOCK_KEY = 7_202_061_203
+# Same idea for the "at least one active godmode" invariant: count only after
+# taking this lock and locking the godmode rows (K6).
+GODMODE_LOCK_KEY = 7_202_061_204
 
 
 @dataclass(frozen=True)
@@ -292,3 +301,241 @@ def reset_password(session: Session, payload: ResetPasswordRequest) -> None:
     session.execute(delete(UserSession).where(UserSession.user_id == user.id))
     _set_actor(user)
     audit.record(session, "user", user.id, "password_reset", None, None)
+
+
+def user_read(user: AppUser) -> UserRead:
+    return UserRead(
+        id=user.id,
+        email=user.email,
+        name=user.name,
+        kind=user.kind,
+        is_godmode=user.is_godmode,
+        status=user.status,
+        locale=user.locale,
+        created_at=user.created_at,
+        updated_at=user.updated_at,
+    )
+
+
+def _load_user(session: Session, user_id: UUID) -> AppUser:
+    user = session.get(AppUser, user_id)
+    if user is None:
+        raise AppError(ErrorCode.UNAUTHENTICATED)
+    return user
+
+
+def _lock_user(session: Session, user_id: UUID) -> AppUser:
+    user = session.scalars(
+        select(AppUser)
+        .where(AppUser.id == user_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).one_or_none()
+    if user is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+    return user
+
+
+def me(session: Session, user_id: UUID) -> MeRead:
+    return me_read(_load_user(session, user_id))
+
+
+def logout(session: Session, user_id: UUID, token: str | None) -> None:
+    if token:
+        session.execute(
+            delete(UserSession).where(
+                UserSession.user_id == user_id,
+                UserSession.token_hash == hash_token(token),
+            )
+        )
+    audit.record(session, "user", user_id, "logout", None, None)
+
+
+def update_profile(session: Session, user_id: UUID, payload: ProfileUpdate) -> MeRead:
+    user = _lock_user(session, user_id)
+    before = _user_view(user)
+    if payload.name is not None:
+        user.name = payload.name
+    if payload.locale is not None:
+        user.locale = payload.locale
+    after = _user_view(user)
+    if before != after:
+        user.updated_at = utcnow()
+        audit.record(session, "user", user.id, "update", before, after)
+    return me_read(user)
+
+
+def change_password(
+    session: Session,
+    user_id: UUID,
+    current_token: str | None,
+    payload: PasswordChange,
+) -> None:
+    user = _lock_user(session, user_id)
+    if not verify_password(payload.current_password, user.password_hash):
+        raise AppError(ErrorCode.INVALID_CREDENTIALS)
+
+    user.password_hash = hash_password(payload.new_password)
+    user.updated_at = utcnow()
+    others = delete(UserSession).where(UserSession.user_id == user.id)
+    if current_token:
+        others = others.where(UserSession.token_hash != hash_token(current_token))
+    session.execute(others)
+    audit.record(session, "user", user.id, "password_change", None, None)
+
+
+def _cancel_pending_tokens(session: Session, user_id: UUID, now: datetime) -> None:
+    """Cancel activation and reset links in the same transaction (K12, D24).
+
+    `invitation` belongs to workspaces, which imports identity; touching it in
+    SQL keeps the module dependency one-way (ARCHITECTURE.md).
+    """
+    session.execute(
+        text(
+            "UPDATE invitation SET used_at = :now "
+            "WHERE user_id = :user_id AND used_at IS NULL"
+        ),
+        {"now": now, "user_id": user_id},
+    )
+    session.execute(
+        update(PasswordResetToken)
+        .where(
+            PasswordResetToken.user_id == user_id,
+            PasswordResetToken.used_at.is_(None),
+        )
+        .values(used_at=now)
+    )
+
+
+def _lock_godmode_rows(session: Session) -> list[AppUser]:
+    return list(
+        session.scalars(
+            select(AppUser)
+            .where(AppUser.is_godmode.is_(True))
+            .order_by(AppUser.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).all()
+    )
+
+
+def _require_another_active_godmode(session: Session, target: AppUser) -> None:
+    godmodes = _lock_godmode_rows(session)
+    if not any(user.id != target.id and user.status == "active" for user in godmodes):
+        raise AppError(ErrorCode.LAST_GODMODE)
+
+
+def _take_godmode_lock(session: Session) -> None:
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(:key)"), {"key": GODMODE_LOCK_KEY}
+    )
+
+
+def _set_disabled(
+    session: Session, caller_id: UUID, target_row: AppUser, disabled: bool
+) -> UserRead:
+    if target_row.id == caller_id:
+        raise AppError(ErrorCode.SELF_MODIFY_FORBIDDEN)
+
+    if not disabled:
+        target = _lock_user(session, target_row.id)
+        if target.status != "disabled":
+            return user_read(target)
+        before = _user_view(target)
+        # D24: a user with a password comes back active, one without goes back
+        # to invited and must be sent a fresh invitation.
+        target.status = "active" if target.password_hash else "invited"
+        target.updated_at = utcnow()
+        audit.record(
+            session, "user", target.id, "user_enable", before, _user_view(target)
+        )
+        return user_read(target)
+
+    _take_godmode_lock(session)
+    target = _lock_user(session, target_row.id)
+    if target.status == "disabled":
+        return user_read(target)
+    if target.is_godmode and target.status == "active":
+        _require_another_active_godmode(session, target)
+    before = _user_view(target)
+    target.status = "disabled"
+    target.updated_at = utcnow()
+    session.execute(delete(UserSession).where(UserSession.user_id == target.id))
+    _cancel_pending_tokens(session, target.id, target.updated_at)
+    audit.record(session, "user", target.id, "user_disable", before, _user_view(target))
+    return user_read(target)
+
+
+def _set_godmode(
+    session: Session, caller_id: UUID, target_row: AppUser, value: bool
+) -> UserRead:
+    if target_row.is_godmode == value:
+        return user_read(target_row)
+    if value is False and target_row.id == caller_id:
+        raise AppError(ErrorCode.SELF_MODIFY_FORBIDDEN)
+
+    if value is False:
+        _take_godmode_lock(session)
+    target = _lock_user(session, target_row.id)
+    if value is False and target.is_godmode and target.status == "active":
+        _require_another_active_godmode(session, target)
+    before = _user_view(target)
+    target.is_godmode = value
+    target.updated_at = utcnow()
+    action = "godmode_grant" if value else "godmode_revoke"
+    audit.record(session, "user", target.id, action, before, _user_view(target))
+    return user_read(target)
+
+
+def _change_email(session: Session, target: AppUser, email: str) -> UserRead:
+    email = normalize_email(email)
+    if email != target.email:
+        taken = session.scalars(
+            select(AppUser.id).where(AppUser.email == email)
+        ).first()
+        if taken is not None:
+            raise AppError(ErrorCode.EMAIL_TAKEN)
+
+    target = _lock_user(session, target.id)
+    before = _user_view(target)
+    if target.email != email:
+        target.email = email
+        target.updated_at = utcnow()
+        _cancel_pending_tokens(session, target.id, target.updated_at)
+    after = _user_view(target)
+    if before != after:
+        audit.record(session, "user", target.id, "update", before, after)
+    return user_read(target)
+
+
+def update_user(
+    session: Session, caller_id: UUID, target_id: UUID, payload: UserPatch
+) -> UserRead:
+    target = session.get(AppUser, target_id)
+    if target is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+    if payload.email is not None:
+        return _change_email(session, target, payload.email)
+    if payload.disabled is not None:
+        return _set_disabled(session, caller_id, target, payload.disabled)
+    return _set_godmode(session, caller_id, target, bool(payload.is_godmode))
+
+
+def _cursor_id(cursor: str) -> UUID:
+    try:
+        return UUID(cursor)
+    except ValueError as exc:
+        raise AppError(ErrorCode.BAD_REQUEST) from exc
+
+
+def list_users(session: Session, cursor: str | None, limit: int) -> UserList:
+    statement = select(AppUser).order_by(AppUser.id.desc()).limit(limit + 1)
+    if cursor:
+        statement = statement.where(AppUser.id < _cursor_id(cursor))
+    rows = list(session.scalars(statement).all())
+    has_more = len(rows) > limit
+    items = rows[:limit]
+    return UserList(
+        items=[user_read(user) for user in items],
+        next_cursor=str(items[-1].id) if has_more else None,
+    )

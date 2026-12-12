@@ -2,7 +2,6 @@
 
 from datetime import timedelta
 
-COOKIE_NAME = "kinet_session"
 COOKIE_PATH = "/"
 
 # A session is capped at 30 days from creation; slice 2 also rejects one left
