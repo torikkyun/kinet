@@ -365,3 +365,37 @@ def test_login_does_not_survive_a_concurrent_disable(client, monkeypatch):
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "INVALID_CREDENTIALS"
     assert _sessions() == []
+
+
+def test_login_after_a_committed_disable_then_enable_is_a_new_login(
+    client, monkeypatch
+):
+    """A re-enable committed before login takes the user lock makes the login valid.
+
+    C1 only rejects a session that outlives a purge. Here both disable and
+    enable commit inside the window after `verify_password`, so when login
+    locks the row the account is already active again and no purge happened
+    after that point. This is an ordinary login on a re-enabled account and it
+    must succeed with exactly the new session.
+    """
+    user_id = _create_user("reenable-race@example.com")
+
+    def disable_then_enable() -> None:
+        with SessionLocal() as other:
+            user = other.get(AppUser, user_id)
+            user.status = "disabled"
+            user.updated_at = utcnow()
+            other.execute(delete(UserSession).where(UserSession.user_id == user_id))
+            other.commit()
+        with SessionLocal() as other:
+            user = other.get(AppUser, user_id)
+            user.status = "active"
+            user.updated_at = utcnow()
+            other.commit()
+
+    response = _racing_login(
+        client, monkeypatch, "reenable-race@example.com", disable_then_enable
+    )
+
+    assert response.status_code == 200
+    assert len(_sessions()) == 1
