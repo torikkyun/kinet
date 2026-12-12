@@ -15,6 +15,10 @@ THROTTLE_MAX_FAILURES = 5
 THROTTLE_WINDOW = timedelta(minutes=15)
 THROTTLE_LOCK = timedelta(minutes=15)
 
+# A user may request at most one reset email every five minutes; repeated
+# requests still answer 204 (P3).
+RESET_REQUEST_COOLDOWN = timedelta(minutes=5)
+
 # IP is a NOT NULL part of the throttle key. Requests with no peer address
 # (tests, internal calls) share one bucket instead of failing (plan 4.3).
 UNKNOWN_IP = "unknown"

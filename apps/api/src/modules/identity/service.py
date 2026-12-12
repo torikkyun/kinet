@@ -4,7 +4,7 @@ import hmac
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import select, text
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -19,8 +19,14 @@ from src.core.security import (
 )
 from src.core.time import utcnow
 from src.modules.audit import service as audit
-from src.modules.identity.models import AppUser, LoginThrottle, UserSession
+from src.modules.identity.models import (
+    AppUser,
+    LoginThrottle,
+    PasswordResetToken,
+    UserSession,
+)
 from src.modules.identity.rules import (
+    RESET_REQUEST_COOLDOWN,
     SESSION_TTL,
     THROTTLE_LOCK,
     THROTTLE_MAX_FAILURES,
@@ -29,11 +35,14 @@ from src.modules.identity.rules import (
     normalize_email,
 )
 from src.modules.identity.schemas import (
+    ForgotPasswordRequest,
     LoginRequest,
     MeRead,
+    ResetPasswordRequest,
     SetupCreate,
     SetupStatus,
 )
+from src.modules.outbox import service as outbox
 
 # Transaction-scoped advisory lock that serialises the "only one first user"
 # check across concurrent /setup requests (plan 2.1, K6).
@@ -214,3 +223,72 @@ def login(session: Session, payload: LoginRequest) -> LoginResult:
         {"email": email},
     )
     return LoginFailure(ErrorCode.INVALID_CREDENTIALS)
+
+
+def request_password_reset(session: Session, payload: ForgotPasswordRequest) -> None:
+    """Queue one reset email for an active user, at most once per five minutes.
+
+    Always returns normally: the caller answers 204 whether or not the email
+    exists or is throttled (spec M1 3.1, P3).
+    """
+    email = normalize_email(payload.email)
+    user = session.scalars(
+        select(AppUser).where(AppUser.email == email).with_for_update()
+    ).first()
+    if user is None or user.status != "active":
+        return
+
+    now = utcnow()
+    recent = session.scalars(
+        select(PasswordResetToken.id)
+        .where(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.created_at > now - RESET_REQUEST_COOLDOWN,
+        )
+        .limit(1)
+    ).first()
+    if recent is not None:
+        return
+
+    # K3: the row starts without a hash or expiry; the worker creates the token
+    # and the outbox payload carries only the row id.
+    reset = PasswordResetToken(user_id=user.id, created_at=now)
+    session.add(reset)
+    outbox.enqueue(session, "password_reset", {"reset_id": str(reset.id)})
+
+
+def reset_password(session: Session, payload: ResetPasswordRequest) -> None:
+    now = utcnow()
+    reset = session.scalars(
+        select(PasswordResetToken)
+        .where(
+            PasswordResetToken.token_hash == hash_token(payload.token),
+            PasswordResetToken.used_at.is_(None),
+            PasswordResetToken.expires_at > now,
+        )
+        .with_for_update()
+    ).first()
+    if reset is None:
+        raise AppError(ErrorCode.TOKEN_INVALID)
+
+    user = session.scalars(
+        select(AppUser).where(AppUser.id == reset.user_id).with_for_update()
+    ).first()
+    if user is None or user.status != "active":
+        raise AppError(ErrorCode.TOKEN_INVALID)
+
+    # One-time: mark every unused reset row of the user used, including this
+    # one. Rows are kept for the five-minute request window (plan 4.3).
+    session.execute(
+        update(PasswordResetToken)
+        .where(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.used_at.is_(None),
+        )
+        .values(used_at=now)
+    )
+    user.password_hash = hash_password(payload.password)
+    user.updated_at = now
+    session.execute(delete(UserSession).where(UserSession.user_id == user.id))
+    _set_actor(user)
+    audit.record(session, "user", user.id, "password_reset", None, None)

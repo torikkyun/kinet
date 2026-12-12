@@ -76,13 +76,13 @@ def login(
 
 
 @router.post("/auth/forgot-password", status_code=204, dependencies=[Depends(Public)])
-def forgot_password(payload: ForgotPasswordRequest) -> None:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def forgot_password(payload: ForgotPasswordRequest, session: SessionDep) -> None:
+    service.request_password_reset(session, payload)
 
 
 @router.post("/auth/reset-password", status_code=204, dependencies=[Depends(Public)])
-def reset_password(payload: ResetPasswordRequest) -> None:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def reset_password(payload: ResetPasswordRequest, session: SessionDep) -> None:
+    service.reset_password(session, payload)
 
 
 @router.post("/auth/activate", response_model=MeRead, dependencies=[Depends(Public)])
