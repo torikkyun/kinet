@@ -26,9 +26,11 @@ Python 3.14, FastAPI, SQLModel/SQLAlchemy sync, Alembic, PostgreSQL 18, psycopg,
 
 - Layout `src/modules/<feature>/{models,schemas,router,service,rules}.py`. `rules.py` là luật thuần, không chạm DB.
 - `modules → core`. `core` không import `modules`. Module khác chỉ gọi hàm public trong `service.py`.
-  `access`, `audit`, `outbox` không import module nghiệp vụ.
+  `access`, `audit`, `outbox` không import module nghiệp vụ. `access` chỉ được đọc `models.py` của
+  `identity` và `workspaces` (P6), không import `service.py` của chúng.
 - Router mỏng: khai báo quyền → gọi service → `response_model`. Không query trong router.
-- **Mọi route khai báo `Can(resource, action)` hoặc `Public`.** Test meta fail nếu thiếu.
+- **Mọi route khai báo đúng một trong `Public`, `Authenticated`, `WorkspaceMember`,
+  `Can(resource, action)`, `Godmode`.** Test meta fail nếu thiếu hoặc khai báo hai loại.
 - **Service không gọi `commit()`.** Mỗi request một transaction, commit ở cuối request trong `get_session`.
   Route luôn dùng `SessionDep` (`Depends(get_session, scope="function")`) để commit xong trước khi gửi response.
 - **Mọi mutation gọi `audit.record()`** cho từng entity bị đổi, cùng transaction.
@@ -44,9 +46,12 @@ Python 3.14, FastAPI, SQLModel/SQLAlchemy sync, Alembic, PostgreSQL 18, psycopg,
 
 ## Contract-first
 
-1. PR contract: `schemas.py` + route khai báo quyền và `response_model`, thân hàm trả 501.
+1. Contract commit: `schemas.py` + route khai báo quyền và `response_model`, thân hàm trả 501.
    Chạy `make contract`, cập nhật `docs/api-contract.md` nếu thêm mã lỗi hoặc luật.
-2. PR service thay thân hàm. Đổi contract sau khi merge là PR riêng.
+2. Slice service thay thân hàm. Đổi contract sau khi merge là commit contract riêng.
+
+`can` là model có tên trong `access/schemas.py`, đủ khóa theo spec M1 3.6; route trả kèm `can` phải
+khai báo đúng model đó trong `response_model`.
 
 ## Migration
 
@@ -74,7 +79,7 @@ Python 3.14, FastAPI, SQLModel/SQLAlchemy sync, Alembic, PostgreSQL 18, psycopg,
 ## Definition of Done
 
 1. `make lint`, `make test` xanh; logic mới có test happy path + lỗi chính.
-2. Route mới có `Can`/`Public`; mutation mới có audit và test kiểm bản ghi audit.
+2. Route mới có đúng một khai báo quyền; mutation mới có audit và test kiểm bản ghi audit.
 3. Đổi model → migration mới, `make migration-up` và `make seed` sạch.
 4. Đổi API → `make contract` đã chạy, `docs/api-contract.md` cập nhật.
 5. Commit nhỏ, Conventional Commits (`feat(access): ...`), ghi ID yêu cầu (A-xx, W-xx, P-xx).
