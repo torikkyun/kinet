@@ -1,0 +1,51 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query"
+
+import { activate, forgotPassword, login, resetPassword } from "@/api/endpoints/auth"
+import { createSetup, type SetupCreate } from "@/api/endpoints/setup"
+import { queryKeys } from "@/api/query-keys"
+
+export function useLogin() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ email, password }: { email: string; password: string }) =>
+      login(email, password),
+    onSuccess: (me) => {
+      queryClient.setQueryData(queryKeys.me, me)
+    },
+  })
+}
+
+export function useCreateSetup() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (input: SetupCreate) => createSetup(input),
+    onSuccess: (me) => {
+      queryClient.setQueryData(queryKeys.me, me)
+    },
+  })
+}
+
+export function useForgotPassword() {
+  return useMutation({ mutationFn: (email: string) => forgotPassword(email) })
+}
+
+export function useResetPassword() {
+  return useMutation({
+    mutationFn: ({ token, password }: { token: string; password: string }) =>
+      resetPassword(token, password),
+  })
+}
+
+export function useActivate() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ token, name, password }: { token: string; name: string; password: string }) =>
+      activate(token, name, password),
+    onSuccess: (me) => {
+      queryClient.setQueryData(queryKeys.me, me)
+    },
+  })
+}
