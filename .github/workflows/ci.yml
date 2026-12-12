@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -38,7 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: apps/api/uv.lock
@@ -79,7 +80,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 12.26.0
 
@@ -115,12 +116,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: apps/api/uv.lock
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 12.26.0
 
@@ -145,6 +146,10 @@ jobs:
 
       - name: Services must not commit (unit of work owns the transaction)
         run: |
+          if [ ! -d apps/api/src/modules ]; then
+            echo "::error::apps/api/src/modules is missing; guard cannot scan it"
+            exit 1
+          fi
           if grep -rnE '\.commit[[:space:]]*\(' apps/api/src/modules --include='service.py'; then
             echo "::error::apps/api/src/modules/**/service.py calls commit(); commit only in get_session"
             exit 1
@@ -153,7 +158,15 @@ jobs:
 
       - name: Permissions must not compare role names
         run: |
-          if grep -rnE "\.name[[:space:]]*(==|!=)[[:space:]]*['\"]" apps/api/src --include='*.py'; then
+          if [ ! -d apps/api/src ]; then
+            echo "::error::apps/api/src is missing; guard cannot scan it"
+            exit 1
+          fi
+          if grep -rnE 'role(\.|_)name[^#]*(==|!=|[[:space:]]in[[:space:]])' apps/api/src --include='*.py'; then
+            echo "::error::role/user name comparison in apps/api/src; decisions belong to access.policy"
+            exit 1
+          fi
+          if grep -rnE '(==|!=)[[:space:]]*[A-Za-z_.]*role(\.|_)name' apps/api/src --include='*.py'; then
             echo "::error::role/user name comparison in apps/api/src; decisions belong to access.policy"
             exit 1
           fi
@@ -192,18 +205,28 @@ jobs:
             fi
             sleep 5
           done
-          elapsed=$(( $(date +%s) - start ))
-          echo "prod stack build + health: ${elapsed}s (last HTTP ${code})"
 
           if [ "$ok" != "1" ]; then
-            $compose ps
+            $compose ps -a
             $compose logs --tail 120
             exit 1
           fi
+
+          curl -kfsS --retry 10 --retry-all-errors -o /dev/null https://localhost/
+
+          elapsed=$(( $(date +%s) - start ))
+          echo "prod stack build + health: ${elapsed}s (last HTTP ${code})"
           if [ "$elapsed" -gt 600 ]; then
             echo "::error::prod stack took ${elapsed}s, over the 10 minute budget"
             exit 1
           fi
+
+      - name: Diagnose failures
+        if: failure()
+        run: |
+          docker compose -f docker/compose.prod.yml ps -a
+          docker ps -a
+          docker compose -f docker/compose.prod.yml logs --tail 200
 
       - name: Tear down
         if: always()
