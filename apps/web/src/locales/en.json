@@ -8,43 +8,187 @@
   },
   "sidebar": {
     "tagline": "Work management",
-    "workspaceGroup": "Workspace"
+    "workspaceGroup": "Workspace",
+    "godmodeGroup": "Godmode",
+    "toggle": "Show or hide menu",
+    "rail": "Collapse menu"
   },
   "workspaceSwitcher": {
-    "label": "No workspace yet",
-    "hint": "Coming in M1",
-    "tooltip": "Choose a workspace (coming in M1)"
+    "tooltip": "Choose a workspace",
+    "change": "Change workspace, currently {{name}}",
+    "empty": "No workspace yet",
+    "emptyHint": "You have not been invited to a workspace.",
+    "groupLabel": "Workspace"
   },
   "userMenu": {
-    "signedOut": "Not signed in",
     "language": "Language",
-    "logout": "Sign out"
+    "logout": "Sign out",
+    "profile": "Profile",
+    "godmode": "Godmode",
+    "account": "Account {{name}}"
   },
   "language": {
     "vi": "Tiếng Việt",
     "en": "English"
   },
+  "common": {
+    "retry": "Try again"
+  },
+  "auth": {
+    "passwordHint": "Passwords are 10 to 128 characters.",
+    "errorTitle": "That did not work",
+    "invalidLinkTitle": "This link cannot be used",
+    "invalidLinkDescription": "The link is missing its token, has expired or was already used. Request a new link.",
+    "backToLogin": "Back to sign in",
+    "passwordMismatch": "The passwords do not match.",
+    "passwordTooShort": "The password must be at least 10 characters.",
+    "passwordTooLong": "The password can be at most 128 characters.",
+    "nameRequired": "Enter your name.",
+    "currentPasswordRequired": "Enter your current password."
+  },
   "login": {
     "title": "Sign in",
-    "description": "Sign in to Kinet",
+    "description": "Sign in to Kinet.",
     "email": "Email",
     "password": "Password",
     "submit": "Sign in",
-    "submitting": "Signing in…"
+    "submitting": "Signing in…",
+    "forgot": "Forgot your password?",
+    "invalidHint": "The email or password is incorrect. Check them, or reset your password if you forgot it.",
+    "throttledHint": "Too many failed attempts. Wait about 15 minutes and try again, or reset your password."
+  },
+  "setup": {
+    "title": "Set up Kinet",
+    "description": "Create the first administrator account for this instance.",
+    "name": "Name",
+    "email": "Email",
+    "password": "Password",
+    "locale": "Language",
+    "token": "Setup token",
+    "tokenHint": "The server requires the value of its SETUP_TOKEN environment variable.",
+    "tokenRequired": "Enter the setup token provided by the server.",
+    "submit": "Create account",
+    "submitting": "Creating…",
+    "tokenInvalidHint": "The setup token is incorrect. Check the server's SETUP_TOKEN environment variable."
+  },
+  "forgot": {
+    "title": "Forgot password",
+    "description": "Enter your email to receive a password reset link.",
+    "email": "Email",
+    "privacy": "For security, we do not reveal whether an email has an account.",
+    "submit": "Send link",
+    "submitting": "Sending…",
+    "sentTitle": "Request sent",
+    "sentDescription": "If the email belongs to an active account, a password reset link will arrive within a few minutes. Check the spam folder too.",
+    "sentHint": "Each account receives at most one email every 5 minutes."
+  },
+  "reset": {
+    "title": "Reset password",
+    "description": "Choose a new password for your account.",
+    "password": "New password",
+    "confirm": "Repeat the new password",
+    "submit": "Reset password",
+    "submitting": "Saving…",
+    "successTitle": "Password reset",
+    "successDescription": "You can now sign in with your new password.",
+    "invalidHint": "The reset link is incorrect, expired or already used. Request a new link.",
+    "requestNew": "Request a new link"
+  },
+  "activate": {
+    "title": "Activate account",
+    "description": "Set your name and password to start using Kinet.",
+    "name": "Name",
+    "password": "Password",
+    "confirm": "Repeat the password",
+    "submit": "Activate",
+    "submitting": "Activating…",
+    "invalidHint": "The activation link is incorrect, expired or already used. Ask an administrator to resend the invitation."
+  },
+  "account": {
+    "title": "Profile",
+    "description": "Your account details and password.",
+    "profileTitle": "Personal details",
+    "profileDescription": "Display name and the language used in the interface.",
+    "name": "Name",
+    "email": "Email",
+    "locale": "Language",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "saved": "Changes saved",
+    "savedDescription": "Your name and language have been updated.",
+    "passwordTitle": "Change password",
+    "passwordDescription": "Changing it signs out your other sessions.",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmPassword": "Repeat the new password",
+    "changePassword": "Change password",
+    "changingPassword": "Changing…",
+    "passwordChanged": "Password changed",
+    "passwordChangedDescription": "Your other sessions have been signed out.",
+    "currentPasswordInvalid": "The current password is incorrect."
+  },
+  "workspaceNav": {
+    "project": "Projects",
+    "members": "Members",
+    "roles": "Roles",
+    "audit": "Audit log",
+    "settings": "Workspace settings"
+  },
+  "godNav": {
+    "audit": "Audit log",
+    "workspaces": "All workspaces",
+    "users": "Accounts",
+    "settings": "Timezone",
+    "email": "Email and templates"
+  },
+  "breadcrumb": {
+    "label": "Current location",
+    "godmode": "Godmode",
+    "godmodeAudit": "Audit log, Godmode",
+    "workspace": "Workspace"
   },
   "home": {
-    "title": "Phase 0 foundation",
-    "description": "Kinet is ready. Workspaces, work items and other features will arrive in later milestones."
+    "title": "No workspace yet",
+    "description": "You do not belong to a workspace. Ask an administrator to invite you."
+  },
+  "comingSoon": {
+    "title": "Coming soon",
+    "description": "This page arrives in a later milestone."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "The page does not exist or you cannot view it.",
+    "backHome": "Back to home"
   },
   "errors": {
-    "BAD_REQUEST": "The request is malformed.",
+    "BAD_REQUEST": "The request is invalid.",
+    "TOKEN_INVALID": "The link is invalid, expired or already used.",
     "UNAUTHENTICATED": "Your session has ended. Please sign in again.",
+    "INVALID_CREDENTIALS": "The email or password is incorrect.",
     "FORBIDDEN": "You do not have permission to do this.",
-    "ORIGIN_FORBIDDEN": "The request came from an origin that is not allowed.",
+    "ORIGIN_FORBIDDEN": "The request came from an origin that is not allowed. Reload the page and try again.",
+    "SETUP_TOKEN_INVALID": "The setup token is incorrect.",
+    "SELF_MODIFY_FORBIDDEN": "You cannot change your own role or disable yourself.",
+    "ESCALATION_FORBIDDEN": "This action exceeds your permissions.",
     "NOT_FOUND": "Resource not found.",
-    "METHOD_NOT_ALLOWED": "This method is not allowed.",
+    "METHOD_NOT_ALLOWED": "This method is not supported.",
     "CONFLICT": "The action violates a data constraint.",
-    "VALIDATION_FAILED": "The submitted data is invalid.",
+    "SETUP_CLOSED": "The instance already has an account, so setup is closed. Please sign in.",
+    "LAST_GODMODE": "The instance must keep at least one active godmode.",
+    "ALREADY_MEMBER": "That email is already a member of this workspace.",
+    "EMAIL_TAKEN": "That email already belongs to another account.",
+    "SLUG_TAKEN": "That workspace slug is taken. Choose another.",
+    "PROJECT_KEY_TAKEN": "That project key is already used in this workspace.",
+    "ROLE_NAME_TAKEN": "That role name is already used in this workspace.",
+    "ROLE_IN_USE": "The role is assigned. Reassign its members before deleting it.",
+    "ARCHIVED": "This workspace or project is archived and cannot be changed.",
+    "SMTP_NOT_CONFIGURED": "Email is not configured, so people without an account cannot be invited. Ask a godmode to configure SMTP.",
+    "VALIDATION_FAILED": "The submitted data is invalid. Check the fields.",
+    "GRANT_INVALID": "The grant is not valid for the permission catalog.",
+    "TEMPLATE_VARIABLE_UNKNOWN": "The email template uses an unsupported variable.",
+    "LOGIN_THROTTLED": "Too many failed attempts. Wait about 15 minutes and try again.",
+    "NOT_IMPLEMENTED": "This feature is not available in this build.",
+    "SMTP_SEND_FAILED": "The email could not be sent. Check the SMTP settings and try again.",
     "INTERNAL_ERROR": "The server ran into an error. Please try again.",
     "UNKNOWN": "An unknown error occurred."
   }

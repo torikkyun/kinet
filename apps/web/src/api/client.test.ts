@@ -125,6 +125,21 @@ describe("api client", () => {
     expect(event.detail).toEqual({ code: "UNAUTHENTICATED" })
   })
 
+  it("không phát sự kiện khi đăng nhập sai (INVALID_CREDENTIALS, K14)", async () => {
+    window.addEventListener(UNAUTHORIZED_EVENT, listener)
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(401, { error: { code: "INVALID_CREDENTIALS" } })
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await expect(
+      api("/auth/login", { method: "POST", body: JSON.stringify({ email: "a@b.c", password: "x" }) })
+    ).rejects.toMatchObject({ status: 401, code: "INVALID_CREDENTIALS" })
+
+    expect(listener).not.toHaveBeenCalled()
+    window.removeEventListener(UNAUTHORIZED_EVENT, listener)
+  })
+
   it.each([
     { status: 403, code: "FORBIDDEN" },
     { status: 422, code: "VALIDATION_FAILED" },

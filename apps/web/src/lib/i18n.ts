@@ -33,12 +33,12 @@ void i18n.use(initReactI18next).init({
   react: { useSuspense: false },
 })
 
-// TODO(M1): đổi ngôn ngữ theo User.locale thay vì localStorage.
+// Ngôn ngữ đang dùng; khi đã đăng nhập thì useMe gọi hàm này theo User.locale.
 export function setLanguage(language: Language) {
   if (typeof window !== "undefined") {
     window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language)
   }
-  void i18n.changeLanguage(language)
+  if (language !== i18n.language) void i18n.changeLanguage(language)
 }
 
 // Gọi sau khi hydrate để HTML server luôn khớp lần render đầu (mặc định vi).
