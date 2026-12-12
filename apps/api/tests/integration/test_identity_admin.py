@@ -302,3 +302,57 @@ def test_two_concurrent_godmode_revokes_keep_one_active_godmode():
 
     assert sorted(results) == ["LAST_GODMODE", "ok"]
     assert _active_godmodes() == 1
+
+
+def _patch_email_concurrently(
+    token: str, target_ids: tuple[uuid.UUID, uuid.UUID], email: str
+):
+    barrier = threading.Barrier(2)
+    responses: list[object] = []
+
+    def change(target_id: uuid.UUID) -> None:
+        headers = {**_ORIGIN, "Cookie": f"kinet_session={token}"}
+        with TestClient(app, headers=headers, base_url="https://testserver") as c:
+            barrier.wait()
+            responses.append(
+                c.patch(f"/api/v1/users/{target_id}", json={"email": email})
+            )
+
+    threads = [
+        threading.Thread(target=change, args=(target_ids[0],)),
+        threading.Thread(target=change, args=(target_ids[1],)),
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    return responses
+
+
+def test_two_concurrent_email_changes_to_one_address_answer_email_taken(client):
+    _setup_admin(client)
+    token = client.cookies.get("kinet_session")
+    assert token
+
+    for attempt in range(5):
+        first = _make_user(f"first{attempt}@example.com")
+        second = _make_user(f"second{attempt}@example.com")
+        email = f"shared{attempt}@example.com"
+
+        responses = _patch_email_concurrently(token, (first, second), email)
+
+        assert sorted(response.status_code for response in responses) == [200, 409]
+        assert [response.status_code for response in responses].count(409) == 1
+        taken = next(response for response in responses if response.status_code == 409)
+        assert taken.json()["error"]["code"] == "EMAIL_TAKEN"
+
+        with SessionLocal() as session:
+            emails = {
+                session.get(AppUser, first).email,
+                session.get(AppUser, second).email,
+            }
+        assert email in emails
+        assert len([current for current in emails if current != email]) == 1
+
+    updates = [row for row in _audits() if row.action == "update"]
+    assert len(updates) == 5

@@ -90,3 +90,16 @@ def test_user_patch_allows_exactly_one_change():
 
     assert UserPatch(disabled=False).disabled is False
     assert UserPatch(email=" A@Example.COM ").email == "a@example.com"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"email": "a@example.com", "disabled": None},
+        {"email": "a@example.com", "is_godmode": None},
+        {"disabled": None},
+    ],
+)
+def test_user_patch_rejects_an_explicit_null(payload):
+    with pytest.raises(ValidationError):
+        UserPatch(**payload)

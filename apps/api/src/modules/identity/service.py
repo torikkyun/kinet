@@ -7,6 +7,7 @@ from uuid import UUID
 
 from sqlalchemy import delete, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from src.core.config import settings
@@ -511,6 +512,13 @@ def _change_email(session: Session, target: AppUser, email: str) -> UserRead:
     if target.email != email:
         target.email = email
         target.updated_at = utcnow()
+        try:
+            # N2: the pre-check races another change to the same address, so the
+            # unique constraint is the real arbiter; surface it as EMAIL_TAKEN
+            # instead of letting the commit fail with a 500.
+            session.flush()
+        except IntegrityError as exc:
+            raise AppError(ErrorCode.EMAIL_TAKEN) from exc
         _cancel_pending_tokens(session, target.id, target.updated_at)
     after = _user_view(target)
     if before != after:

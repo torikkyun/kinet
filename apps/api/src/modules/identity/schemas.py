@@ -110,6 +110,9 @@ class UserPatch(BaseModel):
 
     @model_validator(mode="after")
     def _exactly_one_change(self) -> "UserPatch":
+        # An explicit null is not "leave it alone": the PATCH convention uses
+        # null to clear, and none of these three may be cleared.
+        reject_explicit_nulls(self, ("email", "disabled", "is_godmode"))
         provided = [
             field
             for field in ("email", "disabled", "is_godmode")
