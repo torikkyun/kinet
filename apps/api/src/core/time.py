@@ -2,6 +2,11 @@ from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 
+def utcnow() -> datetime:
+    """Current instant in UTC, the storage timezone for every timestamp."""
+    return datetime.now(UTC)
+
+
 def parse_timezone(tz: str | ZoneInfo) -> ZoneInfo:
     return tz if isinstance(tz, ZoneInfo) else ZoneInfo(tz)
 

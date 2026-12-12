@@ -2,6 +2,7 @@ import base64
 import hashlib
 import hmac
 import os
+import secrets
 from typing import Any
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -9,6 +10,10 @@ from cryptography.fernet import Fernet, InvalidToken
 from src.core.config import settings
 
 _SCRYPT = {"n": 2**14, "r": 8, "p": 1}
+
+# 32 random bytes = 256 bits of entropy for activation, reset and session
+# tokens alike. sha256 keeps the stored hash short and indexable by unique key.
+_TOKEN_BYTES = 32
 
 # Fields that must never reach the audit log or a log line. Matching is
 # case-insensitive; a field is also sensitive when its name contains one of the
@@ -89,6 +94,16 @@ def hash_password(password: str) -> str:
     salt = os.urandom(16)
     digest = hashlib.scrypt(password.encode(), salt=salt, **_SCRYPT)
     return f"scrypt${salt.hex()}${digest.hex()}"
+
+
+def generate_token() -> str:
+    """A fresh URL-safe secret for a session, invitation or password reset."""
+    return secrets.token_urlsafe(_TOKEN_BYTES)
+
+
+def hash_token(token: str) -> str:
+    """Deterministic hash so the token can be looked up by unique index."""
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def verify_password(password: str, stored: str) -> bool:

@@ -46,6 +46,8 @@ services:
       OWNER_DATABASE_URL: "postgresql+psycopg://kinet_owner:${KINET_PROD_OWNER_PASSWORD:?set KINET_PROD_OWNER_PASSWORD in docker/.env}@postgres:5432/${KINET_PROD_POSTGRES_DB:-kinet}"
       SECRET_KEY: ${KINET_PROD_SECRET_KEY:?set KINET_PROD_SECRET_KEY in docker/.env}
       LOG_LEVEL: ${KINET_PROD_LOG_LEVEL:-INFO}
+      # Seed bootstraps instance_settings; godmode edits it later in the UI.
+      DEFAULT_TIMEZONE: ${KINET_PROD_DEFAULT_TIMEZONE:-Asia/Ho_Chi_Minh}
     depends_on:
       postgres:
         condition: service_healthy
@@ -62,6 +64,9 @@ services:
       LOG_LEVEL: ${KINET_PROD_LOG_LEVEL:-INFO}
       # Same origin as Caddy; never the dev localhost defaults from config.py.
       CORS_ORIGINS: '["https://${KINET_PROD_DOMAIN:-localhost}"]'
+      PUBLIC_URL: "https://${KINET_PROD_DOMAIN:-localhost}"
+      SETUP_TOKEN: ${KINET_PROD_SETUP_TOKEN:-}
+      # COOKIE_SECURE is intentionally unset: the code default is true in prod.
       # Caddy is the only peer allowed to set X-Forwarded-* (see networks).
       FORWARDED_ALLOW_IPS: 172.28.0.10
     depends_on:
@@ -89,6 +94,8 @@ services:
       DATABASE_URL: "postgresql+psycopg://kinet_app:${KINET_PROD_APP_PASSWORD:?set KINET_PROD_APP_PASSWORD in docker/.env}@postgres:5432/${KINET_PROD_POSTGRES_DB:-kinet}"
       SECRET_KEY: ${KINET_PROD_SECRET_KEY:?set KINET_PROD_SECRET_KEY in docker/.env}
       LOG_LEVEL: ${KINET_PROD_LOG_LEVEL:-INFO}
+      # Activation and reset links in email point at the public web origin.
+      PUBLIC_URL: "https://${KINET_PROD_DOMAIN:-localhost}"
     depends_on:
       migrate:
         condition: service_completed_successfully
