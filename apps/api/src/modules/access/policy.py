@@ -195,7 +195,14 @@ def workspace_can(
     writable = not archived
     return WorkspaceCan(
         read=godmode or _permits(grants, "workspace", "read"),
-        update=writable and (godmode or _permits(grants, "workspace", "update")),
+        # The route gate hides an unreadable workspace as 404, so `can` needs
+        # the read grant as well (R2).
+        update=writable
+        and (
+            godmode
+            or _permits(grants, "workspace", "read")
+            and _permits(grants, "workspace", "update")
+        ),
         archive=godmode,
         create_project=writable and (godmode or _permits(grants, "project", "create")),
         read_members=godmode or _permits(grants, "member", "read"),

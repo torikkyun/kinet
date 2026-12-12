@@ -461,8 +461,33 @@ def _actor(user):
 def test_workspace_can_matches_the_workspace_route_gates(client, db_session):
     world = _world(db_session)
     god = _user(db_session, is_godmode=True)
-    users = (god, world.owner, world.member, world.viewer, world.empty)
-    target = SimpleNamespace(user_id=world.viewer.id, status="active")
+    owner_without_read = _user(db_session)
+    _member(
+        db_session,
+        owner_without_read,
+        world.workspace,
+        _role(
+            db_session,
+            world.workspace,
+            "Owner without workspace:read",
+            [
+                grant
+                for grant in DEFAULT_ROLE_GRANTS["Owner"]
+                if (grant.resource, grant.action) != ("workspace", "read")
+            ],
+        ),
+    )
+    users = (
+        god,
+        world.owner,
+        owner_without_read,
+        world.member,
+        world.viewer,
+        world.empty,
+    )
+    # A target with no role keeps law 4.5 out of this comparison: the endpoint
+    # body still a 501 stub applies it, while `can` applies it here.
+    target = SimpleNamespace(user_id=world.empty.id, status="active")
 
     for workspace_archived in (False, True):
         for project_archived in (False, True):
@@ -481,7 +506,7 @@ def test_workspace_can_matches_the_workspace_route_gates(client, db_session):
                 ]
                 roles = can_for_roles(actor, world.workspace)
                 member = can_for_members(db_session, actor, world.workspace, [target])[
-                    world.viewer.id
+                    target.user_id
                 ]
 
                 _gate(client.get("/api/v1/workspaces/acme"), can.read)
@@ -509,13 +534,13 @@ def test_workspace_can_matches_the_workspace_route_gates(client, db_session):
                 )
                 _gate(
                     client.patch(
-                        f"/api/v1/workspaces/acme/members/{world.viewer.id}",
+                        f"/api/v1/workspaces/acme/members/{target.user_id}",
                         json={"role_id": None},
                     ),
                     member.update,
                 )
                 _gate(
-                    client.delete(f"/api/v1/workspaces/acme/members/{world.viewer.id}"),
+                    client.delete(f"/api/v1/workspaces/acme/members/{target.user_id}"),
                     member.delete,
                 )
                 _gate(client.get("/api/v1/workspaces/acme/roles"), can.read_roles)
