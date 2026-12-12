@@ -210,9 +210,10 @@ def test_a_request_whose_body_is_still_arriving_does_not_hold_a_slot(monkeypatch
     """A client stalled inside its body must not occupy a connection slot.
 
     FastAPI reads the whole body before running dependencies, so the slot is
-    taken only after the body has arrived. If the slot were taken in a
-    middleware instead, the stalled body below would hold the only slot and the
-    GET would never be answered (S1).
+    taken only after the body has arrived. The probe must itself need a slot,
+    otherwise it would pass even when the stalled body holds one: GET /setup
+    opens a session. With the limit at 1, a slot taken before the body is read
+    would leave the probe waiting, while the real design answers it (S1).
     """
     monkeypatch.setattr(db, "MAX_CONCURRENT_REQUESTS", 1)
     from src.main import app
@@ -253,7 +254,7 @@ def test_a_request_whose_body_is_still_arriving_does_not_hold_a_slot(monkeypatch
         try:
             await asyncio.wait_for(all_arrived.wait(), timeout=5)
             messages = await asyncio.wait_for(
-                _call(app, "GET", "/openapi.json"), timeout=1
+                _call(app, "GET", "/api/v1/setup"), timeout=1
             )
             assert _status(messages) == 200
         finally:
