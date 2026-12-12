@@ -4,7 +4,10 @@ from src.main import app
 
 
 def test_public_stub_returns_not_implemented(client):
-    response = client.get("/api/v1/setup")
+    response = client.post(
+        "/api/v1/auth/activate",
+        json={"token": "token", "password": "a" * 10, "name": "N"},
+    )
 
     assert response.status_code == 501
     assert response.json()["error"]["code"] == "NOT_IMPLEMENTED"
@@ -62,8 +65,9 @@ def test_client_fixture_sends_the_public_origin(client):
     )
 
 
-def test_app_without_origin_is_still_served_until_the_middleware_lands():
+def test_safe_read_without_origin_is_served():
+    # K8 only guards writes; a plain GET needs no Origin.
     with TestClient(app) as bare:
         response = bare.get("/api/v1/setup")
 
-    assert response.status_code == 501
+    assert response.status_code == 200

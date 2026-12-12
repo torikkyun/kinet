@@ -1,3 +1,5 @@
+import hashlib
+
 from src.core.security import (
     decrypt_secret,
     encrypt_secret,
@@ -17,6 +19,30 @@ def test_password_hash_round_trip():
     assert stored.startswith("scrypt$")
     assert verify_password("correct horse battery staple", stored)
     assert not verify_password("wrong", stored)
+
+
+def test_verify_password_treats_a_missing_hash_as_a_normal_failure():
+    # An invited user or an unknown email has no stored hash. Login must fail
+    # cleanly instead of raising (K7).
+    assert verify_password("anything", None) is False
+
+
+def test_verify_password_still_hashes_when_the_hash_is_missing(monkeypatch):
+    stored = hash_password("anything")
+    calls = []
+    real_scrypt = hashlib.scrypt
+
+    def counting_scrypt(*args, **kwargs):
+        calls.append(args)
+        return real_scrypt(*args, **kwargs)
+
+    monkeypatch.setattr(hashlib, "scrypt", counting_scrypt)
+
+    assert verify_password("anything", None) is False
+    assert len(calls) == 1
+
+    assert verify_password("anything", stored) is True
+    assert len(calls) == 2
 
 
 def test_encrypted_secret_round_trip():

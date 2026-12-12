@@ -80,9 +80,8 @@ def test_valid_session_passes_the_authenticated_gate(client, db_session):
 
     response = client.get("/api/v1/me", headers=_cookie(token))
 
-    # The route body is still a contract stub; 501 proves the gate passed.
-    assert response.status_code == 501
-    assert _error_code(response) == "NOT_IMPLEMENTED"
+    assert response.status_code == 200
+    assert response.json()["id"] == str(user.id)
 
 
 def test_session_stops_after_the_absolute_expiry(client, db_session):
@@ -121,7 +120,7 @@ def test_disabling_a_user_invalidates_the_session_on_the_next_request(
     user = _user(db_session)
     token = _session(db_session, user)
 
-    assert client.get("/api/v1/me", headers=_cookie(token)).status_code == 501
+    assert client.get("/api/v1/me", headers=_cookie(token)).status_code == 200
 
     user.status = "disabled"
     db_session.add(user)
@@ -157,8 +156,8 @@ def test_last_used_at_is_refreshed_only_when_older_than_five_minutes(db_session)
     )
 
     before = utcnow()
-    # A 200 response commits the request transaction; the contract stubs raise
-    # 501 and would roll the touched row back, hiding the K11 behaviour.
+    # A 200 response commits the request transaction, which is what persists the
+    # refreshed last_used_at; a failing route would roll it back.
     with TestClient(_who_app()) as client:
         assert client.get("/who", headers=_cookie(stale)).status_code == 200
         assert client.get("/who", headers=_cookie(fresh)).status_code == 200
@@ -189,8 +188,8 @@ def test_godmode_gate_lets_a_godmode_user_through(client, db_session):
 
     response = client.get("/api/v1/users", headers=_cookie(token))
 
-    assert response.status_code == 501
-    assert _error_code(response) == "NOT_IMPLEMENTED"
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()["items"]] == [str(user.id)]
 
 
 def _who_app() -> FastAPI:

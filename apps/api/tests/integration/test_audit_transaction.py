@@ -11,6 +11,8 @@ from src.modules.access.deps import Public
 from src.modules.audit.models import AuditLog
 from src.modules.audit.service import record
 
+_ORIGIN = {"Origin": "http://localhost:3101"}
+
 
 def _add_route(path: str, handler) -> None:
     app.add_api_route(path, handler, methods=["POST"], dependencies=[Depends(Public)])
@@ -52,7 +54,7 @@ def test_failed_request_leaves_no_audit_row():
 
     _add_route(path, handler)
     try:
-        with TestClient(app) as client:
+        with TestClient(app, headers=_ORIGIN) as client:
             response = client.post(path)
         assert response.status_code == 409
         assert response.json()["error"]["code"] == "CONFLICT"
@@ -74,7 +76,7 @@ def test_commit_failure_returns_500_and_leaves_no_audit_row():
 
     _add_route(path, handler)
     try:
-        with TestClient(app, raise_server_exceptions=False) as client:
+        with TestClient(app, headers=_ORIGIN, raise_server_exceptions=False) as client:
             response = client.post(path)
         assert response.status_code == 500
         assert response.json()["error"]["code"] == "INTERNAL_ERROR"
@@ -92,7 +94,7 @@ def test_forwarded_for_header_does_not_forge_audit_ip():
 
     _add_route(path, handler)
     try:
-        with TestClient(app) as client:
+        with TestClient(app, headers=_ORIGIN) as client:
             response = client.post(path, headers={"X-Forwarded-For": "1.2.3.4"})
         assert response.status_code == 200
         with SessionLocal() as session:
@@ -119,7 +121,7 @@ def test_successful_request_commits_one_audit_row():
 
     _add_route(path, handler)
     try:
-        with TestClient(app) as client:
+        with TestClient(app, headers=_ORIGIN) as client:
             response = client.post(path, headers={"X-Request-Id": "audit-ok-1"})
         assert response.status_code == 200
         assert response.headers["X-Request-Id"] == "audit-ok-1"

@@ -111,9 +111,12 @@ def _clean_tables(owner_engine, _schema):
 
 @pytest.fixture()
 def client():
-    # Browser mutations carry the public Origin; tests send it by default so
-    # the future Origin middleware (K8) does not reject every write.
-    with TestClient(app, headers={"Origin": "http://localhost:3101"}) as test_client:
+    # Browser mutations carry the public Origin; tests send it by default so the
+    # Origin middleware (K8) does not reject every write. https keeps the
+    # Secure session cookie in the client's jar (COOKIE_SECURE defaults true).
+    with TestClient(
+        app, headers={"Origin": "http://localhost:3101"}, base_url="https://testserver"
+    ) as test_client:
         yield test_client
 
 
