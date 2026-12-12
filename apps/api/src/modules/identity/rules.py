@@ -9,6 +9,12 @@ COOKIE_PATH = "/"
 # unused for 7 days using `last_used_at` (spec M1 2).
 SESSION_TTL = timedelta(days=30)
 
+# 5 failures per (email, IP) in a 15-minute window lock the pair for 15 minutes
+# (spec M1 2, O2).
+THROTTLE_MAX_FAILURES = 5
+THROTTLE_WINDOW = timedelta(minutes=15)
+THROTTLE_LOCK = timedelta(minutes=15)
+
 # IP is a NOT NULL part of the throttle key. Requests with no peer address
 # (tests, internal calls) share one bucket instead of failing (plan 4.3).
 UNKNOWN_IP = "unknown"

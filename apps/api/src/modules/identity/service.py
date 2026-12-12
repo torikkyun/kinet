@@ -1,28 +1,60 @@
 """Identity service: first-run setup, sessions, login, reset and user admin."""
 
 import hmac
+from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from src.core.config import settings
 from src.core.context import Actor, get_request_context
 from src.core.errors import AppError, ErrorCode
-from src.core.security import generate_token, hash_password, hash_token
+from src.core.security import (
+    generate_token,
+    hash_password,
+    hash_token,
+    verify_password,
+)
 from src.core.time import utcnow
 from src.modules.audit import service as audit
-from src.modules.identity.models import AppUser, UserSession
+from src.modules.identity.models import AppUser, LoginThrottle, UserSession
 from src.modules.identity.rules import (
     SESSION_TTL,
+    THROTTLE_LOCK,
+    THROTTLE_MAX_FAILURES,
+    THROTTLE_WINDOW,
     UNKNOWN_IP,
     normalize_email,
 )
-from src.modules.identity.schemas import MeRead, SetupCreate, SetupStatus
+from src.modules.identity.schemas import (
+    LoginRequest,
+    MeRead,
+    SetupCreate,
+    SetupStatus,
+)
 
 # Transaction-scoped advisory lock that serialises the "only one first user"
 # check across concurrent /setup requests (plan 2.1, K6).
 SETUP_LOCK_KEY = 7_202_061_203
+
+
+@dataclass(frozen=True)
+class LoginSuccess:
+    user: AppUser
+    token: str
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
+class LoginFailure:
+    """A failed login the route turns into a response (K1: never raise)."""
+
+    code: ErrorCode
+
+
+LoginResult = LoginSuccess | LoginFailure
 
 
 def _set_actor(user: AppUser) -> None:
@@ -115,3 +147,70 @@ def new_session(session: Session, user: AppUser) -> tuple[str, datetime]:
         )
     )
     return token, expires_at
+
+
+def _lock_throttle(session: Session, email: str, now: datetime) -> LoginThrottle:
+    """Insert-if-missing and lock the (email, IP) throttle row before the check.
+
+    Two first attempts race on the primary key; INSERT ON CONFLICT DO NOTHING
+    turns that into a wait instead of a unique violation, and the later SELECT
+    FOR UPDATE serialises the count (K1).
+    """
+    ip = _request_ip()
+    session.execute(
+        pg_insert(LoginThrottle)
+        .values(email=email, ip=ip, failed_count=0, window_started_at=now)
+        .on_conflict_do_nothing(index_elements=["email", "ip"])
+    )
+    return session.scalars(
+        select(LoginThrottle)
+        .where(LoginThrottle.email == email, LoginThrottle.ip == ip)
+        .with_for_update()
+    ).one()
+
+
+def _reset_throttle(row: LoginThrottle, now: datetime) -> None:
+    row.failed_count = 0
+    row.window_started_at = now
+    row.locked_until = None
+
+
+def login(session: Session, payload: LoginRequest) -> LoginResult:
+    email = normalize_email(payload.email)
+    now = utcnow()
+    throttle = _lock_throttle(session, email, now)
+
+    if throttle.locked_until is not None and throttle.locked_until > now:
+        # No password check and no audit while locked (spec M1 3.5).
+        return LoginFailure(ErrorCode.LOGIN_THROTTLED)
+    if (
+        throttle.locked_until is not None
+        or now - throttle.window_started_at >= THROTTLE_WINDOW
+    ):
+        _reset_throttle(throttle, now)
+
+    user = session.scalars(select(AppUser).where(AppUser.email == email)).first()
+    password_ok = verify_password(
+        payload.password, user.password_hash if user is not None else None
+    )
+    if user is not None and user.status == "active" and password_ok:
+        _reset_throttle(throttle, now)
+        _set_actor(user)
+        audit.record(session, "user", user.id, "login", None, None)
+        token, expires_at = new_session(session, user)
+        return LoginSuccess(user, token, expires_at)
+
+    # Invalid password, an unknown email, invited or disabled: one unchanged
+    # answer, after one scrypt run in every case (K7).
+    throttle.failed_count += 1
+    if throttle.failed_count >= THROTTLE_MAX_FAILURES:
+        throttle.locked_until = now + THROTTLE_LOCK
+    audit.record(
+        session,
+        "user",
+        user.id if user is not None else None,
+        "login_failed",
+        None,
+        {"email": email},
+    )
+    return LoginFailure(ErrorCode.INVALID_CREDENTIALS)

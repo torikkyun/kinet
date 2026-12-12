@@ -1,11 +1,11 @@
 from datetime import datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 
 from src.core.config import settings
 from src.core.db import SessionDep
-from src.core.errors import AppError, ErrorCode
+from src.core.errors import AppError, ErrorCode, error_response, status_for
 from src.core.pagination import CursorDep
 from src.modules.access.deps import Authenticated, Godmode, Public
 from src.modules.identity import service
@@ -60,8 +60,19 @@ def create_setup(
 
 
 @router.post("/auth/login", response_model=MeRead, dependencies=[Depends(Public)])
-def login(payload: LoginRequest) -> MeRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def login(
+    payload: LoginRequest,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+) -> MeRead:
+    outcome = service.login(session, payload)
+    if isinstance(outcome, service.LoginFailure):
+        return error_response(
+            request, status=status_for(outcome.code), code=outcome.code
+        )
+    _set_session_cookie(response, outcome.token, outcome.expires_at)
+    return service.me_read(outcome.user)
 
 
 @router.post("/auth/forgot-password", status_code=204, dependencies=[Depends(Public)])

@@ -103,6 +103,11 @@ class AppError(Exception):
         self.params = dict(params or {})
 
 
+def status_for(code: ErrorCode) -> int:
+    """The contract status for a code, for handlers that build a response directly."""
+    return _DEFAULT_STATUS[code]
+
+
 def request_id_from(request: Request) -> str:
     return (
         getattr(request.state, "request_id", None)
