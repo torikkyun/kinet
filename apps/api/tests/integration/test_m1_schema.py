@@ -6,9 +6,10 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from src.core.db import SessionLocal
 from src.core.security import generate_token, hash_token
-from src.modules.access.models import Role
+from src.modules.access.models import PermissionCatalog, Role, RoleGrant
 from src.modules.identity.models import AppUser, UserSession
 from src.modules.workspaces.models import (
+    Invitation,
     Project,
     ProjectMembership,
     Workspace,
@@ -227,3 +228,114 @@ def test_kinet_app_cannot_delete_durable_entities(owner_engine, app_engine):
             connection.execute(
                 text("DELETE FROM app_user WHERE email = 'durable@example.com'")
             )
+
+
+def test_catalog_accepts_a_new_resource_with_scope_and_field_groups():
+    """M1: grant constraints must not hard-code resource names (spec 4.1)."""
+    with SessionLocal() as session:
+        session.add(
+            PermissionCatalog(
+                resource="agent",
+                action="update",
+                scopes=["all", "own"],
+                has_field_groups=True,
+            )
+        )
+        user = _user()
+        workspace = _workspace()
+        session.add_all([user, workspace])
+        session.flush()
+        role = _role(workspace)
+        session.add(role)
+        session.flush()
+
+        session.add(
+            RoleGrant(
+                role_id=role.id,
+                resource="agent",
+                action="update",
+                scope="own",
+                field_groups=["content"],
+            )
+        )
+        session.flush()
+        session.rollback()
+
+
+def test_singleton_tables_have_no_sequence_and_accept_explicit_id(
+    owner_engine, app_engine
+):
+    """M2: id is always 1; a generated sequence would need privileges app lacks."""
+    with owner_engine.connect() as connection:
+        sequences = connection.execute(
+            text(
+                "SELECT count(*) FROM pg_class WHERE relkind = 'S' AND relname IN"
+                " ('instance_settings_id_seq', 'smtp_settings_id_seq')"
+            )
+        ).scalar_one()
+    assert sequences == 0
+
+    with app_engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO smtp_settings (id, host, port, from_address, from_name,"
+                " use_tls, updated_at) VALUES"
+                " (1, 'smtp.example.com', 587, 'from@example.com', 'Kinet', true, now())"
+            )
+        )
+    with app_engine.connect() as connection:
+        assert (
+            connection.execute(text("SELECT count(*) FROM smtp_settings")).scalar_one()
+            == 1
+        )
+
+
+def test_revoking_membership_cascades_invitation_in_the_same_workspace():
+    """K12: the invitation FK is what makes revoking a membership cancel its link."""
+    with SessionLocal() as session:
+        user = _user()
+        first = _workspace("acme")
+        second = _workspace("other")
+        session.add_all([user, first, second])
+        session.flush()
+        first_role = _role(first)
+        second_role = _role(second, "Member")
+        session.add_all([first_role, second_role])
+        session.flush()
+        session.add_all(
+            [
+                WorkspaceMembership(
+                    user_id=user.id, workspace_id=first.id, role_id=first_role.id
+                ),
+                WorkspaceMembership(
+                    user_id=user.id, workspace_id=second.id, role_id=second_role.id
+                ),
+            ]
+        )
+        session.flush()
+        session.add_all(
+            [
+                Invitation(
+                    user_id=user.id,
+                    workspace_id=first.id,
+                    invited_by_id=user.id,
+                ),
+                Invitation(
+                    user_id=user.id,
+                    workspace_id=second.id,
+                    invited_by_id=user.id,
+                ),
+            ]
+        )
+        session.commit()
+
+    with SessionLocal() as session:
+        membership = session.get(WorkspaceMembership, (user.id, first.id))
+        session.delete(membership)
+        session.commit()
+
+    with SessionLocal() as session:
+        remaining = session.scalars(select(Invitation)).all()
+    assert [(row.user_id, row.workspace_id) for row in remaining] == [
+        (user.id, second.id)
+    ]

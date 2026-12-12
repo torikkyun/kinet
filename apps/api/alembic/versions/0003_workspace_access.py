@@ -59,7 +59,6 @@ def upgrade() -> None:
             ondelete="RESTRICT",
         ),
     )
-    op.create_index("ix_project_workspace_id", "project", ["workspace_id"])
 
     op.create_table(
         "role",
@@ -119,23 +118,14 @@ def upgrade() -> None:
             name="fk_role_grant_role",
             ondelete="CASCADE",
         ),
+        # Which resource/action pairs allow own/assigned scopes and field groups
+        # is catalog data (spec 4.1); the service enforces it with GRANT_INVALID.
         sa.CheckConstraint(
             "scope IN ('all', 'own', 'assigned')", name="ck_role_grant_scope"
         ),
         sa.CheckConstraint(
-            "scope = 'all' "
-            "OR (resource IN ('work_item', 'comment') "
-            "AND action IN ('read', 'update', 'delete'))",
-            name="ck_role_grant_scope_allowed",
-        ),
-        sa.CheckConstraint(
             "jsonb_typeof(field_groups) = 'array'",
             name="ck_role_grant_field_groups",
-        ),
-        sa.CheckConstraint(
-            "field_groups = '[]'::jsonb "
-            "OR (resource = 'work_item' AND action = 'update')",
-            name="ck_role_grant_field_groups_allowed",
         ),
     )
 
@@ -278,6 +268,5 @@ def downgrade() -> None:
     op.drop_table("permission_catalog")
     op.drop_index("ux_role_workspace_lower_name", table_name="role")
     op.drop_table("role")
-    op.drop_index("ix_project_workspace_id", table_name="project")
     op.drop_table("project")
     op.drop_table("workspace")

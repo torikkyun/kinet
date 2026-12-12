@@ -54,7 +54,6 @@ class Project(SQLModel, table=True):
         UniqueConstraint("workspace_id", "key", name="uq_project_workspace_key"),
         UniqueConstraint("id", "workspace_id", name="uq_project_id_workspace_id"),
         CheckConstraint("key ~ '^[A-Z][A-Z0-9]{1,9}$'", name="ck_project_key_format"),
-        Index("ix_project_workspace_id", "workspace_id"),
     )
 
     id: UUID = Field(default_factory=uuid.uuid7)

@@ -82,24 +82,16 @@ class RoleGrant(SQLModel, table=True):
             ["permission_catalog.resource", "permission_catalog.action"],
             name="fk_role_grant_catalog",
         ),
+        # Which resource/action pairs may use own/assigned scopes and field
+        # groups is catalog data (spec 4.1); the service validates it and
+        # returns GRANT_INVALID, so the DB must not hard-code resource names.
         CheckConstraint(
             "scope IN ('all', 'own', 'assigned')",
             name="ck_role_grant_scope",
         ),
         CheckConstraint(
-            "scope = 'all' "
-            "OR (resource IN ('work_item', 'comment') "
-            "AND action IN ('read', 'update', 'delete'))",
-            name="ck_role_grant_scope_allowed",
-        ),
-        CheckConstraint(
             "jsonb_typeof(field_groups) = 'array'",
             name="ck_role_grant_field_groups",
-        ),
-        CheckConstraint(
-            "field_groups = '[]'::jsonb "
-            "OR (resource = 'work_item' AND action = 'update')",
-            name="ck_role_grant_field_groups_allowed",
         ),
     )
 

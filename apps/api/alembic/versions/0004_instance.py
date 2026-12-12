@@ -21,7 +21,9 @@ def upgrade() -> None:
     # The id = 1 check is what keeps each settings table to a single row.
     op.create_table(
         "instance_settings",
-        sa.Column("id", sa.Integer(), nullable=False),
+        # autoincrement=False: the singleton id is always 1 and must not get a
+        # sequence that kinet_app cannot use.
+        sa.Column("id", sa.Integer(), autoincrement=False, nullable=False),
         sa.Column("timezone", sa.String(), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("id", name="pk_instance_settings"),
@@ -30,7 +32,7 @@ def upgrade() -> None:
 
     op.create_table(
         "smtp_settings",
-        sa.Column("id", sa.Integer(), nullable=False),
+        sa.Column("id", sa.Integer(), autoincrement=False, nullable=False),
         sa.Column("host", sa.String(), nullable=False),
         sa.Column("port", sa.Integer(), nullable=False),
         sa.Column("username", sa.String(), nullable=True),

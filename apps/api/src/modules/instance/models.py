@@ -4,6 +4,7 @@ from sqlalchemy import (
     CheckConstraint,
     Column,
     DateTime,
+    Integer,
     PrimaryKeyConstraint,
     Text,
 )
@@ -21,7 +22,12 @@ class InstanceSettings(SQLModel, table=True):
         CheckConstraint("id = 1", name="ck_instance_settings_singleton"),
     )
 
-    id: int = Field(default=1)
+    # autoincrement=False: the singleton id is always 1 and must not get a
+    # sequence, which kinet_app could not use and model/migration would diverge.
+    id: int = Field(
+        default=1,
+        sa_column=Column(Integer, autoincrement=False, nullable=False),
+    )
     timezone: str
     updated_at: datetime = Field(
         default_factory=utcnow,
@@ -39,7 +45,10 @@ class SmtpSettings(SQLModel, table=True):
         CheckConstraint("port BETWEEN 1 AND 65535", name="ck_smtp_settings_port"),
     )
 
-    id: int = Field(default=1)
+    id: int = Field(
+        default=1,
+        sa_column=Column(Integer, autoincrement=False, nullable=False),
+    )
     host: str
     port: int
     username: str | None = None
