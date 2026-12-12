@@ -58,6 +58,14 @@ Python 3.14, FastAPI, SQLModel/SQLAlchemy sync, Alembic, PostgreSQL 18, psycopg,
 - `tests/unit` (luật thuần), `tests/integration` (HTTP + Postgres thật), `tests/permission_matrix`, `tests/leak`.
 - Schema test tạo bằng Alembic. DB test phải có hậu tố `_test`.
 
+## Skill
+
+Đọc `.agents/skills/<tên>/SKILL.md` rồi làm theo:
+
+- Khi code: `ponytail`.
+- Trước khi commit: `tidy`, chỉ trên file vừa sửa.
+- Khi review: `code-review`; thay đổi chạm auth, quyền, token hoặc input từ ngoài thì thêm `security-audit` (chế độ hướng dẫn).
+
 ## Không đụng
 
 - Migration đã merge, `uv.lock` (do uv sinh), `.env` thật, cache, build output.

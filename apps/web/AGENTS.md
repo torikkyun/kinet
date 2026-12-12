@@ -35,6 +35,14 @@ Vitest cho logic thuần, Playwright cho luồng chính.
 - Mô tả và comment: Markdown, render có sanitize.
 - File kebab-case, export có tên, alias `@/`. Không thêm dependency hay state toàn cục khi chưa cần.
 
+## Skill
+
+Đọc `.agents/skills/<tên>/SKILL.md` rồi làm theo:
+
+- Khi code: `ponytail`; giao diện: `shadcn`, và `ui-sdk` khi shadcn không có component cần dùng.
+- Trước khi commit: `tidy`, chỉ trên file vừa sửa.
+- Khi review: `code-review`; thay đổi chạm auth, quyền, token hoặc input từ ngoài thì thêm `security-audit` (chế độ hướng dẫn).
+
 ## Không đụng
 
 - `src/routeTree.gen.ts`, `src/api/schema.gen.ts` (file sinh).
