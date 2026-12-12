@@ -5,7 +5,8 @@
 #        docker compose -f docker/compose.prod.yml stop api worker
 #   2. Restore from inside the backup container, which already mounts the dumps
 #      and has PGHOST/PGUSER/PGPASSWORD from compose.prod.yml:
-#        docker compose -f docker/compose.prod.yml run --rm --entrypoint sh \
+#      --no-deps: without it `migrate` runs first and blocks a rollback to older code.
+#        docker compose -f docker/compose.prod.yml run --rm --no-deps --entrypoint sh \
 #          backup -c 'sh /usr/local/bin/restore.sh /backup/kinet-<stamp>.dump'
 #      Or call this file directly, with the same variables set:
 #        PGHOST=localhost PGUSER=kinet_owner PGPASSWORD=... PGDATABASE=kinet \
@@ -43,6 +44,7 @@ echo "restore: restoring $dump into $db"
 {
     echo "DROP SCHEMA IF EXISTS public CASCADE;"
     echo "CREATE SCHEMA public;"
+    echo "GRANT USAGE ON SCHEMA public TO PUBLIC;"
     cat "$sql"
 } | psql --single-transaction -v ON_ERROR_STOP=1 --dbname="$db"
 echo "restore: done"
