@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 
 from src.core.errors import AppError, ErrorCode
+from src.core.pagination import CursorDep
 from src.core.schemas import Locale
 from src.modules.access.deps import Godmode
 from src.modules.instance.schemas import (
@@ -70,7 +71,7 @@ def test_smtp(payload: SmtpTestRequest) -> None:
     response_model=FailedEmailList,
     dependencies=[Depends(Godmode)],
 )
-def list_failed_emails() -> FailedEmailList:
+def list_failed_emails(pagination: CursorDep) -> FailedEmailList:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
 
 
@@ -89,7 +90,7 @@ def retry_failed_email(failed_email_id: UUID) -> FailedEmailRead:
     response_model=EmailTemplateList,
     dependencies=[Depends(Godmode)],
 )
-def list_email_templates() -> EmailTemplateList:
+def list_email_templates(pagination: CursorDep) -> EmailTemplateList:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
 
 

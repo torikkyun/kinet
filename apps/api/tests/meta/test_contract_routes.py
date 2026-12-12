@@ -73,6 +73,21 @@ _EXPECTED = {
 
 _METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
 
+_LIST_PATHS = {
+    "/api/v1/users",
+    "/api/v1/workspaces",
+    "/api/v1/workspaces/{workspace_slug}/projects",
+    "/api/v1/workspaces/{workspace_slug}/members",
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/members",
+    "/api/v1/workspaces/{workspace_slug}/roles",
+    "/api/v1/workspaces/{workspace_slug}/assignable-roles",
+    "/api/v1/permission-catalog",
+    "/api/v1/instance/failed-emails",
+    "/api/v1/instance/email-templates",
+    "/api/v1/workspaces/{workspace_slug}/audit-logs",
+    "/api/v1/audit-logs",
+}
+
 
 def _api_routes(routes) -> list[APIRoute]:
     found: list[APIRoute] = []
@@ -94,3 +109,18 @@ def test_every_planned_endpoint_is_registered():
 
     assert actual - _EXPECTED == set(), f"unplanned endpoints: {actual - _EXPECTED}"
     assert _EXPECTED - actual == set(), f"missing endpoints: {_EXPECTED - actual}"
+
+
+def test_list_routes_use_the_cursor_convention():
+    schema = app.openapi()
+
+    for path in _LIST_PATHS:
+        parameters = {
+            parameter["name"]: parameter
+            for parameter in schema["paths"][path]["get"].get("parameters", [])
+        }
+        assert {"cursor", "limit"} <= set(parameters), path
+        limit = parameters["limit"]["schema"]
+        assert limit["default"] == 50
+        assert limit["minimum"] == 1
+        assert limit["maximum"] == 200

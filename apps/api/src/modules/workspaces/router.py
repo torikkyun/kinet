@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 
 from src.core.errors import AppError, ErrorCode
+from src.core.pagination import CursorDep
 from src.modules.access.deps import Authenticated, Can, Godmode, WorkspaceMember
 from src.modules.workspaces.schemas import (
     MemberInvite,
@@ -32,7 +33,7 @@ _MEMBERS = _WORKSPACE + "/members"
 @router.get(
     "/workspaces", response_model=WorkspaceList, dependencies=[Depends(Authenticated)]
 )
-def list_workspaces() -> WorkspaceList:
+def list_workspaces(pagination: CursorDep) -> WorkspaceList:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
 
 
@@ -87,7 +88,7 @@ def unarchive_workspace(workspace_slug: str) -> WorkspaceRead:
     response_model=ProjectList,
     dependencies=[Depends(WorkspaceMember)],
 )
-def list_projects(workspace_slug: str) -> ProjectList:
+def list_projects(workspace_slug: str, pagination: CursorDep) -> ProjectList:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
 
 
@@ -144,7 +145,7 @@ def unarchive_project(workspace_slug: str, project_key: str) -> ProjectRead:
     response_model=MemberList,
     dependencies=[Depends(Can("member", "read"))],
 )
-def list_members(workspace_slug: str) -> MemberList:
+def list_members(workspace_slug: str, pagination: CursorDep) -> MemberList:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
 
 
@@ -193,7 +194,9 @@ def resend_member_invite(workspace_slug: str, user_id: UUID) -> MemberRead:
     response_model=OverrideList,
     dependencies=[Depends(Can("member", "read"))],
 )
-def list_project_members(workspace_slug: str, project_key: str) -> OverrideList:
+def list_project_members(
+    workspace_slug: str, project_key: str, pagination: CursorDep
+) -> OverrideList:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
 
 

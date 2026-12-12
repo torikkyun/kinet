@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 
 from src.core.errors import AppError, ErrorCode
+from src.core.pagination import CursorDep
 from src.modules.access.deps import Godmode, WorkspaceMember
 from src.modules.audit.schemas import AuditFilters, AuditLogList
 
@@ -43,7 +44,7 @@ AuditFiltersDep = Annotated[AuditFilters, Depends(audit_filters)]
     dependencies=[Depends(WorkspaceMember)],
 )
 def list_workspace_audit_logs(
-    workspace_slug: str, filters: AuditFiltersDep
+    workspace_slug: str, pagination: CursorDep, filters: AuditFiltersDep
 ) -> AuditLogList:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
 
@@ -61,7 +62,9 @@ def export_workspace_audit_logs(
 
 
 @router.get("/audit-logs", response_model=AuditLogList, dependencies=[Depends(Godmode)])
-def list_instance_audit_logs(filters: AuditFiltersDep) -> AuditLogList:
+def list_instance_audit_logs(
+    pagination: CursorDep, filters: AuditFiltersDep
+) -> AuditLogList:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
 
 

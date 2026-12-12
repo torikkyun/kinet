@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 
 from src.core.errors import AppError, ErrorCode
+from src.core.pagination import CursorDep
 from src.modules.access.deps import Authenticated, Godmode, Public
 from src.modules.identity.schemas import (
     ActivateRequest,
@@ -78,7 +79,7 @@ def change_password(payload: PasswordChange) -> None:
 
 
 @router.get("/users", response_model=UserList, dependencies=[Depends(Godmode)])
-def list_users() -> UserList:
+def list_users(pagination: CursorDep) -> UserList:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
 
 

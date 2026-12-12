@@ -1636,6 +1636,8 @@ export interface operations {
     list_instance_audit_logs_api_v1_audit_logs_get: {
         parameters: {
             query?: {
+                cursor?: string | null;
+                limit?: number;
                 actor_id?: string | null;
                 resource_type?: string | null;
                 project?: string | null;
@@ -1875,7 +1877,10 @@ export interface operations {
     };
     list_email_templates_api_v1_instance_email_templates_get: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1889,6 +1894,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmailTemplateList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1967,7 +1981,10 @@ export interface operations {
     };
     list_failed_emails_api_v1_instance_failed_emails_get: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1981,6 +1998,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FailedEmailList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2239,7 +2265,10 @@ export interface operations {
     };
     get_permission_catalog_api_v1_permission_catalog_get: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2253,6 +2282,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PermissionCatalogList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2312,7 +2350,10 @@ export interface operations {
     };
     list_users_api_v1_users_get: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2326,6 +2367,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2367,7 +2417,10 @@ export interface operations {
     };
     list_workspaces_api_v1_workspaces_get: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2381,6 +2434,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2519,6 +2581,8 @@ export interface operations {
         parameters: {
             query?: {
                 project?: string | null;
+                cursor?: string | null;
+                limit?: number;
             };
             header?: never;
             path: {
@@ -2551,6 +2615,8 @@ export interface operations {
     list_workspace_audit_logs_api_v1_workspaces__workspace_slug__audit_logs_get: {
         parameters: {
             query?: {
+                cursor?: string | null;
+                limit?: number;
                 actor_id?: string | null;
                 resource_type?: string | null;
                 project?: string | null;
@@ -2628,7 +2694,10 @@ export interface operations {
     };
     list_members_api_v1_workspaces__workspace_slug__members_get: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
             header?: never;
             path: {
                 workspace_slug: string;
@@ -2792,7 +2861,10 @@ export interface operations {
     };
     list_projects_api_v1_workspaces__workspace_slug__projects_get: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
             header?: never;
             path: {
                 workspace_slug: string;
@@ -2958,7 +3030,10 @@ export interface operations {
     };
     list_project_members_api_v1_workspaces__workspace_slug__projects__project_key__members_get: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
             header?: never;
             path: {
                 workspace_slug: string;
@@ -3090,7 +3165,10 @@ export interface operations {
     };
     list_roles_api_v1_workspaces__workspace_slug__roles_get: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
             header?: never;
             path: {
                 workspace_slug: string;
