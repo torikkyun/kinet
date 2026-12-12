@@ -212,6 +212,14 @@ def login(session: Session, payload: LoginRequest) -> LoginResult:
         payload.password, user.password_hash if user is not None else None
     )
     if user is not None and user.status == "active" and password_ok:
+        # C1: password verification ran without a lock, so a concurrent password
+        # change/reset or disable may have committed since. Re-read the user
+        # under its row lock and reject a hash that changed; the session insert
+        # must not outlive a session purge that already committed.
+        checked_hash = user.password_hash
+        user = _lock_user(session, user.id)
+        password_ok = user.password_hash == checked_hash
+    if user is not None and user.status == "active" and password_ok:
         _reset_throttle(throttle, now)
         _set_actor(user)
         audit.record(session, "user", user.id, "login", None, None)

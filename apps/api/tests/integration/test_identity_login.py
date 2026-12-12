@@ -4,13 +4,14 @@ import uuid
 from datetime import timedelta
 
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from src.core.db import SessionLocal
-from src.core.security import hash_password
+from src.core.security import hash_password, verify_password as check_password
 from src.core.time import utcnow
 from src.main import app
 from src.modules.audit.models import AuditLog
+from src.modules.identity import service
 from src.modules.identity.models import AppUser, LoginThrottle, UserSession
 from src.modules.identity.rules import SESSION_TTL
 
@@ -218,3 +219,87 @@ def test_the_throttle_window_resets_after_fifteen_minutes(client):
 
     assert response.status_code == 401
     assert _throttle("window@example.com").failed_count == 1
+
+
+def _racing_login(client, monkeypatch, email: str, race) -> object:
+    """Run `race` after the password check, before login finishes.
+
+    This is the C1 window: the other transaction changes the user or its
+    sessions; login must re-read the user under its row lock before it can
+    create a session.
+    """
+    real_verify = service.verify_password
+
+    def racing_verify(password: str, stored: str | None) -> bool:
+        ok = real_verify(password, stored)
+        race()
+        return ok
+
+    monkeypatch.setattr(service, "verify_password", racing_verify)
+    return _login(client, email, PASSWORD)
+
+
+def _sessions() -> list[UserSession]:
+    with SessionLocal() as session:
+        return list(session.scalars(select(UserSession)).all())
+
+
+def test_login_does_not_survive_a_concurrent_password_change(client, monkeypatch):
+    user_id = _create_user("change-race@example.com")
+
+    def change_password() -> None:
+        with SessionLocal() as other:
+            user = other.get(AppUser, user_id)
+            user.password_hash = hash_password("new password here")
+            user.updated_at = utcnow()
+            other.execute(delete(UserSession).where(UserSession.user_id == user_id))
+            other.commit()
+
+    response = _racing_login(
+        client, monkeypatch, "change-race@example.com", change_password
+    )
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "INVALID_CREDENTIALS"
+    assert _sessions() == []
+    with SessionLocal() as session:
+        user = session.get(AppUser, user_id)
+        assert not check_password(PASSWORD, user.password_hash)
+
+
+def test_login_does_not_survive_a_concurrent_password_reset(client, monkeypatch):
+    user_id = _create_user("reset-race@example.com")
+
+    def reset_password() -> None:
+        with SessionLocal() as other:
+            user = other.get(AppUser, user_id)
+            user.password_hash = hash_password("reset password here")
+            user.updated_at = utcnow()
+            other.execute(delete(UserSession).where(UserSession.user_id == user_id))
+            other.commit()
+
+    response = _racing_login(
+        client, monkeypatch, "reset-race@example.com", reset_password
+    )
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "INVALID_CREDENTIALS"
+    assert _sessions() == []
+
+
+def test_login_does_not_survive_a_concurrent_disable(client, monkeypatch):
+    user_id = _create_user("disable-race@example.com")
+
+    def disable() -> None:
+        with SessionLocal() as other:
+            user = other.get(AppUser, user_id)
+            user.status = "disabled"
+            user.updated_at = utcnow()
+            other.execute(delete(UserSession).where(UserSession.user_id == user_id))
+            other.commit()
+
+    response = _racing_login(client, monkeypatch, "disable-race@example.com", disable)
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "INVALID_CREDENTIALS"
+    assert _sessions() == []
