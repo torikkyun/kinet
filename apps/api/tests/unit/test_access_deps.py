@@ -6,6 +6,7 @@ from src.modules.access.deps import (
     Authenticated,
     Can,
     Godmode,
+    GodmodeRoleAdmin,
     Public,
     WorkspaceMember,
     access_rule_of,
@@ -17,6 +18,8 @@ def test_access_markers_carry_the_rule_kind():
     assert access_rule_of(Authenticated).kind == "authenticated"
     assert access_rule_of(WorkspaceMember).kind == "workspace_member"
     assert access_rule_of(Godmode).kind == "godmode"
+    # The role-edit variant is still a godmode declaration to the meta test.
+    assert access_rule_of(GodmodeRoleAdmin).kind == "godmode"
 
     can_rule = access_rule_of(Can("work_item", "read"))
     assert can_rule is not None
@@ -27,7 +30,7 @@ def test_access_markers_carry_the_rule_kind():
     )
 
 
-def test_new_dependencies_deny_with_unauthenticated_until_slice_two():
+def test_every_dependency_denies_without_a_session_before_any_db_lookup():
     app = FastAPI()
     register_exception_handlers(app)
 
@@ -35,6 +38,8 @@ def test_new_dependencies_deny_with_unauthenticated_until_slice_two():
         ("/authenticated", Authenticated),
         ("/workspace-member", WorkspaceMember),
         ("/godmode", Godmode),
+        ("/role-admin", GodmodeRoleAdmin),
+        ("/can", Can("workspace", "read")),
     ):
 
         def handler():
@@ -45,22 +50,13 @@ def test_new_dependencies_deny_with_unauthenticated_until_slice_two():
         )
 
     with TestClient(app) as client:
-        for path in ("/authenticated", "/workspace-member", "/godmode"):
+        for path in (
+            "/authenticated",
+            "/workspace-member",
+            "/godmode",
+            "/role-admin",
+            "/can",
+        ):
             response = client.get(path)
             assert response.status_code == 401
             assert response.json()["error"]["code"] == "UNAUTHENTICATED"
-
-
-def test_can_denies_until_the_real_policy_lands():
-    app = FastAPI()
-    register_exception_handlers(app)
-
-    @app.get("/guarded", dependencies=[Depends(Can("work_item", "read"))])
-    def guarded():
-        return {"ok": True}
-
-    with TestClient(app) as client:
-        response = client.get("/guarded")
-
-    assert response.status_code == 403
-    assert response.json()["error"]["code"] == "FORBIDDEN"

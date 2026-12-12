@@ -31,11 +31,11 @@ def test_workspace_member_stub_denies_with_unauthenticated(client):
     assert response.json()["error"]["code"] == "UNAUTHENTICATED"
 
 
-def test_can_stub_keeps_the_current_forbidden_denial(client):
+def test_can_stub_denies_without_a_session_first(client):
     response = client.get("/api/v1/workspaces/acme")
 
-    assert response.status_code == 403
-    assert response.json()["error"]["code"] == "FORBIDDEN"
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "UNAUTHENTICATED"
 
 
 def test_csv_stub_is_reachable(client):
