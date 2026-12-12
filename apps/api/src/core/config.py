@@ -1,6 +1,7 @@
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import ValidationError
+from pydantic import ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,6 +20,14 @@ class Settings(BaseSettings):
     # Optional token for the M1 /setup endpoint. The first registered user
     # becomes godmode; empty means no setup token is required.
     setup_token: str | None = None
+    # The single browser origin users reach the web app on. Origin checks and
+    # the activation/reset links in email use it; prod sets it through Caddy.
+    public_url: str = "http://localhost:3101"
+    # Session cookie Secure flag. Prod leaves it unset so the default applies.
+    cookie_secure: bool = True
+    # IANA timezone stored in instance_settings by seed. Godmode may change it
+    # later; the env value only bootstraps a fresh instance.
+    default_timezone: str = "Asia/Ho_Chi_Minh"
     cors_origins: list[str] = [
         "http://localhost:3101",
         "http://127.0.0.1:3101",
@@ -26,6 +35,17 @@ class Settings(BaseSettings):
         "http://localhost:5173",
     ]
     log_level: str = "INFO"
+
+    @field_validator("default_timezone")
+    @classmethod
+    def _default_timezone_is_iana(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(
+                f"DEFAULT_TIMEZONE={value!r} is not a valid IANA timezone name"
+            ) from exc
+        return value
 
 
 def load_settings(**overrides: Any) -> Settings:

@@ -37,7 +37,11 @@ apps/api/
 | `outbox.enqueue()` | `modules/outbox` | Ghi việc nền cùng transaction |
 | `policy` | `modules/access/policy.py` | Kiểm tra quyền và chống leo thang (spec 4.4, 4.5), hàm thuần |
 | `permission_filter` | `modules/access/filters.py` | Grant + scope → điều kiện `where` cho list và số liệu |
-| `Can` / `Public` | `modules/access/deps.py` | Dependency bắt buộc trên mọi route |
+| `Can` / `Public` / `Authenticated` / `WorkspaceMember` / `Godmode` | `modules/access/deps.py` | Dependency bắt buộc trên mọi route, mỗi route đúng một loại |
+
+Chiều import của `access`: chỉ đọc `models.py` của `identity` và `workspaces` (P6), không import
+`service.py` của chúng. `identity`, `workspaces` và `instance` dùng `access` (gồm `policy.py`) bình
+thường; mọi đường đổi membership phải đi qua hàm chống leo thang trong `access.policy` (K9).
 
 ## DB
 

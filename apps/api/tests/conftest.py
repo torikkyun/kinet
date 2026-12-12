@@ -38,7 +38,27 @@ for label, url in (("app", APP_TEST_URL), ("owner", OWNER_TEST_URL)):
         )
 
 from src.core.db import SessionLocal, engine  # noqa: E402
+from src.infra.db.seed import seed  # noqa: E402
 from src.main import app  # noqa: E402
+
+# Every row outside the seed data. permission_catalog, email_template and
+# instance_settings stay because tests exercise seed-built state (K15).
+_MUTABLE_TABLES = (
+    "app_user",
+    "user_session",
+    "password_reset_token",
+    "login_throttle",
+    "workspace",
+    "project",
+    "role",
+    "role_grant",
+    "workspace_membership",
+    "project_membership",
+    "invitation",
+    "smtp_settings",
+    "outbox",
+    "audit_log",
+)
 
 
 @pytest.fixture(scope="session")
@@ -64,6 +84,7 @@ def _schema(owner_engine):
     config = Config(str(API_ROOT / "alembic.ini"))
     config.set_main_option("script_location", str(API_ROOT / "alembic"))
     command.upgrade(config, "head")
+    seed()
     yield
 
 
@@ -78,7 +99,9 @@ def _clean_tables(owner_engine, _schema):
         )
     try:
         with owner_engine.begin() as connection:
-            connection.execute(text("TRUNCATE TABLE audit_log, outbox"))
+            connection.execute(
+                text("TRUNCATE TABLE " + ", ".join(_MUTABLE_TABLES) + " CASCADE")
+            )
     finally:
         with owner_engine.begin() as connection:
             connection.execute(
@@ -88,7 +111,9 @@ def _clean_tables(owner_engine, _schema):
 
 @pytest.fixture()
 def client():
-    with TestClient(app) as test_client:
+    # Browser mutations carry the public Origin; tests send it by default so
+    # the future Origin middleware (K8) does not reject every write.
+    with TestClient(app, headers={"Origin": "http://localhost:3101"}) as test_client:
         yield test_client
 
 

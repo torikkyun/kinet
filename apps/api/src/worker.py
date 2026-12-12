@@ -1,8 +1,6 @@
 import logging
 import time
-from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -10,6 +8,7 @@ from sqlalchemy.orm import Session
 from src.core.db import SessionLocal
 from src.core.logging import configure_logging
 from src.modules.outbox.models import Outbox
+from src.modules.outbox.service import handlers
 
 logger = logging.getLogger(__name__)
 
@@ -18,27 +17,6 @@ BATCH_SIZE = 10
 MAX_ATTEMPTS = 5
 _BACKOFF_BASE_SECONDS = 5
 _BACKOFF_MAX_SECONDS = 300
-
-Handler = Callable[[dict[str, Any]], None]
-
-_handlers: dict[str, Handler] = {}
-
-
-def register_handler(kind: str) -> Callable[[Handler], Handler]:
-    """Register the function that handles one outbox kind.
-
-    TODO(M1): register the real email handlers. Phase 0 only ships the registry.
-    """
-
-    def decorator(function: Handler) -> Handler:
-        _handlers[kind] = function
-        return function
-
-    return decorator
-
-
-def handlers() -> dict[str, Handler]:
-    return dict(_handlers)
 
 
 def _backoff(attempts: int) -> timedelta:
@@ -74,7 +52,7 @@ def process_once(
             break
 
         job.attempts += 1
-        handler = _handlers.get(job.kind)
+        handler = handlers().get(job.kind)
         try:
             if handler is None:
                 raise LookupError(f"no handler registered for kind {job.kind!r}")

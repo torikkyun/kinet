@@ -1,0 +1,145 @@
+from datetime import datetime
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
+
+from src.core.errors import AppError, ErrorCode
+from src.core.pagination import CursorDep
+from src.core.schemas import ActorType
+from src.modules.access.deps import Godmode, WorkspaceMember
+from src.modules.audit.schemas import (
+    AuditActorList,
+    AuditFilters,
+    AuditLogList,
+    AuditResourceType,
+)
+
+router = APIRouter(prefix="/api/v1", tags=["audit"])
+
+_CSV = {"content": {"text/csv": {}}}
+
+
+def workspace_audit_filters(
+    actor_id: UUID | None = None,
+    actor_type: ActorType | None = None,
+    resource_type: AuditResourceType | None = None,
+    project: str | None = None,
+    occurred_from: datetime | None = None,
+    occurred_to: datetime | None = None,
+    request_id: str | None = None,
+) -> AuditFilters:
+    return AuditFilters(
+        actor_id=actor_id,
+        actor_type=actor_type,
+        resource_type=resource_type,
+        project=project,
+        occurred_from=occurred_from,
+        occurred_to=occurred_to,
+        request_id=request_id,
+    )
+
+
+def instance_audit_filters(
+    actor_id: UUID | None = None,
+    actor_type: ActorType | None = None,
+    resource_type: AuditResourceType | None = None,
+    workspace: str | None = None,
+    project: str | None = None,
+    occurred_from: datetime | None = None,
+    occurred_to: datetime | None = None,
+    request_id: str | None = None,
+    instance_only: bool = False,
+) -> AuditFilters:
+    # A project key is only unique inside one workspace, so the instance-wide
+    # filter has to name the workspace first.
+    if project is not None and workspace is None:
+        raise AppError(
+            ErrorCode.VALIDATION_FAILED,
+            params={
+                "errors": [
+                    {
+                        "loc": ["query", "project"],
+                        "type": "value_error",
+                    }
+                ]
+            },
+        )
+    return AuditFilters(
+        actor_id=actor_id,
+        actor_type=actor_type,
+        resource_type=resource_type,
+        workspace=workspace,
+        project=project,
+        occurred_from=occurred_from,
+        occurred_to=occurred_to,
+        request_id=request_id,
+        instance_only=instance_only,
+    )
+
+
+WorkspaceFiltersDep = Annotated[AuditFilters, Depends(workspace_audit_filters)]
+InstanceFiltersDep = Annotated[AuditFilters, Depends(instance_audit_filters)]
+
+
+@router.get(
+    "/workspaces/{workspace_slug}/audit-logs",
+    response_model=AuditLogList,
+    dependencies=[Depends(WorkspaceMember)],
+)
+def list_workspace_audit_logs(
+    workspace_slug: str, pagination: CursorDep, filters: WorkspaceFiltersDep
+) -> AuditLogList:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.get(
+    "/workspaces/{workspace_slug}/audit-logs.csv",
+    response_class=StreamingResponse,
+    responses={200: _CSV},
+    dependencies=[Depends(WorkspaceMember)],
+)
+def export_workspace_audit_logs(
+    workspace_slug: str, filters: WorkspaceFiltersDep
+) -> StreamingResponse:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.get("/audit-logs", response_model=AuditLogList, dependencies=[Depends(Godmode)])
+def list_instance_audit_logs(
+    pagination: CursorDep, filters: InstanceFiltersDep
+) -> AuditLogList:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.get(
+    "/audit-logs.csv",
+    response_class=StreamingResponse,
+    responses={200: _CSV},
+    dependencies=[Depends(Godmode)],
+)
+def export_instance_audit_logs(filters: InstanceFiltersDep) -> StreamingResponse:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.get(
+    "/workspaces/{workspace_slug}/audit-actors",
+    response_model=AuditActorList,
+    dependencies=[Depends(WorkspaceMember)],
+)
+def list_workspace_audit_actors(
+    workspace_slug: str, pagination: CursorDep
+) -> AuditActorList:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.get(
+    "/audit-actors",
+    response_model=AuditActorList,
+    dependencies=[Depends(Godmode)],
+)
+def list_instance_audit_actors(
+    pagination: CursorDep, workspace: str | None = None
+) -> AuditActorList:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)

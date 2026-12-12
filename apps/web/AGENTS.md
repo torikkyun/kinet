@@ -48,7 +48,7 @@ Vitest cho logic thuần, Playwright cho luồng chính.
 - `src/routeTree.gen.ts`, `src/api/schema.gen.ts` (file sinh).
 - `src/components/ui/*` (shadcn CLI quản lý).
 - `pnpm-lock.yaml` ngoài lệnh pnpm, `node_modules`, `.env`, build output.
-- `apps/api`. Đổi API phải qua PR contract.
+- `apps/api`. Đổi API phải qua commit contract riêng (`docs/api-contract.md`).
 - Không commit, push hay tạo PR khi chưa được giao.
 
 ## Definition of Done
