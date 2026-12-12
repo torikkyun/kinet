@@ -5,6 +5,7 @@ from src.core.config import settings
 from src.core.context import RequestContextMiddleware
 from src.core.errors import UnhandledErrorMiddleware, register_exception_handlers
 from src.core.logging import configure_logging
+from src.core.origin import OriginMiddleware
 from src.modules.access.router import router as access_router
 from src.modules.audit.router import router as audit_router
 from src.modules.health.router import router as health_router
@@ -51,9 +52,11 @@ def create_app() -> FastAPI:
     configure_logging(settings.log_level)
     app = FastAPI(title="Kinet API")
 
-    # Added in this order so execution is CORS -> RequestContext -> UnhandledError
-    # -> app: a 500 still gets CORS headers, X-Request-Id, and a request-id log.
+    # Added in this order so execution is CORS -> RequestContext -> Origin ->
+    # UnhandledError -> app: an Origin rejection still gets CORS headers and an
+    # X-Request-Id, and a 500 still gets both too.
     app.add_middleware(UnhandledErrorMiddleware)
+    app.add_middleware(OriginMiddleware)
     app.add_middleware(RequestContextMiddleware)
     app.add_middleware(
         CORSMiddleware,

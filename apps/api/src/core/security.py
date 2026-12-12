@@ -96,6 +96,12 @@ def hash_password(password: str) -> str:
     return f"scrypt${salt.hex()}${digest.hex()}"
 
 
+# A random hash in the storage format, used when there is no stored password
+# (unknown email, or an invited user). Verifying against it still costs one
+# scrypt run, so login timing does not reveal whether the account exists (K7).
+_FAKE_PASSWORD_HASH = hash_password(secrets.token_urlsafe(16))
+
+
 def generate_token() -> str:
     """A fresh URL-safe secret for a session, invitation or password reset."""
     return secrets.token_urlsafe(_TOKEN_BYTES)
@@ -106,13 +112,20 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def verify_password(password: str, stored: str) -> bool:
+def verify_password(password: str, stored: str | None) -> bool:
+    """Check a password; a missing hash is a normal failure, never an error.
+
+    `stored is None` still hashes the input against the fake hash: callers must
+    not branch on the absent hash before this call (K7).
+    """
+    material = stored if stored is not None else _FAKE_PASSWORD_HASH
     try:
-        _, salt_hex, digest_hex = stored.split("$")
+        _, salt_hex, digest_hex = material.split("$")
     except ValueError:
         return False
     digest = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt_hex), **_SCRYPT)
-    return hmac.compare_digest(digest.hex(), digest_hex)
+    matches = hmac.compare_digest(digest.hex(), digest_hex)
+    return matches and stored is not None
 
 
 def _fernet() -> Fernet:

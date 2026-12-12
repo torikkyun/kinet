@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, StringConstraints, model_validator
+from pydantic import AfterValidator, BaseModel, StringConstraints, model_validator
 
 from src.core.schemas import (
     Email,
@@ -10,11 +10,14 @@ from src.core.schemas import (
     Password,
     UserKind,
     UserStatus,
+    reject_control_characters,
     reject_explicit_nulls,
 )
 
 Name = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+    AfterValidator(reject_control_characters),
 ]
 Token = Annotated[str, StringConstraints(min_length=1, max_length=512)]
 # Login only needs a non-empty value: a too-short guess must still reach the
