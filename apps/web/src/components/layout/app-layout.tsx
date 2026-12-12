@@ -31,22 +31,22 @@ export function AppLayout() {
     void navigate({ to: "/login", search: { redirect: entryPath }, replace: true })
   }, [unauthenticated, setup.isPending, setup.data, pathname, entryPath, navigate])
 
-  if (me.isPending || (unauthenticated && setup.isPending)) {
-    return <AppLoading />
-  }
+  if (unauthenticated) return <AppLoading />
 
-  if (me.isError) {
-    if (unauthenticated) return <AppLoading />
-    return (
-      <div className="flex min-h-svh items-center justify-center p-6">
-        <div className="flex w-full max-w-sm flex-col gap-3">
-          <ErrorAlert error={me.error} />
-          <Button variant="outline" onClick={() => void me.refetch()}>
-            {t("common.retry")}
-          </Button>
+  if (!me.data) {
+    if (me.isError) {
+      return (
+        <div className="flex min-h-svh items-center justify-center p-6">
+          <div className="flex w-full max-w-sm flex-col gap-3">
+            <ErrorAlert error={me.error} />
+            <Button variant="outline" onClick={() => void me.refetch()}>
+              {t("common.retry")}
+            </Button>
+          </div>
         </div>
-      </div>
-    )
+      )
+    }
+    return <AppLoading />
   }
 
   return (

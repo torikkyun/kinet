@@ -3,6 +3,7 @@ import { PackageOpenIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { ErrorAlert } from "@/components/error-alert"
+import { Button } from "@/components/ui/button"
 import {
   Empty,
   EmptyDescription,
@@ -17,8 +18,19 @@ export function HomePage() {
   const { t } = useTranslation()
   const workspaces = useWorkspaces()
 
-  if (workspaces.isPending) return <Skeleton className="h-64 w-full" />
-  if (workspaces.isError) return <ErrorAlert error={workspaces.error} />
+  if (!workspaces.data) {
+    if (workspaces.isError) {
+      return (
+        <div className="flex flex-col gap-3">
+          <ErrorAlert error={workspaces.error} />
+          <Button variant="outline" onClick={() => void workspaces.refetch()}>
+            {t("common.retry")}
+          </Button>
+        </div>
+      )
+    }
+    return <Skeleton className="h-64 w-full" />
+  }
 
   const first = workspaces.data.items[0]
   if (!first) {

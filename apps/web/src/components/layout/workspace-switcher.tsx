@@ -26,7 +26,8 @@ export function WorkspaceSwitcher() {
   const { workspace, workspaces } = useCurrentWorkspace()
   const items = workspaces.data?.items ?? []
 
-  if (workspaces.isPending) {
+  if (!workspaces.data) {
+    if (workspaces.isError) return null
     return (
       <SidebarMenu>
         <SidebarMenuItem>
@@ -39,15 +40,15 @@ export function WorkspaceSwitcher() {
     )
   }
 
-  if (!workspace) {
+  if (items.length === 0) {
     return (
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton size="lg" aria-disabled tooltip={t("workspaceSwitcher.tooltip")}>
-            <div className="flex size-8 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-accent-foreground">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-accent-foreground">
               <BoxesIcon />
             </div>
-            <div className="grid flex-1 text-left text-sm leading-tight">
+            <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
               <span className="truncate font-medium">{t("workspaceSwitcher.empty")}</span>
               <span className="truncate text-xs text-muted-foreground">
                 {t("workspaceSwitcher.emptyHint")}
@@ -59,6 +60,8 @@ export function WorkspaceSwitcher() {
     )
   }
 
+  const name = workspace?.name ?? t("workspaceSwitcher.tooltip")
+
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -67,16 +70,18 @@ export function WorkspaceSwitcher() {
             render={
               <SidebarMenuButton
                 size="lg"
-                aria-label={t("workspaceSwitcher.change", { name: workspace.name })}
+                aria-label={t("workspaceSwitcher.change", { name })}
               />
             }
           >
-            <div className="flex size-8 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-accent-foreground">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-accent-foreground">
               <BoxesIcon />
             </div>
-            <div className="grid flex-1 text-left text-sm leading-tight">
-              <span className="truncate font-medium">{workspace.name}</span>
-              <span className="truncate text-xs text-muted-foreground">{workspace.slug}</span>
+            <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
+              <span className="truncate font-medium">{name}</span>
+              {workspace && (
+                <span className="truncate text-xs text-muted-foreground">{workspace.slug}</span>
+              )}
             </div>
             <ChevronsUpDownIcon className="ml-auto" />
           </DropdownMenuTrigger>
@@ -86,7 +91,7 @@ export function WorkspaceSwitcher() {
             align="start"
           >
             <DropdownMenuRadioGroup
-              value={workspace.slug}
+              value={workspace?.slug ?? ""}
               onValueChange={(value) => {
                 if (typeof value !== "string") return
                 void navigate({
@@ -97,10 +102,10 @@ export function WorkspaceSwitcher() {
             >
               <DropdownMenuLabel>{t("workspaceSwitcher.groupLabel")}</DropdownMenuLabel>
               {items.map((item) => (
-                <DropdownMenuRadioItem key={item.slug} value={item.slug}>
-                  <div className="grid leading-tight">
-                    <span className="font-medium">{item.name}</span>
-                    <span className="text-xs text-muted-foreground">{item.slug}</span>
+                <DropdownMenuRadioItem key={item.slug} value={item.slug} closeOnClick>
+                  <div className="grid min-w-0 leading-tight">
+                    <span className="truncate font-medium">{item.name}</span>
+                    <span className="truncate text-xs text-muted-foreground">{item.slug}</span>
                   </div>
                 </DropdownMenuRadioItem>
               ))}
