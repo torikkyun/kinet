@@ -41,7 +41,13 @@ def get_request_context() -> RequestContext | None:
 
 
 def set_request_context(context: RequestContext) -> Token:
-    """Bind a context; M1 uses this again after loading the session actor."""
+    """Bind a context from middleware, in the caller's own task.
+
+    Code that runs in FastAPI's threadpool (sync dependencies and handlers) must
+    not call this: it receives a *copy* of the contextvars state, so a token set
+    there never reaches the service. Resolve the actor by mutating
+    `get_request_context()` in place instead (K2).
+    """
     return _current.set(context)
 
 
