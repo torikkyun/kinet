@@ -266,6 +266,25 @@ def test_member_project_list_and_audit_names_are_in_the_contract():
     assert "names" in schemas["AuditLogList"]["properties"]
 
 
+def test_openapi_documents_the_real_error_shape():
+    response = app.openapi()["paths"]["/api/v1/setup"]["post"]["responses"]["422"]
+
+    properties = response["content"]["application/json"]["schema"]["properties"]
+    assert "error" in properties
+
+
+def test_unconfigured_smtp_is_representable():
+    response = app.openapi()["paths"]["/api/v1/instance/smtp"]["get"]["responses"][
+        "200"
+    ]
+
+    schema = response["content"]["application/json"]["schema"]
+    assert {"SmtpSettingsRead", "null"} <= {
+        branch.get("$ref", "").rsplit("/", 1)[-1] or branch.get("type")
+        for branch in schema["anyOf"]
+    }
+
+
 def test_list_routes_use_the_cursor_convention():
     schema = app.openapi()
 
