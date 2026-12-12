@@ -8,7 +8,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/c
 import { Input } from "@/components/ui/input"
 import { LocaleSelect } from "@/components/locale-select"
 import { useSetupStatus } from "@/hooks/use-setup-status"
-import { setLanguage, type Language } from "@/lib/i18n"
+import { getStoredLanguage, setLanguage, type Language } from "@/lib/i18n"
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordProblem } from "@/lib/password"
 import { AuthCard } from "@/features/auth/components/auth-card"
 import { AuthLoading } from "@/features/auth/components/auth-loading"
@@ -23,7 +23,7 @@ export function SetupPage() {
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
-  const [locale, setLocale] = useState<Language>("vi")
+  const [locale, setLocale] = useState<Language>(getStoredLanguage)
   const [token, setToken] = useState("")
   const [formError, setFormError] = useState<string | null>(null)
 
