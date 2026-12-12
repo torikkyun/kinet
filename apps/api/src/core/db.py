@@ -7,7 +7,20 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from src.core.config import settings
 
-engine = create_engine(settings.database_url, pool_pre_ping=True, hide_parameters=True)
+# QueuePool capacity. The API can hold at most this many database connections,
+# so it is also the cap on in-flight HTTP requests (core/limits.py). Keeping one
+# source means the guard and the pool cannot drift apart.
+DATABASE_POOL_SIZE = 5
+DATABASE_MAX_OVERFLOW = 10
+MAX_CONCURRENT_REQUESTS = DATABASE_POOL_SIZE + DATABASE_MAX_OVERFLOW
+
+engine = create_engine(
+    settings.database_url,
+    pool_pre_ping=True,
+    hide_parameters=True,
+    pool_size=DATABASE_POOL_SIZE,
+    max_overflow=DATABASE_MAX_OVERFLOW,
+)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 

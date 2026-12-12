@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from src.core.config import settings
 from src.core.context import RequestContextMiddleware
 from src.core.errors import UnhandledErrorMiddleware, register_exception_handlers
+from src.core.limits import ConcurrencyLimitMiddleware
 from src.core.logging import configure_logging
 from src.core.origin import OriginMiddleware
 from src.modules.access.router import router as access_router
@@ -65,6 +66,11 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    # Outermost and purely delegating: it holds one slot for the whole request so
+    # request concurrency never outruns the DB pool (S1), and it does not touch
+    # the response, so CORS headers and X-Request-Id from the inner middlewares
+    # are preserved on every response, including a 403 or 500.
+    app.add_middleware(ConcurrencyLimitMiddleware)
     register_exception_handlers(app)
     app.include_router(health_router)
     app.include_router(access_router)
