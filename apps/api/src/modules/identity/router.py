@@ -1,10 +1,15 @@
+from datetime import datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 
+from src.core.config import settings
+from src.core.db import SessionDep
 from src.core.errors import AppError, ErrorCode
 from src.core.pagination import CursorDep
 from src.modules.access.deps import Authenticated, Godmode, Public
+from src.modules.identity import service
+from src.modules.identity.rules import COOKIE_NAME, COOKIE_PATH
 from src.modules.identity.schemas import (
     ActivateRequest,
     ForgotPasswordRequest,
@@ -23,9 +28,21 @@ from src.modules.identity.schemas import (
 router = APIRouter(prefix="/api/v1", tags=["identity"])
 
 
+def _set_session_cookie(response: Response, token: str, expires_at: datetime) -> None:
+    response.set_cookie(
+        COOKIE_NAME,
+        token,
+        expires=expires_at,
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+        path=COOKIE_PATH,
+    )
+
+
 @router.get("/setup", response_model=SetupStatus, dependencies=[Depends(Public)])
-def get_setup() -> SetupStatus:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def get_setup(session: SessionDep) -> SetupStatus:
+    return service.setup_status(session)
 
 
 @router.post(
@@ -34,8 +51,12 @@ def get_setup() -> SetupStatus:
     status_code=201,
     dependencies=[Depends(Public)],
 )
-def create_setup(payload: SetupCreate) -> MeRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def create_setup(
+    payload: SetupCreate, response: Response, session: SessionDep
+) -> MeRead:
+    user, token, expires_at = service.register_first_godmode(session, payload)
+    _set_session_cookie(response, token, expires_at)
+    return service.me_read(user)
 
 
 @router.post("/auth/login", response_model=MeRead, dependencies=[Depends(Public)])
