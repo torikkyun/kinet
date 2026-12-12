@@ -267,3 +267,38 @@ def test_two_concurrent_godmode_disables_keep_one_active():
 
     assert sorted(results) == ["LAST_GODMODE", "ok"]
     assert _active_godmodes() == 1
+
+
+def test_two_concurrent_godmode_revokes_keep_one_active_godmode():
+    first = _make_user("first@example.com", is_godmode=True)
+    second = _make_user("second@example.com", is_godmode=True)
+    results: list[str] = []
+    barrier = threading.Barrier(2)
+
+    def revoke(caller_id: uuid.UUID, target_id: uuid.UUID) -> None:
+        with SessionLocal() as session:
+            barrier.wait()
+            try:
+                service.update_user(
+                    session, caller_id, target_id, UserPatch(is_godmode=False)
+                )
+                session.commit()
+                results.append("ok")
+            except AppError as exc:
+                session.rollback()
+                results.append(exc.code.value)
+            except Exception as exc:  # noqa: BLE001 - surface any unexpected failure
+                session.rollback()
+                results.append(f"unexpected: {type(exc).__name__}")
+
+    threads = [
+        threading.Thread(target=revoke, args=(first, second)),
+        threading.Thread(target=revoke, args=(second, first)),
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert sorted(results) == ["LAST_GODMODE", "ok"]
+    assert _active_godmodes() == 1
