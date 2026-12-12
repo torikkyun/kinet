@@ -1,0 +1,38 @@
+# Production image for the API, the outbox worker and the one-shot migrate
+# service. One image, different commands (compose.prod.yml).
+FROM python:3.14-slim
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    PATH="/opt/venv/bin:$PATH" \
+    PYTHONPATH=/app \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+WORKDIR /app
+
+# Install production dependencies first so the layer survives source edits.
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-cache
+
+COPY src ./src
+COPY alembic ./alembic
+COPY alembic.ini ./
+
+# The API, worker and migrate step never write to the image; run them as an
+# unprivileged user. UID/GID are explicit so a host volume can match them.
+RUN groupadd --gid 10001 kinet \
+    && useradd --uid 10001 --gid kinet --home-dir /app \
+        --shell /usr/sbin/nologin kinet \
+    && chown -R kinet:kinet /app
+
+USER kinet
+
+EXPOSE 8000
+
+# --proxy-headers is uvicorn's default, but be explicit: FORWARDED_ALLOW_IPS
+# names Caddy's address, so only Caddy can set X-Forwarded-For.
+CMD ["sh", "-c", "exec fastapi run src/main.py --host 0.0.0.0 --port \"${PORT:-8000}\" --proxy-headers --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-127.0.0.1}\""]
