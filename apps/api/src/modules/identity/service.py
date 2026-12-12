@@ -126,7 +126,9 @@ def register_first_godmode(
 
     expected = settings.setup_token or ""
     provided = payload.token or ""
-    if expected and not hmac.compare_digest(provided, expected):
+    # hmac.compare_digest compares bytes, not str: a non-ASCII token in either
+    # side would raise TypeError (a 500, and no way to set up the instance).
+    if expected and not hmac.compare_digest(provided.encode(), expected.encode()):
         raise AppError(ErrorCode.SETUP_TOKEN_INVALID)
 
     now = utcnow()

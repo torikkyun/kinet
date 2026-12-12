@@ -110,6 +110,26 @@ def test_setup_requires_the_configured_token(client, monkeypatch):
     assert right.status_code == 201
 
 
+def test_a_non_ascii_setup_token_is_rejected_as_invalid(client, monkeypatch):
+    monkeypatch.setattr(settings, "setup_token", "s3cret-token")
+
+    response = client.post("/api/v1/setup", json={**_ADMIN, "token": "sécret"})
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "SETUP_TOKEN_INVALID"
+
+
+def test_a_non_ascii_configured_token_can_authorize_setup(client, monkeypatch):
+    monkeypatch.setattr(settings, "setup_token", "bí-mật")
+
+    wrong = client.post("/api/v1/setup", json={**_ADMIN, "token": "bí-mật!"})
+    assert wrong.status_code == 403
+    assert wrong.json()["error"]["code"] == "SETUP_TOKEN_INVALID"
+
+    right = client.post("/api/v1/setup", json={**_ADMIN, "token": "bí-mật"})
+    assert right.status_code == 201
+
+
 def test_the_session_cookie_follows_cookie_secure(client, monkeypatch):
     monkeypatch.setattr(settings, "cookie_secure", False)
 
