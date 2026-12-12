@@ -69,7 +69,6 @@ def seed() -> None:
             "context": {
                 "permission_catalog": len(PERMISSION_CATALOG),
                 "email_templates": len(DEFAULT_EMAIL_TEMPLATES),
-                "setup_configured": bool(settings.setup_token),
             }
         },
     )
