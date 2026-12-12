@@ -232,33 +232,84 @@ def test_a_role_above_the_actor_cannot_be_changed_or_revoked():
 
 def test_removing_an_override_may_not_reveal_a_higher_workspace_role():
     """K9 / spec 4.5 law 5: the revealed role must be a subset."""
-    revealed_owner = RoleChange(before=MEMBER, after=OWNER, check_before=False)
+    actor = grants(
+        ("project", "read"),
+        ("member", "read"),
+        ("member", "update"),
+        ("member", "delete"),
+    )
+    revealed_higher = RoleChange(
+        before=grants(("project", "read")),
+        after=grants(("project", "read"), ("audit_log", "read")),
+    )
 
     assert (
         can_change_member(
             is_self=False,
             workspace_grants=(),
-            project_changes=[(VIEWER, revealed_owner)],
+            project_changes=[(actor, revealed_higher)],
         )
         is False
     )
 
 
 def test_removing_an_override_may_reveal_an_empty_workspace_role():
-    revealed_nothing = RoleChange(before=MEMBER, after=None, check_before=False)
+    change = RoleChange(before=MEMBER, after=None)
 
     assert (
         can_change_member(
             is_self=False,
             workspace_grants=(),
-            project_changes=[(VIEWER, revealed_nothing)],
+            project_changes=[(OWNER, change)],
         )
         is True
+    )
+    assert (
+        can_change_member(
+            is_self=False,
+            workspace_grants=(),
+            project_changes=[(VIEWER, change)],
+        )
+        is False
+    )
+
+
+def test_project_member_can_checks_the_override_being_removed():
+    """Law 2 applies to the removed role too; law 5 only adds the revealed role."""
+    narrow = grants(("project", "read"), ("member", "read"), ("member", "delete"))
+    broader = grants(("project", "read"), ("member", "read"), ("work_item", "read"))
+    revealed_within_actor = grants(("project", "read"), ("member", "read"))
+
+    assert (
+        project_member_can(
+            actor_project_grants=narrow,
+            member_effective_grants=broader,
+            member_workspace_grants=revealed_within_actor,
+            member_override_grants=broader,
+            is_self=False,
+        ).delete
+        is False
+    )
+
+
+def test_project_member_can_checks_the_override_being_removed_even_if_empty_after():
+    narrow = grants(("project", "read"), ("member", "read"), ("member", "delete"))
+    broader = grants(("project", "read"), ("member", "read"), ("work_item", "read"))
+
+    assert (
+        project_member_can(
+            actor_project_grants=narrow,
+            member_effective_grants=broader,
+            member_workspace_grants=(),
+            member_override_grants=broader,
+            is_self=False,
+        ).delete
+        is False
     )
 
 
 def test_removing_an_override_holding_a_member_admin_role_needs_godmode():
-    revealed_viewer = RoleChange(before=OWNER, after=VIEWER, check_before=False)
+    revealed_viewer = RoleChange(before=OWNER, after=VIEWER)
 
     assert (
         can_change_member(

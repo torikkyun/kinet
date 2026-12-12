@@ -120,14 +120,13 @@ def is_member_admin(grants: Iterable[GrantLike]) -> bool:
 class RoleChange:
     """The role effective before and after one membership change.
 
-    `check_before=False` marks spec 4.5 law 5: removing an override is judged by
-    the role it reveals, not by the override being removed. The old role still
-    has to be non-admin (law 3).
+    Both sides are checked (laws 1 and 2). Removing an override passes the
+    workspace role it reveals as `after`; law 5 only adds that role, it does not
+    exempt the override being removed.
     """
 
     before: Iterable[GrantLike] | None = None
     after: Iterable[GrantLike] | None = None
-    check_before: bool = True
 
 
 def can_change_member(
@@ -161,7 +160,7 @@ def _scope_change_allowed(
 ) -> bool:
     before = tuple(change.before or ())
     after = tuple(change.after or ())
-    if change.check_before and not is_subset(before, actor_grants):
+    if not is_subset(before, actor_grants):
         return False
     if not is_subset(after, actor_grants):
         return False
@@ -288,7 +287,8 @@ def project_member_can(
     godmode: bool = False,
 ) -> OverrideCan:
     """`can` of one project row of a member. `delete` is false without an
-    override and is judged by the workspace role it reveals (law 5)."""
+    override; both the override removed and the workspace role it reveals must
+    be subsets (laws 2 and 5)."""
     if godmode:
         return OverrideCan(update=True, delete=member_override_grants is not None)
 
@@ -324,7 +324,6 @@ def project_member_can(
                         RoleChange(
                             before=member_override_grants,
                             after=member_workspace_grants,
-                            check_before=False,
                         ),
                     )
                 ],
