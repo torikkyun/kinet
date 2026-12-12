@@ -58,6 +58,8 @@ contract-check:
 	$(MAKE) contract
 	git diff --exit-code -- $(CONTRACT_FILES)
 
+# If this is interrupted while starting, web/caddy can stay in "Created";
+# run `make prod-up` again to finish (Docker will not start them by itself).
 prod-up:
 	$(COMPOSE_PROD) up -d --build
 prod-down:
