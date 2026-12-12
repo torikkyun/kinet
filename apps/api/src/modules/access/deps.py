@@ -144,7 +144,9 @@ def _project_by_key(session, workspace_id: UUID, key: str) -> Project:
 
 def _path_param(request: Request, name: str) -> str:
     value = request.path_params.get(name)
-    if not value:
+    # PostgreSQL cannot compare a NUL byte, so treat it as a missing resource
+    # instead of letting the query fail with a 500.
+    if not value or "\x00" in str(value):
         raise AppError(ErrorCode.NOT_FOUND)
     return str(value)
 
@@ -241,7 +243,9 @@ def Can(resource: str, action: str, *, allow_archived: bool = False):
         level = _can_level(resource, action, has_project=bool(project_key))
         project = None
         if level == "project":
-            project = _project_by_key(session, workspace.id, str(project_key))
+            project = _project_by_key(
+                session, workspace.id, _path_param(request, "project_key")
+            )
         if user.is_godmode:
             grants = ()
         elif level == "project":

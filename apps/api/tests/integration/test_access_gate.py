@@ -756,3 +756,17 @@ def test_project_create_read_gate_uses_workspace_read(client, db_session):
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_a_nul_in_a_path_parameter_is_not_found(client, db_session):
+    world = _world(db_session)
+    _login(client, db_session, world.owner)
+
+    for path in (
+        "/api/v1/workspaces/acme%00",
+        "/api/v1/workspaces/acme/projects/KIN%00",
+    ):
+        response = client.get(path)
+
+        assert response.status_code == 404, path
+        assert response.json()["error"]["code"] == "NOT_FOUND"
