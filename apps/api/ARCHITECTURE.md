@@ -60,5 +60,5 @@ có hiệu lực ở request kế tiếp vì mỗi request đọc session và tr
 
 - Dev `docker/compose.dev.yml`: `postgres`, `dbx`, `api-dev`, `worker-dev`, `web-dev`, `mailpit`.
 - Test `docker/compose.test.yml`: `postgres-test`, `mailpit`.
-- Prod `docker/compose.prod.yml`: `postgres`, `api`, `worker`, `web`, `caddy`, `backup`.
-  Entrypoint API chạy `alembic upgrade head` rồi `seed`.
+- Prod `docker/compose.prod.yml`: `postgres`, `migrate`, `api`, `worker`, `web`, `caddy`, `backup`.
+  `migrate` chạy một lần: `alembic upgrade head` rồi `seed`. `api` và `worker` chờ nó xong.
