@@ -51,11 +51,15 @@ Ví dụ workspace: `{"read": true, "update": false, "archive": false, "create_p
 - `MemberRead.invite` chỉ có giá trị khi member đang `invited` **và** người gọi có `member:create` ở
   workspace. `status` là `sending` (gồm đang thử lại), `sent`, `failed`; kèm `sent_at`, `expires_at`
   (null được). Không có thông điệp lỗi SMTP. `invite: null` + `status: active|disabled` nghĩa là
-  member được thêm ngay, không qua email.
+  member được thêm ngay, không qua email. Member `invited` mà link kích hoạt đã bị hủy (disable rồi
+  enable, hoặc mời lúc user đang disabled) cũng có `invite: null`; FE dựa vào `can.resend_invite` để
+  hiện "cần gửi lại".
 - `RoleRead` trả `workspace_member_count`, `override_count` (số override trong cả workspace) và
   `is_member_admin` (có grant `member:create/update/delete`).
 - `AuditLogList.names` chỉ chứa ID **xuất hiện trong `items` của chính response đó** (người thực
-  hiện, đối tượng, project và các `role_id` nằm trong `changes`), không phải bảng tra toàn cục.
+  hiện, đối tượng, project và các `role_id` nằm trong `changes`), không phải bảng tra toàn cục. Khóa
+  là ID trần: với `role_grant` dùng `role_id`, không dùng chuỗi ghép `role_id:resource:action`; có cả
+  `workspace_id` để trang audit godmode hiện tên workspace.
 
 ## Lỗi
 
@@ -162,7 +166,8 @@ Bộ lọc dùng chung cho `GET .../audit-logs` và `.csv`:
 `names` trong response chỉ chứa ID có mặt trong `items`, xem mục `can`.
 
 - `request_count` trên mỗi bản ghi đếm số bản ghi cùng `request_id` **sau khi lọc quyền và bộ lọc
-  đang bật**.
+  đang bật**. Bản ghi không có `request_id` (vd. việc nền của worker) có `request_count` = 1, không
+  gom chung với bản ghi khác.
 - List sắp request mới nhất trước. Các bản ghi cùng một request là thay đổi cùng lúc; thứ tự giữa
   chúng không mang nghĩa thời gian, nên giao diện phải nói rõ điều đó.
 - `GET .../audit-actors` liệt kê mọi người thực hiện có trong các bản ghi người gọi xem được, kể cả

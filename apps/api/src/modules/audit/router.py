@@ -62,7 +62,6 @@ def instance_audit_filters(
                     {
                         "loc": ["query", "project"],
                         "type": "value_error",
-                        "msg": "workspace is required when project is set",
                     }
                 ]
             },
