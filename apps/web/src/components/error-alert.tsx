@@ -12,10 +12,7 @@ export function ErrorAlert({ error, hint }: { error: unknown; hint?: ReactNode }
     <Alert variant="destructive">
       <CircleAlertIcon />
       <AlertTitle>{t("auth.errorTitle")}</AlertTitle>
-      <AlertDescription>
-        <p>{apiErrorMessage(error, t)}</p>
-        {hint && <p>{hint}</p>}
-      </AlertDescription>
+      <AlertDescription>{hint ?? apiErrorMessage(error, t)}</AlertDescription>
     </Alert>
   )
 }

@@ -3,7 +3,8 @@ import { Link } from "@tanstack/react-router"
 import { MailCheckIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { ApiError } from "@/api/client"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -34,12 +35,14 @@ export function ForgotPage() {
       >
         <Alert>
           <MailCheckIcon />
-          <AlertTitle>{t("forgot.sentTitle")}</AlertTitle>
           <AlertDescription>{t("forgot.sentHint")}</AlertDescription>
         </Alert>
       </AuthCard>
     )
   }
+
+  const fieldInvalid =
+    forgotPassword.error instanceof ApiError && forgotPassword.error.code === "VALIDATION_FAILED"
 
   return (
     <AuthCard
@@ -49,7 +52,7 @@ export function ForgotPage() {
     >
       <form onSubmit={handleSubmit}>
         <FieldGroup>
-          <Field data-invalid={forgotPassword.isError || undefined}>
+          <Field data-invalid={fieldInvalid || undefined}>
             <FieldLabel htmlFor="email">{t("forgot.email")}</FieldLabel>
             <Input
               id="email"
@@ -57,7 +60,7 @@ export function ForgotPage() {
               autoComplete="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              aria-invalid={forgotPassword.isError || undefined}
+              aria-invalid={fieldInvalid || undefined}
               required
             />
             <FieldDescription>{t("forgot.privacy")}</FieldDescription>

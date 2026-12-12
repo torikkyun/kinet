@@ -1,10 +1,8 @@
 import { useState, type FormEvent } from "react"
-import { Link, useNavigate } from "@tanstack/react-router"
-import { CircleCheckIcon } from "lucide-react"
+import { useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import { ApiError } from "@/api/client"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Field,
@@ -41,16 +39,10 @@ export function ResetPage() {
 
   if (resetPassword.isSuccess) {
     return (
-      <AuthCard
-        title={t("reset.successTitle")}
-        description={t("reset.successDescription")}
-        footer={<Link to="/login">{t("auth.backToLogin")}</Link>}
-      >
-        <Alert>
-          <CircleCheckIcon />
-          <AlertTitle>{t("reset.successTitle")}</AlertTitle>
-          <AlertDescription>{t("reset.successDescription")}</AlertDescription>
-        </Alert>
+      <AuthCard title={t("reset.successTitle")} description={t("reset.successDescription")}>
+        <Button variant="outline" onClick={() => void navigate({ to: "/login" })}>
+          {t("auth.backToLogin")}
+        </Button>
       </AuthCard>
     )
   }

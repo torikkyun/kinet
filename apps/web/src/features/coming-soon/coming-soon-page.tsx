@@ -15,7 +15,7 @@ export function ComingSoonPage({ titleKey }: { titleKey: string }) {
 
   return (
     <div className="flex flex-1 flex-col gap-6">
-      <PageHeader title={t(titleKey)} description={t("comingSoon.description")} />
+      <PageHeader title={t(titleKey)} />
       <Empty className="flex-1">
         <EmptyHeader>
           <EmptyMedia variant="icon">

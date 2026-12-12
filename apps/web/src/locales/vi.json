@@ -54,8 +54,7 @@
     "submit": "Đăng nhập",
     "submitting": "Đang đăng nhập…",
     "forgot": "Quên mật khẩu?",
-    "invalidHint": "Email hoặc mật khẩu không đúng. Kiểm tra lại, hoặc đặt lại mật khẩu nếu bạn quên.",
-    "throttledHint": "Bạn đã nhập sai quá nhiều lần. Chờ khoảng 15 phút rồi thử lại, hoặc đặt lại mật khẩu."
+    "invalidHint": "Email hoặc mật khẩu không đúng. Kiểm tra lại, hoặc đặt lại mật khẩu nếu bạn quên."
   },
   "setup": {
     "title": "Thiết lập Kinet",

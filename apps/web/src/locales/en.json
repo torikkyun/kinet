@@ -54,8 +54,7 @@
     "submit": "Sign in",
     "submitting": "Signing in…",
     "forgot": "Forgot your password?",
-    "invalidHint": "The email or password is incorrect. Check them, or reset your password if you forgot it.",
-    "throttledHint": "Too many failed attempts. Wait about 15 minutes and try again, or reset your password."
+    "invalidHint": "The email or password is incorrect. Check them, or reset your password if you forgot it."
   },
   "setup": {
     "title": "Set up Kinet",

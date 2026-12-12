@@ -18,8 +18,6 @@ import { ErrorAlert } from "@/components/error-alert"
 import { useActivate } from "@/features/auth/hooks/use-auth-actions"
 import { useHashToken } from "@/features/auth/token"
 
-const INVALID_TOKEN = new ApiError(400, "TOKEN_INVALID")
-
 export function ActivatePage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -34,11 +32,9 @@ export function ActivatePage() {
     return (
       <AuthCard
         title={t("auth.invalidLinkTitle")}
-        description={t("auth.invalidLinkDescription")}
+        description={t("activate.invalidHint")}
         footer={<Link to="/login">{t("auth.backToLogin")}</Link>}
-      >
-        <ErrorAlert error={INVALID_TOKEN} hint={t("activate.invalidHint")} />
-      </AuthCard>
+      />
     )
   }
 

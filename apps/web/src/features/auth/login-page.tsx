@@ -39,12 +39,8 @@ export function LoginPage() {
   }
 
   const code = loginMutation.error instanceof ApiError ? loginMutation.error.code : null
-  const hint =
-    code === "INVALID_CREDENTIALS"
-      ? t("login.invalidHint")
-      : code === "LOGIN_THROTTLED"
-        ? t("login.throttledHint")
-        : undefined
+  const invalidCredentials = code === "INVALID_CREDENTIALS"
+  const hint = invalidCredentials ? t("login.invalidHint") : undefined
 
   return (
     <AuthCard
@@ -54,7 +50,7 @@ export function LoginPage() {
     >
       <form onSubmit={handleSubmit}>
         <FieldGroup>
-          <Field data-invalid={loginMutation.isError || undefined}>
+          <Field data-invalid={invalidCredentials || undefined}>
             <FieldLabel htmlFor="email">{t("login.email")}</FieldLabel>
             <Input
               id="email"
@@ -62,11 +58,11 @@ export function LoginPage() {
               autoComplete="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              aria-invalid={loginMutation.isError || undefined}
+              aria-invalid={invalidCredentials || undefined}
               required
             />
           </Field>
-          <Field data-invalid={loginMutation.isError || undefined}>
+          <Field data-invalid={invalidCredentials || undefined}>
             <FieldLabel htmlFor="password">{t("login.password")}</FieldLabel>
             <Input
               id="password"
@@ -74,7 +70,7 @@ export function LoginPage() {
               autoComplete="current-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              aria-invalid={loginMutation.isError || undefined}
+              aria-invalid={invalidCredentials || undefined}
               required
             />
           </Field>

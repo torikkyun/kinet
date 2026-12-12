@@ -10,7 +10,7 @@ export function AuthCard({
 }: {
   title: string
   description: string
-  children: ReactNode
+  children?: ReactNode
   footer?: ReactNode
 }) {
   return (
@@ -20,9 +20,11 @@ export function AuthCard({
           <CardTitle>{title}</CardTitle>
           <CardDescription>{description}</CardDescription>
         </CardHeader>
-        <CardContent>
-          <div className="flex flex-col gap-4">{children}</div>
-        </CardContent>
+        {children && (
+          <CardContent>
+            <div className="flex flex-col gap-4">{children}</div>
+          </CardContent>
+        )}
         {footer && <CardFooter className="text-sm text-muted-foreground">{footer}</CardFooter>}
       </Card>
     </div>
