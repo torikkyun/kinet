@@ -1,3 +1,6 @@
+packages:
+  - '.'
+  - 'tools/openapi'
 permissions:
   '@tanstack/react-router':
     skills: [react-router, router-query]
