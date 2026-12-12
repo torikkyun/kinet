@@ -498,15 +498,18 @@ def _set_disabled(
 def _set_godmode(
     session: Session, caller_id: UUID, target_row: AppUser, value: bool
 ) -> UserRead:
-    if target_row.is_godmode == value:
-        return user_read(target_row)
     if value is False and target_row.id == caller_id:
         raise AppError(ErrorCode.SELF_MODIFY_FORBIDDEN)
 
     if value is False:
         _take_godmode_lock(session)
     target = _lock_user(session, target_row.id)
-    if value is False and target.is_godmode and target.status == "active":
+    # N4: the no-op comparison has to run on the locked row. Compared before the
+    # lock, two concurrent grants both passed it and each wrote an audit row
+    # (the second with an empty diff), which breaks spec 3.5.
+    if target.is_godmode == value:
+        return user_read(target)
+    if value is False and target.status == "active":
         _require_another_active_godmode(session, target)
     before = _user_view(target)
     target.is_godmode = value

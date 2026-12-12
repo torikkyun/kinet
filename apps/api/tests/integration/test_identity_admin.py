@@ -356,3 +356,65 @@ def test_two_concurrent_email_changes_to_one_address_answer_email_taken(client):
 
     updates = [row for row in _audits() if row.action == "update"]
     assert len(updates) == 5
+
+
+def _patch_godmode_concurrently(token: str, target_id: uuid.UUID, value: bool) -> list:
+    barrier = threading.Barrier(2)
+    responses: list[object] = []
+
+    def change() -> None:
+        headers = {**_ORIGIN, "Cookie": f"kinet_session={token}"}
+        with TestClient(app, headers=headers, base_url="https://testserver") as c:
+            barrier.wait()
+            responses.append(
+                c.patch(
+                    f"/api/v1/users/{target_id}", json={"is_godmode": value}
+                )
+            )
+
+    threads = [threading.Thread(target=change) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    return responses
+
+
+def test_two_concurrent_godmode_grants_record_one_audit(client):
+    _setup_admin(client)
+    token = client.cookies.get("kinet_session")
+    assert token
+
+    for attempt in range(5):
+        target = _make_user(f"grant{attempt}@example.com")
+
+        responses = _patch_godmode_concurrently(token, target, True)
+
+        assert [response.status_code for response in responses] == [200, 200]
+        grants = [
+            row
+            for row in _audits()
+            if row.action == "godmode_grant" and row.resource_id == str(target)
+        ]
+        assert len(grants) == 1
+        assert grants[0].changes == {"is_godmode": {"before": False, "after": True}}
+
+
+def test_two_concurrent_godmode_revokes_record_one_audit(client):
+    _setup_admin(client)
+    token = client.cookies.get("kinet_session")
+    assert token
+
+    for attempt in range(5):
+        target = _make_user(f"revoke{attempt}@example.com", is_godmode=True)
+
+        responses = _patch_godmode_concurrently(token, target, False)
+
+        assert [response.status_code for response in responses] == [200, 200]
+        revokes = [
+            row
+            for row in _audits()
+            if row.action == "godmode_revoke" and row.resource_id == str(target)
+        ]
+        assert len(revokes) == 1
+        assert revokes[0].changes == {"is_godmode": {"before": True, "after": False}}
