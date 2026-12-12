@@ -235,6 +235,10 @@ def Can(resource: str, action: str, *, allow_archived: bool = False):
     Order is 401 (no session) -> 404 (workspace/project/read not available) ->
     403 (readable but the grant is missing) -> 409 (archived on a write). Routes
     that stay useful on archived resources pass `allow_archived=True`.
+
+    This gate checks scope `all` only. M2 item and comment routes must not use it
+    as the final decision: they also need the effective scope (`own`/`assigned`)
+    and, for comments or structure changes, the read on the related work items.
     """
 
     def dependency(user: CurrentUserDep, request: Request, session: SessionDep) -> None:

@@ -73,6 +73,13 @@ def is_allowed(
     same result for the work item at the other end of a structure change and is
     mandatory when `structure` is one of the changed groups. Both default to
     None, which denies: a caller must prove the extra read.
+
+    M2 callers must pass `scope` and `field_groups` explicitly. For
+    `work_item:update`, pass every changed field group: the default empty set
+    means "no group has to be checked", which allows any grant. An item that is
+    both `own` and `assigned` is not covered by one scope check because the two
+    scopes do not contain each other; call once per relation. `Can` is not a
+    substitute for item/comment routes: it only checks scope `all`.
     """
     if resource == "comment" and parent_work_item_readable is not True:
         return False
