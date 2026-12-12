@@ -1,3 +1,4 @@
+import { useEffect } from "react"
 import { Link, useLocation } from "@tanstack/react-router"
 import {
   FolderKanbanIcon,
@@ -27,6 +28,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar"
 import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
 import { useMe } from "@/hooks/use-me"
@@ -36,8 +38,14 @@ export function AppSidebar() {
   const pathname = useLocation({ select: (location) => location.pathname })
   const me = useMe()
   const { workspace } = useCurrentWorkspace()
+  const { setOpenMobile } = useSidebar()
   const slug = workspace?.slug
   const at = (segment: string) => pathname === `/w/${slug}/${segment}`
+
+  // S13: đổi trang trên mobile thì đóng menu trượt, nếu không nó che trang mới.
+  useEffect(() => {
+    setOpenMobile(false)
+  }, [pathname, setOpenMobile])
 
   return (
     <Sidebar variant="floating" collapsible="icon">
@@ -67,7 +75,7 @@ export function AppSidebar() {
               <SidebarMenu>
                 <SidebarMenuItem>
                   <SidebarMenuButton
-                    render={<Link to="/w/$workspaceSlug" params={{ workspaceSlug: workspace.slug }} />}
+                    render={<Link to="/w/$workspaceSlug" params={{ workspaceSlug: workspace.slug }} activeOptions={{ exact: true }} />}
                     isActive={pathname === `/w/${workspace.slug}`}
                     tooltip={t("workspaceNav.project")}
                   >

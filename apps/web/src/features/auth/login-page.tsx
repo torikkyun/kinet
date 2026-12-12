@@ -7,8 +7,9 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { useSetupStatus } from "@/hooks/use-setup-status"
+import { useMe } from "@/hooks/use-me"
 import { goTo } from "@/lib/navigation"
-import { internalPath } from "@/lib/redirect"
+import { internalPath, isAuthPath } from "@/lib/redirect"
 import { AuthCard } from "@/features/auth/components/auth-card"
 import { ErrorAlert } from "@/components/error-alert"
 import { useLogin } from "@/features/auth/hooks/use-auth-actions"
@@ -18,9 +19,14 @@ export function LoginPage() {
   const navigate = useNavigate()
   const search = useSearch({ from: "/login" })
   const setupStatus = useSetupStatus()
+  const me = useMe()
   const loginMutation = useLogin()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+
+  const redirect = internalPath(search.redirect)
+  const redirectPath = redirect?.split(/[?#]/)[0]
+  const target = redirect && redirectPath && !isAuthPath(redirectPath) ? redirect : "/"
 
   useEffect(() => {
     if (setupStatus.data && !setupStatus.data.closed) {
@@ -28,11 +34,15 @@ export function LoginPage() {
     }
   }, [setupStatus.data, navigate])
 
+  useEffect(() => {
+    // D2: đã đăng nhập thì rời form, bỏ redirect trỏ về trang auth để không lặp.
+    if (me.data) goTo(navigate, target)
+  }, [me.data, target, navigate])
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     try {
       await loginMutation.mutateAsync({ email, password })
-      goTo(navigate, internalPath(search.redirect) ?? "/")
     } catch {
       // Lỗi hiển thị qua loginMutation.error.
     }

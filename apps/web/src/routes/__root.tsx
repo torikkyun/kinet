@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 
 import { i18n, applyStoredLanguage } from "@/lib/i18n"
 import { createQueryClient } from "@/lib/query-client"
+import { NotFound } from "@/components/not-found"
 import { SessionListener } from "@/components/layout/session-listener"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import appCss from "@/assets/styles/globals.css?url"
@@ -19,6 +20,7 @@ export const Route = createRootRoute({
     links: [{ rel: "stylesheet", href: appCss }],
   }),
   component: RootComponent,
+  notFoundComponent: NotFound,
 })
 
 function RootComponent() {

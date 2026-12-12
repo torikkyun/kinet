@@ -17,7 +17,10 @@ export function AppLayout() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const pathname = useLocation({ select: (location) => location.pathname })
-  const entryPath = useRef(pathname).current
+  // D1: giữ cả query khi quay lại trang cũ sau khi hết phiên.
+  const entryPath = useRef(
+    typeof window === "undefined" ? pathname : window.location.pathname + window.location.search
+  ).current
   const me = useMe()
   const setup = useSetupStatus()
   const unauthenticated = me.isError && isUnauthenticated(me.error)
@@ -52,7 +55,7 @@ export function AppLayout() {
   return (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset>
+      <SidebarInset className="min-w-0">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger aria-label={t("sidebar.toggle")} />
           <Separator orientation="vertical" className="mr-2 data-vertical:h-4 data-vertical:self-auto" />
