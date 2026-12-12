@@ -423,7 +423,7 @@ def test_member_can_needs_the_member_write_grants():
     can = member_can(
         actor_workspace_grants=VIEWER,
         actor_project_grants={},
-        member_workspace_grants=MEMBER,
+        member_workspace_grants=VIEWER,
         member_override_grants={},
         is_self=False,
         is_invited=False,
@@ -436,9 +436,9 @@ def test_member_can_needs_the_member_write_grants():
 def test_project_member_can_needs_the_member_write_grants():
     can = project_member_can(
         actor_project_grants=VIEWER,
-        member_effective_grants=MEMBER,
-        member_workspace_grants=MEMBER,
-        member_override_grants=MEMBER,
+        member_effective_grants=VIEWER,
+        member_workspace_grants=VIEWER,
+        member_override_grants=VIEWER,
         is_self=False,
     )
 
