@@ -196,12 +196,15 @@ def GodmodeRoleAdmin(
 ) -> None:
     """`Godmode` for role edits: a caller with `role:read` gets 403, not 404.
 
-    Role CRUD is godmode-only, so a caller who can see the role list is told the
-    action is forbidden instead of being shown the workspace as missing.
+    The workspace is resolved first, so godmode gets 404 for a missing workspace
+    and 409 for an archived one; role CRUD is a write. A non-godmode caller who
+    can see the role list is told the action is forbidden instead.
     """
-    if user.is_godmode:
-        return
     workspace = _workspace_by_slug(session, _path_param(request, "workspace_slug"))
+    if user.is_godmode:
+        if workspace.archived_at is not None:
+            raise AppError(ErrorCode.ARCHIVED)
+        return
     grants = _workspace_membership_grants(session, user.id, workspace.id)
     if grants is not None and policy.is_allowed(grants, "role", "read"):
         raise AppError(ErrorCode.FORBIDDEN)

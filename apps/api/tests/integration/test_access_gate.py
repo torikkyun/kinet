@@ -15,6 +15,7 @@ from src.modules.access.service import (
     can_for_members,
     can_for_project_members,
     can_for_projects,
+    can_for_roles,
     can_for_workspaces,
 )
 from src.modules.identity.models import AppUser, UserSession
@@ -375,6 +376,68 @@ def test_role_edits_are_403_with_role_read_and_404_without(client, db_session):
     )
 
 
+def _role_create(client, slug, role_id):
+    return client.post(f"/api/v1/workspaces/{slug}/roles", json={"name": "New"})
+
+
+def _role_patch(client, slug, role_id):
+    return client.patch(
+        f"/api/v1/workspaces/{slug}/roles/{role_id}", json={"name": "Renamed"}
+    )
+
+
+def _role_delete(client, slug, role_id):
+    return client.delete(f"/api/v1/workspaces/{slug}/roles/{role_id}")
+
+
+def _role_grants(client, slug, role_id):
+    return client.put(
+        f"/api/v1/workspaces/{slug}/roles/{role_id}/grants", json={"grants": []}
+    )
+
+
+def _role_clone(client, slug, role_id):
+    return client.post(f"/api/v1/workspaces/{slug}/roles/{role_id}/clone", json={})
+
+
+ROLE_WRITE_REQUESTS = [
+    ("create", _role_create),
+    ("update", _role_patch),
+    ("delete", _role_delete),
+    ("grants", _role_grants),
+    ("clone", _role_clone),
+]
+
+
+@pytest.mark.parametrize("label, call", ROLE_WRITE_REQUESTS)
+def test_role_gates_block_godmode_in_an_archived_workspace(
+    client, db_session, label, call
+):
+    world = _world(db_session)
+    world.workspace.archived_at = utcnow()
+    db_session.add(world.workspace)
+    db_session.commit()
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    response = call(client, "acme", world.roles["Viewer"].id)
+
+    assert response.status_code == 409, label
+    assert response.json()["error"]["code"] == "ARCHIVED"
+
+
+@pytest.mark.parametrize("label, call", ROLE_WRITE_REQUESTS)
+def test_role_gates_are_404_for_a_missing_workspace(client, db_session, label, call):
+    world = _world(db_session)
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    response = call(client, "ghost", world.roles["Viewer"].id)
+
+    assert response.status_code == 404, label
+    assert response.json()["error"]["code"] == "NOT_FOUND"
+
+
 def _gate(response, allowed: bool) -> None:
     if allowed:
         assert response.status_code == 501, response.json()
@@ -416,6 +479,7 @@ def test_workspace_can_matches_the_workspace_route_gates(client, db_session):
                 can = can_for_workspaces(db_session, actor, [world.workspace])[
                     world.workspace.id
                 ]
+                roles = can_for_roles(actor, world.workspace)
                 member = can_for_members(db_session, actor, world.workspace, [target])[
                     world.viewer.id
                 ]
@@ -455,6 +519,10 @@ def test_workspace_can_matches_the_workspace_route_gates(client, db_session):
                     member.delete,
                 )
                 _gate(client.get("/api/v1/workspaces/acme/roles"), can.read_roles)
+                _gate(
+                    client.post("/api/v1/workspaces/acme/roles", json={"name": "New"}),
+                    roles.update,
+                )
 
                 client.headers.pop("Cookie")
 
