@@ -4,7 +4,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, Request
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from src.core.context import Actor, get_request_context
 from src.core.db import SessionDep
@@ -85,8 +85,21 @@ def current_user(request: Request, session: SessionDep) -> CurrentUser:
         raise AppError(ErrorCode.UNAUTHENTICATED)
 
     if row.last_used_at < now - SESSION_TOUCH_AFTER:
-        row.last_used_at = now
-        session.add(row)
+        # K11 + F6: a direct UPDATE ignores a row deleted between read and
+        # commit (the ORM would raise StaleDataError). SKIP LOCKED keeps
+        # parallel requests of the same user from queueing on the row.
+        session.execute(
+            update(UserSession)
+            .where(
+                UserSession.id
+                == select(UserSession.id)
+                .where(UserSession.id == row.id)
+                .with_for_update(skip_locked=True)
+                .scalar_subquery()
+            )
+            .values(last_used_at=now)
+            .execution_options(synchronize_session=False)
+        )
 
     # K2: sync dependencies run in a threadpool with a copy of the contextvars
     # state, so ContextVar.set() here would not reach the service. Mutate the

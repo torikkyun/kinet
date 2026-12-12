@@ -1,6 +1,7 @@
 """Session resolution and the Authenticated/Godmode gates (K2, K11, O1, A-08)."""
 
 from datetime import timedelta
+from threading import Event, Thread
 
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
@@ -224,3 +225,132 @@ def test_the_resolved_actor_and_user_locale_reach_the_handler(db_session):
         "actor_id": str(user.id),
         "locale": "en",
     }
+
+
+def _session_app(started: Event, release: Event) -> FastAPI:
+    mini = FastAPI()
+    mini.add_middleware(RequestContextMiddleware)
+    register_exception_handlers(mini)
+
+    @mini.get("/slow", dependencies=[Depends(Authenticated)])
+    def slow():
+        started.set()
+        release.wait(timeout=5)
+        return {"ok": True}
+
+    @mini.get("/who", dependencies=[Depends(Authenticated)])
+    def who():
+        return {"ok": True}
+
+    return mini
+
+
+def test_a_session_deleted_while_a_request_runs_does_not_500(db_session):
+    user = _user(db_session)
+    token = _session(
+        db_session,
+        user,
+        last_used_at=utcnow() - timedelta(minutes=6),
+    )
+    started = Event()
+    release = Event()
+    deleted = Event()
+
+    def delete_session():
+        started.wait(timeout=5)
+        with SessionLocal() as other:
+            row = other.scalars(
+                select(UserSession).where(UserSession.token_hash == hash_token(token))
+            ).one()
+            other.delete(row)
+            other.commit()
+        deleted.set()
+
+    response_box: dict = {}
+    client = TestClient(_session_app(started, release), raise_server_exceptions=False)
+    requester = Thread(
+        target=lambda: response_box.update(
+            response=client.get("/slow", headers=_cookie(token))
+        )
+    )
+    deleter = Thread(target=delete_session)
+    try:
+        requester.start()
+        deleter.start()
+        deleted.wait(timeout=1)
+        release.set()
+    finally:
+        release.set()
+        requester.join(timeout=10)
+        deleter.join(timeout=10)
+        client.close()
+
+    assert response_box["response"].status_code == 200
+
+
+def test_a_locked_session_row_does_not_block_the_request(db_session):
+    """K11 + F6: skip_locked keeps parallel requests from queueing on the row."""
+    user = _user(db_session)
+    token = _session(
+        db_session,
+        user,
+        last_used_at=utcnow() - timedelta(minutes=6),
+    )
+    started = Event()
+    release = Event()
+    done = Event()
+    response_box: dict = {}
+
+    holder = SessionLocal()
+    client = TestClient(_session_app(started, release), raise_server_exceptions=False)
+    thread = None
+    finished = False
+    try:
+        holder.execute(
+            select(UserSession.id)
+            .where(UserSession.token_hash == hash_token(token))
+            .with_for_update()
+        ).one()
+
+        def call():
+            response_box["response"] = client.get("/who", headers=_cookie(token))
+            done.set()
+
+        thread = Thread(target=call)
+        thread.start()
+        finished = done.wait(timeout=1.5)
+    finally:
+        holder.rollback()
+        holder.close()
+        if thread is not None:
+            thread.join(timeout=5)
+        client.close()
+
+    assert finished, "the request waited on the locked session row"
+    assert response_box["response"].status_code == 200
+
+
+def test_parallel_requests_with_an_old_session_all_succeed(db_session):
+    user = _user(db_session)
+    token = _session(
+        db_session,
+        user,
+        last_used_at=utcnow() - timedelta(minutes=6),
+    )
+    started = Event()
+    release = Event()
+    statuses: list[int] = []
+
+    client = TestClient(_session_app(started, release), raise_server_exceptions=False)
+
+    def call():
+        statuses.append(client.get("/who", headers=_cookie(token)).status_code)
+
+    threads = [Thread(target=call) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=10)
+    client.close()
+
+    assert statuses == [200, 200, 200, 200]
