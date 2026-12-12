@@ -1,9 +1,9 @@
-import { useNavigate } from "@tanstack/react-router"
-import { ChevronsUpDownIcon, LogOutIcon } from "lucide-react"
+import { Link } from "@tanstack/react-router"
+import { ChevronsUpDownIcon, LogOutIcon, UserIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-import { isLanguage, setLanguage } from "@/lib/i18n"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,16 +19,34 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar"
+import { useLogout } from "@/hooks/use-logout"
+import { useMe } from "@/hooks/use-me"
+import { useUpdateProfile } from "@/hooks/use-update-profile"
+import { initials } from "@/lib/initials"
+import { isLanguage, LANGUAGES } from "@/lib/i18n"
 
-// TODO(M1): đọc user từ useMe; đăng xuất gọi API và xử lý locale theo User.locale.
 export function UserMenu() {
-  const { t, i18n } = useTranslation()
-  const navigate = useNavigate()
+  const { t } = useTranslation()
+  const me = useMe()
+  const logout = useLogout()
+  const updateProfile = useUpdateProfile()
   const { isMobile } = useSidebar()
 
-  function logout() {
-    navigate({ to: "/login" })
-  }
+  if (!me.data) return null
+
+  const user = me.data
+  const name = user.name || user.email
+  const block = (
+    <>
+      <Avatar>
+        <AvatarFallback>{initials(name)}</AvatarFallback>
+      </Avatar>
+      <div className="grid flex-1 text-left text-sm leading-tight">
+        <span className="truncate font-medium">{name}</span>
+        <span className="truncate text-xs text-muted-foreground">{user.email}</span>
+      </div>
+    </>
+  )
 
   return (
     <SidebarMenu>
@@ -38,17 +56,12 @@ export function UserMenu() {
             render={
               <SidebarMenuButton
                 size="lg"
+                aria-label={t("userMenu.account", { name })}
                 className="aria-expanded:bg-sidebar-accent aria-expanded:text-sidebar-accent-foreground"
               />
             }
           >
-            <Avatar>
-              <AvatarFallback>KN</AvatarFallback>
-            </Avatar>
-            <div className="grid flex-1 text-left text-sm leading-tight">
-              <span className="truncate font-medium">{t("userMenu.signedOut")}</span>
-              <span className="truncate text-xs text-muted-foreground">{t("app.name")}</span>
-            </div>
+            {block}
             <ChevronsUpDownIcon className="ml-auto" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
@@ -60,34 +73,43 @@ export function UserMenu() {
             <DropdownMenuGroup>
               <DropdownMenuLabel className="p-0 font-normal">
                 <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                  <Avatar>
-                    <AvatarFallback>KN</AvatarFallback>
-                  </Avatar>
-                  <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-medium">{t("userMenu.signedOut")}</span>
-                    <span className="truncate text-xs text-muted-foreground">{t("app.name")}</span>
-                  </div>
+                  {block}
+                  {user.is_godmode && <Badge variant="secondary">{t("userMenu.godmode")}</Badge>}
                 </div>
               </DropdownMenuLabel>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuItem render={<Link to="/account" />}>
+                <UserIcon />
+                {t("userMenu.profile")}
+              </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>{t("userMenu.language")}</DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
                 <DropdownMenuRadioGroup
-                  value={i18n.language}
+                  value={user.locale}
                   onValueChange={(value) => {
-                    if (isLanguage(value)) setLanguage(value)
+                    if (isLanguage(value)) updateProfile.mutate({ locale: value })
                   }}
                 >
-                  <DropdownMenuRadioItem value="vi">{t("language.vi")}</DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="en">{t("language.en")}</DropdownMenuRadioItem>
+                  {LANGUAGES.map((language) => (
+                    <DropdownMenuRadioItem
+                      key={language}
+                      value={language}
+                      disabled={updateProfile.isPending}
+                    >
+                      {t(`language.${language}`)}
+                    </DropdownMenuRadioItem>
+                  ))}
                 </DropdownMenuRadioGroup>
               </DropdownMenuSubContent>
             </DropdownMenuSub>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={logout}>
+              <DropdownMenuItem disabled={logout.isPending} onClick={() => logout.mutate()}>
                 <LogOutIcon />
                 {t("userMenu.logout")}
               </DropdownMenuItem>

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 
 import { i18n, applyStoredLanguage } from "@/lib/i18n"
 import { createQueryClient } from "@/lib/query-client"
+import { SessionListener } from "@/components/layout/session-listener"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import appCss from "@/assets/styles/globals.css?url"
 
@@ -32,6 +33,7 @@ function RootComponent() {
     <RootDocument>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
+          <SessionListener />
           <Outlet />
         </TooltipProvider>
       </QueryClientProvider>
