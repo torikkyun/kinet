@@ -2,8 +2,16 @@ from datetime import UTC, datetime, timedelta
 
 from src.core.db import SessionLocal
 from src.modules.outbox.models import Outbox
-from src.modules.outbox.service import enqueue
-from src.worker import MAX_ATTEMPTS, process_once, register_handler
+from src.modules.outbox.service import enqueue, handlers, register_handler
+from src.worker import MAX_ATTEMPTS, process_once
+
+
+def test_worker_uses_the_registry_from_the_outbox_service():
+    @register_handler("test.shared-registry")
+    def handler(payload):
+        return None
+
+    assert handlers()["test.shared-registry"] is handler
 
 
 def test_worker_processes_a_due_job_once():
