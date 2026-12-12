@@ -39,6 +39,8 @@ class AuditLogRead(BaseModel):
     action: str
     changes: dict[str, Any] = {}
     request_id: str | None = None
+    # Records sharing a request, counted after permission and active filters.
+    request_count: int = 1
     ip: str | None = None
     user_agent: str | None = None
 
@@ -48,6 +50,19 @@ class AuditLogList(BaseModel):
     # ID -> display name for the IDs that appear in `items` only (actor,
     # resource, project, role ids in changes). Never a global lookup table.
     names: dict[str, str] = {}
+    next_cursor: str | None = None
+
+
+class AuditActorRead(BaseModel):
+    """A distinct actor in the records the caller may see, including revoked users."""
+
+    actor_type: ActorType
+    actor_id: UUID | None = None
+    name: str
+
+
+class AuditActorList(BaseModel):
+    items: list[AuditActorRead] = []
     next_cursor: str | None = None
 
 

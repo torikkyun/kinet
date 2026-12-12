@@ -24,6 +24,8 @@ class WorkspaceCan(BaseModel):
     create_project: bool = False
     read_members: bool = False
     create_member: bool = False
+    update_member: bool = False
+    delete_member: bool = False
     read_roles: bool = False
     manage_roles: bool = False
     read_audit: bool = False
@@ -65,6 +67,7 @@ class RoleGrantInput(BaseModel):
     resource: Annotated[str, StringConstraints(min_length=1, max_length=50)]
     action: Annotated[str, StringConstraints(min_length=1, max_length=50)]
     scope: Scope = "all"
+    # Empty means every group; sending all six groups is stored as [].
     field_groups: list[FieldGroup] = []
 
 
@@ -97,6 +100,11 @@ class RoleRead(BaseModel):
     name: str
     description: str | None = None
     grants: list[RoleGrantRead] = []
+    # Live usage counts; override_count covers the whole workspace.
+    workspace_member_count: int = 0
+    override_count: int = 0
+    # True when a grant contains member:create/update/delete.
+    is_member_admin: bool = False
     can: RoleCan = RoleCan()
     created_at: datetime
     updated_at: datetime

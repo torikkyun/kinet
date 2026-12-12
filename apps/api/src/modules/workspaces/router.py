@@ -10,11 +10,11 @@ from src.modules.workspaces.schemas import (
     MemberList,
     MemberRead,
     MemberUpdate,
-    OverrideList,
     OverridePut,
-    OverrideRead,
     ProjectCreate,
     ProjectList,
+    ProjectMemberList,
+    ProjectMemberRead,
     ProjectRead,
     ProjectUpdate,
     WorkspaceCreate,
@@ -195,23 +195,23 @@ def resend_member_invite(workspace_slug: str, user_id: UUID) -> MemberRead:
 
 @router.get(
     _PROJECT + "/members",
-    response_model=OverrideList,
+    response_model=ProjectMemberList,
     dependencies=[Depends(Can("member", "read"))],
 )
 def list_project_members(
     workspace_slug: str, project_key: str, pagination: CursorDep
-) -> OverrideList:
+) -> ProjectMemberList:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
 
 
 @router.put(
     _PROJECT + "/members/{user_id}",
-    response_model=OverrideRead,
+    response_model=ProjectMemberRead,
     dependencies=[Depends(Can("member", "update"))],
 )
 def put_project_member(
     workspace_slug: str, project_key: str, user_id: UUID, payload: OverridePut
-) -> OverrideRead:
+) -> ProjectMemberRead:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
 
 

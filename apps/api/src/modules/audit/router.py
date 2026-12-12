@@ -10,6 +10,7 @@ from src.core.pagination import CursorDep
 from src.core.schemas import ActorType
 from src.modules.access.deps import Godmode, WorkspaceMember
 from src.modules.audit.schemas import (
+    AuditActorList,
     AuditFilters,
     AuditLogList,
     AuditResourceType,
@@ -120,4 +121,26 @@ def list_instance_audit_logs(
     dependencies=[Depends(Godmode)],
 )
 def export_instance_audit_logs(filters: InstanceFiltersDep) -> StreamingResponse:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.get(
+    "/workspaces/{workspace_slug}/audit-actors",
+    response_model=AuditActorList,
+    dependencies=[Depends(WorkspaceMember)],
+)
+def list_workspace_audit_actors(
+    workspace_slug: str, pagination: CursorDep
+) -> AuditActorList:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.get(
+    "/audit-actors",
+    response_model=AuditActorList,
+    dependencies=[Depends(Godmode)],
+)
+def list_instance_audit_actors(
+    pagination: CursorDep, workspace: str | None = None
+) -> AuditActorList:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)

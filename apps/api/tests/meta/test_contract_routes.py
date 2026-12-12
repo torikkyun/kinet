@@ -138,6 +138,10 @@ _EXPECTED: dict[tuple[str, str], Expected] = {
     ),
     ("GET", "/api/v1/audit-logs"): Expected(GODMODE, 200),
     ("GET", "/api/v1/audit-logs.csv"): Expected(GODMODE, 200),
+    ("GET", "/api/v1/workspaces/{workspace_slug}/audit-actors"): Expected(
+        WORKSPACE_MEMBER, 200
+    ),
+    ("GET", "/api/v1/audit-actors"): Expected(GODMODE, 200),
 }
 
 _METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
@@ -155,6 +159,8 @@ _LIST_PATHS = {
     "/api/v1/instance/email-templates",
     "/api/v1/workspaces/{workspace_slug}/audit-logs",
     "/api/v1/audit-logs",
+    "/api/v1/workspaces/{workspace_slug}/audit-actors",
+    "/api/v1/audit-actors",
 }
 
 
@@ -264,6 +270,31 @@ def test_member_project_list_and_audit_names_are_in_the_contract():
         "can",
     } <= set(member_project)
     assert "names" in schemas["AuditLogList"]["properties"]
+
+
+def test_m2_contract_additions_are_in_the_contract():
+    schemas = app.openapi()["components"]["schemas"]
+
+    workspace_can = set(schemas["WorkspaceCan"]["properties"])
+    assert {"update_member", "delete_member"} <= workspace_can
+
+    role = schemas["RoleRead"]["properties"]
+    assert {"workspace_member_count", "override_count", "is_member_admin"} <= set(role)
+
+    member = schemas["MemberRead"]["properties"]
+    assert "invite" in member
+    assert "invited_at" not in member
+
+    project_member = schemas["ProjectMemberRead"]["properties"]
+    assert {"role_id", "role_name", "is_override", "status", "can"} <= set(
+        project_member
+    )
+    assert "ProjectMemberList" in schemas
+    assert "request_count" in schemas["AuditLogRead"]["properties"]
+
+    actor = schemas["AuditActorRead"]["properties"]
+    assert {"actor_type", "actor_id", "name"} <= set(actor)
+    assert "AuditActorList" in schemas
 
 
 def test_openapi_documents_the_real_error_shape():

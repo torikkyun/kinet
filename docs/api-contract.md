@@ -31,20 +31,29 @@ thao tác vẫn được phép (unarchive, thu hồi membership).
 
 | Tài nguyên | Khóa |
 | --- | --- |
-| Workspace (kể cả trong list) | `read`, `update`, `archive`, `create_project`, `read_members`, `create_member`, `read_roles`, `manage_roles`, `read_audit` |
+| Workspace (kể cả trong list) | `read`, `update`, `archive`, `create_project`, `read_members`, `create_member`, `update_member`, `delete_member`, `read_roles`, `manage_roles`, `read_audit` |
 | Project (kể cả trong list) | `update`, `archive`, `read_members`, `update_members`, `read_audit` |
 | Member workspace | `update`, `delete`, `resend_invite` |
 | Override project | `update`, `delete` |
 | Role | `update`, `delete`, `clone` |
 
 Ví dụ workspace: `{"read": true, "update": false, "archive": false, "create_project": false,
-"read_members": true, "create_member": false, "read_roles": true, "manage_roles": false,
-"read_audit": false}`.
+"read_members": true, "create_member": false, "update_member": false, "delete_member": false,
+"read_roles": true, "manage_roles": false, "read_audit": false}`.
+
+`update_member`, `delete_member` nói người gọi có grant đó ở workspace: false thì FE ẩn nút; true mà
+`can` của member là false thì FE tắt nút và nêu lý do chung.
 
 - `MemberRead.projects` (một dòng mỗi project) **chỉ gồm project mà người gọi đọc được**
   (`project:read`). Mỗi dòng có `project_key`, `project_name`, `role_id`/`role_name` (role hiệu lực
   trong project, null được), `is_override`, `has_access` (role hiệu lực có `project:read`) và
   `can: OverrideCan`. Không có luật này thì danh sách member làm lộ tên project.
+- `MemberRead.invite` chỉ có giá trị khi member đang `invited` **và** người gọi có `member:create` ở
+  workspace. `status` là `sending` (gồm đang thử lại), `sent`, `failed`; kèm `sent_at`, `expires_at`
+  (null được). Không có thông điệp lỗi SMTP. `invite: null` + `status: active|disabled` nghĩa là
+  member được thêm ngay, không qua email.
+- `RoleRead` trả `workspace_member_count`, `override_count` (số override trong cả workspace) và
+  `is_member_admin` (có grant `member:create/update/delete`).
 - `AuditLogList.names` chỉ chứa ID **xuất hiện trong `items` của chính response đó** (người thực
   hiện, đối tượng, project và các `role_id` nằm trong `changes`), không phải bảng tra toàn cục.
 
@@ -110,7 +119,24 @@ quyền → 403; đã archive mà ghi → 409 `ARCHIVED`.
 
 - `GET /workspaces` và `GET /workspaces/{ws}/projects` nhận `include_archived` (mặc định `false`).
   Workspace/project đã archive bị ẩn khỏi danh sách mặc định; bật cờ để tìm lại và unarchive.
-- Danh sách member, override, role, audit, user, template... theo quy ước cursor ở trên.
+- Danh sách member, project member, role, audit, audit actor, user, template... theo quy ước cursor ở
+  trên.
+
+## Role và grant
+
+- `field_groups: []` nghĩa là **mọi nhóm field**. Gửi đủ 6 nhóm (`content`, `state`, `schedule`,
+  `assignment`, `classification`, `structure`) được lưu thành `[]`; gửi rỗng cũng là mọi nhóm. FE
+  không cho lưu khi người dùng chưa chọn nhóm nào.
+- Clone nhận `name`; bỏ trống thì server đặt `"<tên gốc> (bản sao)"`, người tạo sửa lại được.
+
+## Member và override
+
+- `GET /workspaces/{ws}/projects/{key}/members` (member:read ở project) gồm người có override ở
+  project **hoặc** có role hiệu lực chứa `project:read`; không gồm member khác của workspace. Mỗi
+  dòng có `user_id`, `email`, `name`, `status`, `project_key`, `role_id`/`role_name` là role hiệu
+  lực (override nếu có, ngược lại role workspace), `is_override` và `can`.
+- `PUT .../projects/{key}/members/{user_id}` cho người ngoài danh sách đó, khi người gọi không có
+  `member:read` ở workspace, trả `404 NOT_FOUND` như tài nguyên không tồn tại.
 
 ## SMTP
 
@@ -134,6 +160,15 @@ Bộ lọc dùng chung cho `GET .../audit-logs` và `.csv`:
 | `instance_only` | Chỉ route godmode `GET /audit-logs`; loại bản ghi gắn workspace/project |
 
 `names` trong response chỉ chứa ID có mặt trong `items`, xem mục `can`.
+
+- `request_count` trên mỗi bản ghi đếm số bản ghi cùng `request_id` **sau khi lọc quyền và bộ lọc
+  đang bật**.
+- List sắp request mới nhất trước. Các bản ghi cùng một request là thay đổi cùng lúc; thứ tự giữa
+  chúng không mang nghĩa thời gian, nên giao diện phải nói rõ điều đó.
+- `GET .../audit-actors` liệt kê mọi người thực hiện có trong các bản ghi người gọi xem được, kể cả
+  người đã bị thu hồi và `system`: `actor_type`, `actor_id` (null với `system`), `name`; phân trang
+  cursor. Route workspace chỉ trong workspace đó; route godmode nhận thêm `workspace` (bỏ trống là
+  mọi workspace).
 
 Quy ước ghi `audit_log.resource_type` / `resource_id` (bản ghi không sửa được, nên mọi lát phải ghi
 cùng một dạng):
@@ -192,15 +227,15 @@ tên role sau khi role bị xóa.
 | PATCH | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}` | project:update | Key bất biến |
 | POST | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/archive` | project:delete | Archive |
 | POST | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/unarchive` | project:delete | Unarchive |
-| GET | `/api/v1/workspaces/{workspace_slug}/members` | member:read | Kèm role, role theo project (chỉ project người gọi đọc được), trạng thái, `can` |
+| GET | `/api/v1/workspaces/{workspace_slug}/members` | member:read | Kèm role, role theo project (chỉ project người gọi đọc được), trạng thái, `invite` (nếu invited + member:create), `can` |
 | POST | `/api/v1/workspaces/{workspace_slug}/members` | member:create | `201`, mời hoặc thêm ngay |
 | PATCH | `/api/v1/workspaces/{workspace_slug}/members/{user_id}` | member:update | Bắt buộc gửi `role_id` (null được) để bỏ role |
 | DELETE | `/api/v1/workspaces/{workspace_slug}/members/{user_id}` | member:delete | Thu hồi membership, `204` |
 | POST | `/api/v1/workspaces/{workspace_slug}/members/{user_id}/resend-invite` | member:create | `202`, token mới |
-| GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/members` | member:read | Danh sách override |
-| PUT | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/members/{user_id}` | member:update | Role bắt buộc |
+| GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/members` | member:read | Override hoặc role hiệu lực có project:read; `role_id`/`role_name` là role hiệu lực, kèm `is_override` |
+| PUT | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/members/{user_id}` | member:update | Role bắt buộc; người ngoài danh sách mà người gọi không có member:read ở workspace → `404` |
 | DELETE | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/members/{user_id}` | member:delete | Gỡ override, `204` |
-| GET | `/api/v1/workspaces/{workspace_slug}/roles` | role:read | Kèm grant và `can` |
+| GET | `/api/v1/workspaces/{workspace_slug}/roles` | role:read | Kèm grant, số người giữ/override, cờ member admin và `can` |
 | POST | `/api/v1/workspaces/{workspace_slug}/roles` | Godmode | `201` |
 | PATCH | `/api/v1/workspaces/{workspace_slug}/roles/{role_id}` | Godmode | Đổi tên, mô tả |
 | DELETE | `/api/v1/workspaces/{workspace_slug}/roles/{role_id}` | Godmode | `204`; đang gán → `ROLE_IN_USE` |
@@ -208,9 +243,11 @@ tên role sau khi role bị xóa.
 | POST | `/api/v1/workspaces/{workspace_slug}/roles/{role_id}/clone` | Godmode | `201` |
 | GET | `/api/v1/workspaces/{workspace_slug}/assignable-roles?project=` | WorkspaceMember | Lọc theo 4.5 |
 | GET | `/api/v1/permission-catalog` | Authenticated | Catalog cho ma trận grant |
-| GET | `/api/v1/workspaces/{workspace_slug}/audit-logs` | WorkspaceMember | Lọc theo spec dự án 5.3; `names` kèm tên |
+| GET | `/api/v1/workspaces/{workspace_slug}/audit-logs` | WorkspaceMember | Lọc theo spec dự án 5.3; `names`, `request_count` |
 | GET | `/api/v1/workspaces/{workspace_slug}/audit-logs.csv` | WorkspaceMember | Export CSV, cùng bộ lọc |
 | GET | `/api/v1/audit-logs` | Godmode | Gồm cấp instance; `instance_only`, `workspace` |
 | GET | `/api/v1/audit-logs.csv` | Godmode | Export CSV, gồm cấp instance |
+| GET | `/api/v1/workspaces/{workspace_slug}/audit-actors` | WorkspaceMember | Người thực hiện trong phạm vi workspace |
+| GET | `/api/v1/audit-actors` | Godmode | Người thực hiện mọi workspace; lọc `workspace` tùy chọn |
 
 Route chuẩn bị contract trả `501 NOT_IMPLEMENTED` cho tới khi service của lát tương ứng thay thân hàm.

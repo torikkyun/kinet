@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/v1/audit-actors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Instance Audit Actors */
+        get: operations["list_instance_audit_actors_api_v1_audit_actors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-logs": {
         parameters: {
             query?: never;
@@ -452,6 +469,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_slug}/audit-actors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Workspace Audit Actors */
+        get: operations["list_workspace_audit_actors_api_v1_workspaces__workspace_slug__audit_actors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_slug}/audit-logs": {
         parameters: {
             query?: never;
@@ -766,6 +800,31 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** AuditActorList */
+        AuditActorList: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["AuditActorRead"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
+         * AuditActorRead
+         * @description A distinct actor in the records the caller may see, including revoked users.
+         */
+        AuditActorRead: {
+            /** Actor Id */
+            actor_id?: string | null;
+            /**
+             * Actor Type
+             * @enum {string}
+             */
+            actor_type: "user" | "system" | "agent";
+            /** Name */
+            name: string;
+        };
         /** AuditLogList */
         AuditLogList: {
             /**
@@ -815,6 +874,11 @@ export interface components {
             occurred_at: string;
             /** Project Id */
             project_id?: string | null;
+            /**
+             * Request Count
+             * @default 1
+             */
+            request_count: number;
             /** Request Id */
             request_id?: string | null;
             /** Resource Id */
@@ -1020,6 +1084,21 @@ export interface components {
             /** Role Id */
             role_id?: string | null;
         };
+        /**
+         * MemberInviteStatus
+         * @description Activation email state; only for an `invited` member and a caller with member:create.
+         */
+        MemberInviteStatus: {
+            /** Expires At */
+            expires_at?: string | null;
+            /** Sent At */
+            sent_at?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "sending" | "sent" | "failed";
+        };
         /** MemberList */
         MemberList: {
             /**
@@ -1070,8 +1149,7 @@ export interface components {
             can: components["schemas"]["MemberCan"];
             /** Email */
             email: string;
-            /** Invited At */
-            invited_at?: string | null;
+            invite?: components["schemas"]["MemberInviteStatus"] | null;
             /** Name */
             name: string;
             /**
@@ -1112,16 +1190,6 @@ export interface components {
              */
             update: boolean;
         };
-        /** OverrideList */
-        OverrideList: {
-            /**
-             * Items
-             * @default []
-             */
-            items: components["schemas"]["OverrideRead"][];
-            /** Next Cursor */
-            next_cursor?: string | null;
-        };
         /** OverridePut */
         OverridePut: {
             /**
@@ -1129,39 +1197,6 @@ export interface components {
              * Format: uuid
              */
             role_id: string;
-        };
-        /** OverrideRead */
-        OverrideRead: {
-            /**
-             * @default {
-             *       "delete": false,
-             *       "update": false
-             *     }
-             */
-            can: components["schemas"]["OverrideCan"];
-            /** Email */
-            email: string;
-            /** Name */
-            name: string;
-            /** Project Key */
-            project_key: string;
-            /**
-             * Role Id
-             * Format: uuid
-             */
-            role_id: string;
-            /** Role Name */
-            role_name: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "invited" | "active" | "disabled";
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
         };
         /** PasswordChange */
         PasswordChange: {
@@ -1254,6 +1289,54 @@ export interface components {
             items: components["schemas"]["ProjectRead"][];
             /** Next Cursor */
             next_cursor?: string | null;
+        };
+        /** ProjectMemberList */
+        ProjectMemberList: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["ProjectMemberRead"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /**
+         * ProjectMemberRead
+         * @description A person with project access: an override, or a workspace role with project:read.
+         */
+        ProjectMemberRead: {
+            /**
+             * @default {
+             *       "delete": false,
+             *       "update": false
+             *     }
+             */
+            can: components["schemas"]["OverrideCan"];
+            /** Email */
+            email: string;
+            /** Is Override */
+            is_override: boolean;
+            /** Name */
+            name: string;
+            /** Project Key */
+            project_key: string;
+            /**
+             * Role Id
+             * Format: uuid
+             */
+            role_id: string;
+            /** Role Name */
+            role_name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "invited" | "active" | "disabled";
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
         };
         /** ProjectRead */
         ProjectRead: {
@@ -1436,13 +1519,28 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Is Member Admin
+             * @default false
+             */
+            is_member_admin: boolean;
             /** Name */
             name: string;
+            /**
+             * Override Count
+             * @default 0
+             */
+            override_count: number;
             /**
              * Updated At
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Workspace Member Count
+             * @default 0
+             */
+            workspace_member_count: number;
         };
         /** RoleUpdate */
         RoleUpdate: {
@@ -1618,6 +1716,11 @@ export interface components {
              */
             create_project: boolean;
             /**
+             * Delete Member
+             * @default false
+             */
+            delete_member: boolean;
+            /**
              * Manage Roles
              * @default false
              */
@@ -1647,6 +1750,11 @@ export interface components {
              * @default false
              */
             update: boolean;
+            /**
+             * Update Member
+             * @default false
+             */
+            update_member: boolean;
         };
         /** WorkspaceCreate */
         WorkspaceCreate: {
@@ -1674,12 +1782,14 @@ export interface components {
              *       "archive": false,
              *       "create_member": false,
              *       "create_project": false,
+             *       "delete_member": false,
              *       "manage_roles": false,
              *       "read": false,
              *       "read_audit": false,
              *       "read_members": false,
              *       "read_roles": false,
-             *       "update": false
+             *       "update": false,
+             *       "update_member": false
              *     }
              */
             can: components["schemas"]["WorkspaceCan"];
@@ -1717,6 +1827,47 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_instance_audit_actors_api_v1_audit_actors_get: {
+        parameters: {
+            query?: {
+                workspace?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditActorList"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     list_instance_audit_logs_api_v1_audit_logs_get: {
         parameters: {
             query?: {
@@ -2909,6 +3060,48 @@ export interface operations {
             };
         };
     };
+    list_workspace_audit_actors_api_v1_workspaces__workspace_slug__audit_actors_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspace_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditActorList"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     list_workspace_audit_logs_api_v1_workspaces__workspace_slug__audit_logs_get: {
         parameters: {
             query?: {
@@ -3443,7 +3636,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OverrideList"];
+                    "application/json": components["schemas"]["ProjectMemberList"];
                 };
             };
             /** @description Validation failed */
@@ -3488,7 +3681,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OverrideRead"];
+                    "application/json": components["schemas"]["ProjectMemberRead"];
                 };
             };
             /** @description Validation failed */

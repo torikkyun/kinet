@@ -85,6 +85,67 @@
         "title": "AssignableRoleRead",
         "type": "object"
       },
+      "AuditActorList": {
+        "properties": {
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AuditActorRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "title": "AuditActorList",
+        "type": "object"
+      },
+      "AuditActorRead": {
+        "description": "A distinct actor in the records the caller may see, including revoked users.",
+        "properties": {
+          "actor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
+          },
+          "actor_type": {
+            "enum": [
+              "user",
+              "system",
+              "agent"
+            ],
+            "title": "Actor Type",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "actor_type",
+          "name"
+        ],
+        "title": "AuditActorRead",
+        "type": "object"
+      },
       "AuditLogList": {
         "properties": {
           "items": {
@@ -183,6 +244,11 @@
               }
             ],
             "title": "Project Id"
+          },
+          "request_count": {
+            "default": 1,
+            "title": "Request Count",
+            "type": "integer"
           },
           "request_id": {
             "anyOf": [
@@ -731,6 +797,49 @@
         "title": "MemberInvite",
         "type": "object"
       },
+      "MemberInviteStatus": {
+        "description": "Activation email state; only for an `invited` member and a caller with member:create.",
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "status": {
+            "enum": [
+              "sending",
+              "sent",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "MemberInviteStatus",
+        "type": "object"
+      },
       "MemberList": {
         "properties": {
           "items": {
@@ -829,17 +938,15 @@
             "title": "Email",
             "type": "string"
           },
-          "invited_at": {
+          "invite": {
             "anyOf": [
               {
-                "format": "date-time",
-                "type": "string"
+                "$ref": "#/components/schemas/MemberInviteStatus"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Invited At"
+            ]
           },
           "name": {
             "title": "Name",
@@ -937,31 +1044,6 @@
         "title": "OverrideCan",
         "type": "object"
       },
-      "OverrideList": {
-        "properties": {
-          "items": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/OverrideRead"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "next_cursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Cursor"
-          }
-        },
-        "title": "OverrideList",
-        "type": "object"
-      },
       "OverridePut": {
         "properties": {
           "role_id": {
@@ -974,63 +1056,6 @@
           "role_id"
         ],
         "title": "OverridePut",
-        "type": "object"
-      },
-      "OverrideRead": {
-        "properties": {
-          "can": {
-            "$ref": "#/components/schemas/OverrideCan",
-            "default": {
-              "delete": false,
-              "update": false
-            }
-          },
-          "email": {
-            "title": "Email",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "project_key": {
-            "title": "Project Key",
-            "type": "string"
-          },
-          "role_id": {
-            "format": "uuid",
-            "title": "Role Id",
-            "type": "string"
-          },
-          "role_name": {
-            "title": "Role Name",
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "invited",
-              "active",
-              "disabled"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "user_id": {
-            "format": "uuid",
-            "title": "User Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "user_id",
-          "email",
-          "name",
-          "status",
-          "project_key",
-          "role_id",
-          "role_name"
-        ],
-        "title": "OverrideRead",
         "type": "object"
       },
       "PasswordChange": {
@@ -1255,6 +1280,94 @@
           }
         },
         "title": "ProjectList",
+        "type": "object"
+      },
+      "ProjectMemberList": {
+        "properties": {
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProjectMemberRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "title": "ProjectMemberList",
+        "type": "object"
+      },
+      "ProjectMemberRead": {
+        "description": "A person with project access: an override, or a workspace role with project:read.",
+        "properties": {
+          "can": {
+            "$ref": "#/components/schemas/OverrideCan",
+            "default": {
+              "delete": false,
+              "update": false
+            }
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "is_override": {
+            "title": "Is Override",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "project_key": {
+            "title": "Project Key",
+            "type": "string"
+          },
+          "role_id": {
+            "format": "uuid",
+            "title": "Role Id",
+            "type": "string"
+          },
+          "role_name": {
+            "title": "Role Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "invited",
+              "active",
+              "disabled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "email",
+          "name",
+          "status",
+          "project_key",
+          "role_id",
+          "role_name",
+          "is_override"
+        ],
+        "title": "ProjectMemberRead",
         "type": "object"
       },
       "ProjectRead": {
@@ -1690,14 +1803,29 @@
             "title": "Id",
             "type": "string"
           },
+          "is_member_admin": {
+            "default": false,
+            "title": "Is Member Admin",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "override_count": {
+            "default": 0,
+            "title": "Override Count",
+            "type": "integer"
           },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "workspace_member_count": {
+            "default": 0,
+            "title": "Workspace Member Count",
+            "type": "integer"
           }
         },
         "required": [
@@ -2134,6 +2262,11 @@
             "title": "Create Project",
             "type": "boolean"
           },
+          "delete_member": {
+            "default": false,
+            "title": "Delete Member",
+            "type": "boolean"
+          },
           "manage_roles": {
             "default": false,
             "title": "Manage Roles",
@@ -2162,6 +2295,11 @@
           "update": {
             "default": false,
             "title": "Update",
+            "type": "boolean"
+          },
+          "update_member": {
+            "default": false,
+            "title": "Update Member",
             "type": "boolean"
           }
         },
@@ -2234,12 +2372,14 @@
               "archive": false,
               "create_member": false,
               "create_project": false,
+              "delete_member": false,
               "manage_roles": false,
               "read": false,
               "read_audit": false,
               "read_members": false,
               "read_roles": false,
-              "update": false
+              "update": false,
+              "update_member": false
             }
           },
           "created_at": {
@@ -2299,6 +2439,108 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/audit-actors": {
+      "get": {
+        "operationId": "list_instance_audit_actors_api_v1_audit_actors_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditActorList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": true,
+                          "type": "object"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "params",
+                        "request_id"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Validation failed"
+          }
+        },
+        "summary": "List Instance Audit Actors",
+        "tags": [
+          "audit"
+        ]
+      }
+    },
     "/api/v1/audit-logs": {
       "get": {
         "operationId": "list_instance_audit_logs_api_v1_audit_logs_get",
@@ -4640,6 +4882,101 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspace_slug}/audit-actors": {
+      "get": {
+        "operationId": "list_workspace_audit_actors_api_v1_workspaces__workspace_slug__audit_actors_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_slug",
+            "required": true,
+            "schema": {
+              "title": "Workspace Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditActorList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": true,
+                          "type": "object"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "params",
+                        "request_id"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Validation failed"
+          }
+        },
+        "summary": "List Workspace Audit Actors",
+        "tags": [
+          "audit"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspace_slug}/audit-logs": {
       "get": {
         "operationId": "list_workspace_audit_logs_api_v1_workspaces__workspace_slug__audit_logs_get",
@@ -5912,7 +6249,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OverrideList"
+                  "$ref": "#/components/schemas/ProjectMemberList"
                 }
               }
             },
@@ -6085,7 +6422,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OverrideRead"
+                  "$ref": "#/components/schemas/ProjectMemberRead"
                 }
               }
             },

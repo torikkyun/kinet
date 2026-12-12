@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, StringConstraints, model_validator
@@ -116,6 +116,14 @@ class MemberProjectRead(BaseModel):
     can: OverrideCan = OverrideCan()
 
 
+class MemberInviteStatus(BaseModel):
+    """Activation email state; only for an `invited` member and a caller with member:create."""
+
+    status: Literal["sending", "sent", "failed"]
+    sent_at: datetime | None = None
+    expires_at: datetime | None = None
+
+
 class MemberRead(BaseModel):
     user_id: UUID
     email: str
@@ -123,7 +131,9 @@ class MemberRead(BaseModel):
     status: UserStatus
     role_id: UUID | None = None
     role_name: str | None = None
-    invited_at: datetime | None = None
+    # Null when there is no pending invite to show. An `active` or `disabled`
+    # member was added immediately, so no invite is involved.
+    invite: MemberInviteStatus | None = None
     projects: list[MemberProjectRead] = []
     can: MemberCan = MemberCan()
 
@@ -138,17 +148,21 @@ class OverridePut(BaseModel):
     role_id: UUID
 
 
-class OverrideRead(BaseModel):
+class ProjectMemberRead(BaseModel):
+    """A person with project access: an override, or a workspace role with project:read."""
+
     user_id: UUID
     email: str
     name: str
     status: UserStatus
     project_key: str
+    # Effective role in the project: the override when present, else the workspace role.
     role_id: UUID
     role_name: str
+    is_override: bool
     can: OverrideCan = OverrideCan()
 
 
-class OverrideList(BaseModel):
-    items: list[OverrideRead] = []
+class ProjectMemberList(BaseModel):
+    items: list[ProjectMemberRead] = []
     next_cursor: str | None = None
