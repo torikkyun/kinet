@@ -1,5 +1,6 @@
 """K8: every write must carry an Origin from PUBLIC_URL or CORS_ORIGINS."""
 
+import pytest
 from fastapi.testclient import TestClient
 
 from src.main import app
@@ -80,3 +81,32 @@ def test_safe_methods_do_not_need_an_origin():
         response = client.get("/api/v1/setup")
 
     assert response.status_code != 403
+
+
+@pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
+def test_every_write_method_is_guarded(method):
+    with TestClient(app) as client:
+        response = client.request(
+            method,
+            "/api/v1/setup",
+            json=_INVALID_BODY,
+            headers={"Origin": "https://evil.example"},
+        )
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "ORIGIN_FORBIDDEN"
+
+
+def test_a_lookalike_origin_with_the_allowed_prefix_is_forbidden():
+    response = _post({"Origin": f"{_ALLOWED}.evil.example"})
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "ORIGIN_FORBIDDEN"
+
+
+def test_the_rejection_keeps_the_client_request_id():
+    response = _post({"X-Request-Id": "origin-rejection-1"})
+
+    assert response.status_code == 403
+    assert response.headers["X-Request-Id"] == "origin-rejection-1"
+    assert response.json()["error"]["request_id"] == "origin-rejection-1"

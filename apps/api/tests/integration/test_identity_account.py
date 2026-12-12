@@ -141,6 +141,11 @@ def test_logout_deletes_only_the_current_session(client):
     assert other.get("/api/v1/me").status_code == 200
     assert [row.action for row in _audits()].count("logout") == 1
 
+    cleared = response.headers["set-cookie"]
+    assert "kinet_session=" in cleared
+    assert "Max-Age=0" in cleared
+    assert "Path=/" in cleared
+
 
 def test_disable_takes_effect_on_the_next_request(client):
     _setup_admin(client)

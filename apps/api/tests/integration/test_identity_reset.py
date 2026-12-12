@@ -280,3 +280,36 @@ def test_two_resets_for_one_user_do_not_deadlock(client):
         statuses = _reset_concurrently((first, second))
 
         assert sorted(statuses) == [204, 400], f"iteration {attempt}: {statuses}"
+
+
+def test_one_reset_token_cannot_be_used_by_two_requests(client):
+    user_id = _create_user("same-token@example.com")
+    token = generate_token()
+    _add_reset(user_id, token)
+
+    statuses = _reset_concurrently((token, token))
+
+    assert sorted(statuses) == [204, 400]
+    assert len([row for row in _rows(AuditLog) if row.action == "password_reset"]) == 1
+
+
+def test_concurrent_forgot_requests_queue_one_email(client):
+    _create_user("active@example.com")
+    barrier = threading.Barrier(4)
+
+    def request_reset() -> None:
+        with TestClient(app, headers=_ORIGIN) as c:
+            barrier.wait()
+            c.post(
+                "/api/v1/auth/forgot-password",
+                json={"email": "active@example.com"},
+            )
+
+    threads = [threading.Thread(target=request_reset) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert len(_rows(PasswordResetToken)) == 1
+    assert len(_rows(Outbox)) == 1

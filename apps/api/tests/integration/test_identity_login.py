@@ -97,7 +97,8 @@ def test_wrong_password_returns_invalid_credentials_with_audit_and_count(client)
     assert rows[0].actor_type == "system"
     assert rows[0].actor_id is None
     assert rows[0].resource_id == str(user_id)
-    assert rows[0].changes["email"] == {"before": None, "after": "user@example.com"}
+    assert rows[0].changes == {"email": {"before": None, "after": "user@example.com"}}
+    assert "password" not in str(rows[0].changes)
 
     throttle = _throttle("user@example.com")
     assert throttle.failed_count == 1
@@ -219,6 +220,66 @@ def test_the_throttle_window_resets_after_fifteen_minutes(client):
 
     assert response.status_code == 401
     assert _throttle("window@example.com").failed_count == 1
+
+
+def test_a_successful_login_resets_the_failure_count(client):
+    email = "count-reset@example.com"
+    _create_user(email)
+
+    for _ in range(4):
+        assert _login(client, email).status_code == 401
+    assert _throttle(email).failed_count == 4
+
+    assert _login(client, email, PASSWORD).status_code == 200
+    assert _throttle(email).failed_count == 0
+
+    assert _login(client, email).status_code == 401
+    assert _throttle(email).failed_count == 1
+
+
+def test_an_expired_lock_lets_the_correct_password_in(client):
+    email = "expired-lock@example.com"
+    _create_user(email)
+    with SessionLocal() as session:
+        now = utcnow()
+        session.add(
+            LoginThrottle(
+                email=email,
+                ip="testclient",
+                failed_count=5,
+                window_started_at=now - timedelta(minutes=5),
+                locked_until=now - timedelta(minutes=1),
+            )
+        )
+        session.commit()
+
+    response = _login(client, email, PASSWORD)
+
+    assert response.status_code == 200
+    assert _throttle(email).failed_count == 0
+    assert _throttle(email).locked_until is None
+
+
+def test_an_expired_lock_restarts_the_count_inside_the_window(client):
+    email = "expired-window@example.com"
+    _create_user(email)
+    with SessionLocal() as session:
+        now = utcnow()
+        session.add(
+            LoginThrottle(
+                email=email,
+                ip="testclient",
+                failed_count=5,
+                window_started_at=now - timedelta(minutes=5),
+                locked_until=now - timedelta(minutes=1),
+            )
+        )
+        session.commit()
+
+    response = _login(client, email)
+
+    assert response.status_code == 401
+    assert _throttle(email).failed_count == 1
 
 
 def _racing_login(client, monkeypatch, email: str, race) -> object:
