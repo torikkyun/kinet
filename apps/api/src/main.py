@@ -12,6 +12,40 @@ from src.modules.identity.router import router as identity_router
 from src.modules.instance.router import router as instance_router
 from src.modules.workspaces.router import router as workspaces_router
 
+# FastAPI documents its own HTTPValidationError shape, but every error goes
+# through core/errors.py. Keep the generated contract honest (L5).
+_VALIDATION_ERROR_SCHEMA = {
+    "type": "object",
+    "required": ["error"],
+    "properties": {
+        "error": {
+            "type": "object",
+            "required": ["code", "params", "request_id"],
+            "properties": {
+                "code": {"type": "string"},
+                "params": {"type": "object", "additionalProperties": True},
+                "request_id": {"type": "string"},
+            },
+        }
+    },
+}
+
+
+def _document_error_responses(schema: dict) -> dict:
+    for methods in schema.get("paths", {}).values():
+        for operation in methods.values():
+            if not isinstance(operation, dict):
+                continue
+            responses = operation.get("responses", {})
+            if "422" in responses:
+                responses["422"] = {
+                    "description": "Validation failed",
+                    "content": {
+                        "application/json": {"schema": _VALIDATION_ERROR_SCHEMA}
+                    },
+                }
+    return schema
+
 
 def create_app() -> FastAPI:
     configure_logging(settings.log_level)
@@ -35,6 +69,13 @@ def create_app() -> FastAPI:
     app.include_router(workspaces_router)
     app.include_router(instance_router)
     app.include_router(audit_router)
+
+    base_openapi = app.openapi
+
+    def openapi() -> dict:
+        return _document_error_responses(base_openapi())
+
+    app.openapi = openapi
     return app
 
 

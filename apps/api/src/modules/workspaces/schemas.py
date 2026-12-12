@@ -2,9 +2,9 @@ from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, StringConstraints, model_validator
 
-from src.core.schemas import Email, Locale
+from src.core.schemas import Email, Locale, UserStatus, reject_explicit_nulls
 from src.modules.access.schemas import MemberCan, OverrideCan, ProjectCan, WorkspaceCan
 
 Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]{2,40}$")]
@@ -56,6 +56,11 @@ class ProjectUpdate(BaseModel):
     start_date: date | None = None
     target_date: date | None = None
 
+    @model_validator(mode="after")
+    def _no_null_for_required_fields(self) -> "ProjectUpdate":
+        reject_explicit_nulls(self, ("name",))
+        return self
+
 
 class ProjectRead(BaseModel):
     id: UUID
@@ -91,17 +96,35 @@ class MemberInvite(BaseModel):
 
 
 class MemberUpdate(BaseModel):
+    # Required (but nullable): an omitted body must not read as "clear the role".
+    role_id: UUID | None
+
+
+class MemberProjectRead(BaseModel):
+    """One project of a workspace member, as seen by the caller.
+
+    Only projects the caller can read are listed, otherwise the member list
+    would leak project names across projects.
+    """
+
+    project_key: str
+    project_name: str
     role_id: UUID | None = None
+    role_name: str | None = None
+    is_override: bool
+    has_access: bool
+    can: OverrideCan = OverrideCan()
 
 
 class MemberRead(BaseModel):
     user_id: UUID
     email: str
     name: str
-    status: str
+    status: UserStatus
     role_id: UUID | None = None
     role_name: str | None = None
     invited_at: datetime | None = None
+    projects: list[MemberProjectRead] = []
     can: MemberCan = MemberCan()
 
 
@@ -119,6 +142,7 @@ class OverrideRead(BaseModel):
     user_id: UUID
     email: str
     name: str
+    status: UserStatus
     project_key: str
     role_id: UUID
     role_name: str

@@ -1,15 +1,36 @@
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel
 
+from src.core.schemas import ActorType
+
+
+class AuditResourceType(StrEnum):
+    """resource_type values written to audit_log (docs/api-contract.md).
+
+    M2/M3 add their own names here when they start writing audit rows.
+    """
+
+    USER = "user"
+    WORKSPACE = "workspace"
+    PROJECT = "project"
+    ROLE = "role"
+    ROLE_GRANT = "role_grant"
+    WORKSPACE_MEMBERSHIP = "workspace_membership"
+    PROJECT_MEMBERSHIP = "project_membership"
+    INSTANCE_SETTINGS = "instance_settings"
+    SMTP_SETTINGS = "smtp_settings"
+    EMAIL_TEMPLATE = "email_template"
+
 
 class AuditLogRead(BaseModel):
     id: UUID
     occurred_at: datetime
-    actor_type: str
+    actor_type: ActorType
     actor_id: UUID | None = None
     workspace_id: UUID | None = None
     project_id: UUID | None = None
@@ -24,6 +45,9 @@ class AuditLogRead(BaseModel):
 
 class AuditLogList(BaseModel):
     items: list[AuditLogRead] = []
+    # ID -> display name for the IDs that appear in `items` only (actor,
+    # resource, project, role ids in changes). Never a global lookup table.
+    names: dict[str, str] = {}
     next_cursor: str | None = None
 
 
@@ -32,9 +56,11 @@ class AuditFilters:
     """Filters shared by the workspace and instance audit screens (spec 3.5)."""
 
     actor_id: UUID | None = None
-    resource_type: str | None = None
+    actor_type: ActorType | None = None
+    resource_type: AuditResourceType | None = None
+    workspace: str | None = None
     project: str | None = None
     occurred_from: datetime | None = None
     occurred_to: datetime | None = None
     request_id: str | None = None
-    include_instance: bool = False
+    instance_only: bool = False

@@ -41,6 +41,13 @@ Ví dụ workspace: `{"read": true, "update": false, "archive": false, "create_p
 "read_members": true, "create_member": false, "read_roles": true, "manage_roles": false,
 "read_audit": false}`.
 
+- `MemberRead.projects` (một dòng mỗi project) **chỉ gồm project mà người gọi đọc được**
+  (`project:read`). Mỗi dòng có `project_key`, `project_name`, `role_id`/`role_name` (role hiệu lực
+  trong project, null được), `is_override`, `has_access` (role hiệu lực có `project:read`) và
+  `can: OverrideCan`. Không có luật này thì danh sách member làm lộ tên project.
+- `AuditLogList.names` chỉ chứa ID **xuất hiện trong `items` của chính response đó** (người thực
+  hiện, đối tượng, project và các `role_id` nằm trong `changes`), không phải bảng tra toàn cục.
+
 ## Lỗi
 
 ```json
@@ -99,6 +106,53 @@ commit contract.
 `Can` xử lý theo thứ tự: chưa đăng nhập → 401; không đọc được tài nguyên → 404; đọc được nhưng thiếu
 quyền → 403; đã archive mà ghi → 409 `ARCHIVED`.
 
+## Phân trang và lọc
+
+- `GET /workspaces` và `GET /workspaces/{ws}/projects` nhận `include_archived` (mặc định `false`).
+  Workspace/project đã archive bị ẩn khỏi danh sách mặc định; bật cờ để tìm lại và unarchive.
+- Danh sách member, override, role, audit, user, template... theo quy ước cursor ở trên.
+
+## SMTP
+
+- `GET /instance/smtp` trả `null` khi instance chưa cấu hình SMTP.
+- `PUT /instance/smtp`: `password` vắng mặt giữ mật khẩu đã lưu; `password: null` xóa mật khẩu đã lưu.
+  API không bao giờ trả mật khẩu, chỉ `has_password`.
+
+## Audit
+
+Bộ lọc dùng chung cho `GET .../audit-logs` và `.csv`:
+
+| Tham số | Ghi chú |
+| --- | --- |
+| `actor_id` | UUID người thực hiện; bản ghi `system` không có |
+| `actor_type` | `user`, `system`, `agent`; dùng để lọc bản ghi `system` |
+| `resource_type` | Một giá trị trong bảng `resource_type` dưới đây |
+| `workspace` | Slug workspace; **chỉ route godmode `GET /audit-logs`** |
+| `project` | Key project; route workspace tự biết workspace, route godmode bắt buộc kèm `workspace` (thiếu → 422) |
+| `occurred_from`, `occurred_to` | Khoảng thời gian ISO 8601 |
+| `request_id` | Mã request |
+| `instance_only` | Chỉ route godmode `GET /audit-logs`; loại bản ghi gắn workspace/project |
+
+`names` trong response chỉ chứa ID có mặt trong `items`, xem mục `can`.
+
+Quy ước ghi `audit_log.resource_type` / `resource_id` (bản ghi không sửa được, nên mọi lát phải ghi
+cùng một dạng):
+
+| resource_type | resource_id | workspace_id | project_id |
+| --- | --- | --- | --- |
+| user | user_id | null | null |
+| workspace | workspace_id | có | null |
+| project | project_id | có | có |
+| role | role_id | có | null |
+| role_grant | `role_id:resource:action` | có | null |
+| workspace_membership | user_id | có | null |
+| project_membership | user_id | có | có |
+| instance_settings, smtp_settings | `1` | null | null |
+| email_template | `key:locale` | null | null |
+
+Bản ghi `create` và `delete` của role phải có `name` trong `changes` để màn hình audit vẫn hiện được
+tên role sau khi role bị xóa.
+
 ## Endpoint
 
 | Method | Path | Quyền | Mô tả |
@@ -118,29 +172,29 @@ quyền → 403; đã archive mà ghi → 409 `ARCHIVED`.
 | PATCH | `/api/v1/users/{user_id}` | Godmode | Đúng một trong email, disabled, is_godmode |
 | GET | `/api/v1/instance/settings` | Godmode | Timezone |
 | PATCH | `/api/v1/instance/settings` | Godmode | Timezone (IANA) |
-| GET | `/api/v1/instance/smtp` | Godmode | Không trả password, chỉ `has_password` |
-| PUT | `/api/v1/instance/smtp` | Godmode | Đặt cấu hình SMTP |
+| GET | `/api/v1/instance/smtp` | Godmode | `null` nếu chưa cấu hình; không trả password, chỉ `has_password` |
+| PUT | `/api/v1/instance/smtp` | Godmode | Vắng `password` giữ mật khẩu cũ; `null` xóa |
 | POST | `/api/v1/instance/smtp/test` | Godmode | Gửi thử đồng bộ, `204` |
-| GET | `/api/v1/instance/failed-emails` | Godmode | Email lỗi trong outbox |
+| GET | `/api/v1/instance/failed-emails` | Godmode | Email lỗi trong outbox; có `to_email`, `status` |
 | POST | `/api/v1/instance/failed-emails/{id}/retry` | Godmode | `202`, gửi lại tay |
 | GET | `/api/v1/instance/email-templates` | Godmode | Template `invite`/`password_reset` × `vi`/`en` |
 | PUT | `/api/v1/instance/email-templates/{key}/{locale}` | Godmode | Sửa subject/body |
 | POST | `/api/v1/instance/email-templates/{key}/{locale}/preview` | Godmode | Render với dữ liệu mẫu |
-| GET | `/api/v1/workspaces` | Authenticated | Lọc theo membership; godmode thấy mọi workspace |
+| GET | `/api/v1/workspaces` | Authenticated | Lọc theo membership; godmode thấy mọi workspace; `include_archived` |
 | POST | `/api/v1/workspaces` | Godmode | `201`, seed 4 role |
 | GET | `/api/v1/workspaces/{workspace_slug}` | workspace:read | Kèm `can` |
 | PATCH | `/api/v1/workspaces/{workspace_slug}` | workspace:update | Chỉ đổi tên |
 | POST | `/api/v1/workspaces/{workspace_slug}/archive` | Godmode | Archive |
 | POST | `/api/v1/workspaces/{workspace_slug}/unarchive` | Godmode | Unarchive |
-| GET | `/api/v1/workspaces/{workspace_slug}/projects` | WorkspaceMember | Lọc theo project:read |
+| GET | `/api/v1/workspaces/{workspace_slug}/projects` | WorkspaceMember | Lọc theo project:read; `include_archived` |
 | POST | `/api/v1/workspaces/{workspace_slug}/projects` | project:create | `201` |
 | GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}` | project:read | Kèm `can` |
 | PATCH | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}` | project:update | Key bất biến |
 | POST | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/archive` | project:delete | Archive |
 | POST | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/unarchive` | project:delete | Unarchive |
-| GET | `/api/v1/workspaces/{workspace_slug}/members` | member:read | Kèm role, override, trạng thái, `can` |
+| GET | `/api/v1/workspaces/{workspace_slug}/members` | member:read | Kèm role, role theo project (chỉ project người gọi đọc được), trạng thái, `can` |
 | POST | `/api/v1/workspaces/{workspace_slug}/members` | member:create | `201`, mời hoặc thêm ngay |
-| PATCH | `/api/v1/workspaces/{workspace_slug}/members/{user_id}` | member:update | Đổi role workspace (null được) |
+| PATCH | `/api/v1/workspaces/{workspace_slug}/members/{user_id}` | member:update | Bắt buộc gửi `role_id` (null được) để bỏ role |
 | DELETE | `/api/v1/workspaces/{workspace_slug}/members/{user_id}` | member:delete | Thu hồi membership, `204` |
 | POST | `/api/v1/workspaces/{workspace_slug}/members/{user_id}/resend-invite` | member:create | `202`, token mới |
 | GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/members` | member:read | Danh sách override |
@@ -154,9 +208,9 @@ quyền → 403; đã archive mà ghi → 409 `ARCHIVED`.
 | POST | `/api/v1/workspaces/{workspace_slug}/roles/{role_id}/clone` | Godmode | `201` |
 | GET | `/api/v1/workspaces/{workspace_slug}/assignable-roles?project=` | WorkspaceMember | Lọc theo 4.5 |
 | GET | `/api/v1/permission-catalog` | Authenticated | Catalog cho ma trận grant |
-| GET | `/api/v1/workspaces/{workspace_slug}/audit-logs` | WorkspaceMember | Lọc theo spec dự án 5.3 |
+| GET | `/api/v1/workspaces/{workspace_slug}/audit-logs` | WorkspaceMember | Lọc theo spec dự án 5.3; `names` kèm tên |
 | GET | `/api/v1/workspaces/{workspace_slug}/audit-logs.csv` | WorkspaceMember | Export CSV, cùng bộ lọc |
-| GET | `/api/v1/audit-logs` | Godmode | Gồm cấp instance |
+| GET | `/api/v1/audit-logs` | Godmode | Gồm cấp instance; `instance_only`, `workspace` |
 | GET | `/api/v1/audit-logs.csv` | Godmode | Export CSV, gồm cấp instance |
 
 Route chuẩn bị contract trả `501 NOT_IMPLEMENTED` cho tới khi service của lát tương ứng thay thân hàm.

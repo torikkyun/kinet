@@ -19,3 +19,21 @@ Email = Annotated[
 Password = Annotated[str, StringConstraints(min_length=10, max_length=128)]
 
 Locale = Literal["vi", "en"]
+UserStatus = Literal["invited", "active", "disabled"]
+UserKind = Literal["human", "agent"]
+ActorType = Literal["user", "system", "agent"]
+
+
+def reject_explicit_nulls(model, fields: tuple[str, ...]) -> None:
+    """For NOT NULL columns: absent means keep, null must be a validation error.
+
+    The PATCH convention makes null mean "clear", which a NOT NULL column
+    cannot do; silently ignoring it would hide a client bug.
+    """
+    nulls = [
+        field
+        for field in fields
+        if field in model.model_fields_set and getattr(model, field) is None
+    ]
+    if nulls:
+        raise ValueError(f"{', '.join(nulls)} may not be null")

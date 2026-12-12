@@ -7,35 +7,80 @@ from fastapi.responses import StreamingResponse
 
 from src.core.errors import AppError, ErrorCode
 from src.core.pagination import CursorDep
+from src.core.schemas import ActorType
 from src.modules.access.deps import Godmode, WorkspaceMember
-from src.modules.audit.schemas import AuditFilters, AuditLogList
+from src.modules.audit.schemas import (
+    AuditFilters,
+    AuditLogList,
+    AuditResourceType,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["audit"])
 
 _CSV = {"content": {"text/csv": {}}}
 
 
-def audit_filters(
+def workspace_audit_filters(
     actor_id: UUID | None = None,
-    resource_type: str | None = None,
+    actor_type: ActorType | None = None,
+    resource_type: AuditResourceType | None = None,
     project: str | None = None,
     occurred_from: datetime | None = None,
     occurred_to: datetime | None = None,
     request_id: str | None = None,
-    include_instance: bool = False,
 ) -> AuditFilters:
     return AuditFilters(
         actor_id=actor_id,
+        actor_type=actor_type,
         resource_type=resource_type,
         project=project,
         occurred_from=occurred_from,
         occurred_to=occurred_to,
         request_id=request_id,
-        include_instance=include_instance,
     )
 
 
-AuditFiltersDep = Annotated[AuditFilters, Depends(audit_filters)]
+def instance_audit_filters(
+    actor_id: UUID | None = None,
+    actor_type: ActorType | None = None,
+    resource_type: AuditResourceType | None = None,
+    workspace: str | None = None,
+    project: str | None = None,
+    occurred_from: datetime | None = None,
+    occurred_to: datetime | None = None,
+    request_id: str | None = None,
+    instance_only: bool = False,
+) -> AuditFilters:
+    # A project key is only unique inside one workspace, so the instance-wide
+    # filter has to name the workspace first.
+    if project is not None and workspace is None:
+        raise AppError(
+            ErrorCode.VALIDATION_FAILED,
+            params={
+                "errors": [
+                    {
+                        "loc": ["query", "project"],
+                        "type": "value_error",
+                        "msg": "workspace is required when project is set",
+                    }
+                ]
+            },
+        )
+    return AuditFilters(
+        actor_id=actor_id,
+        actor_type=actor_type,
+        resource_type=resource_type,
+        workspace=workspace,
+        project=project,
+        occurred_from=occurred_from,
+        occurred_to=occurred_to,
+        request_id=request_id,
+        instance_only=instance_only,
+    )
+
+
+WorkspaceFiltersDep = Annotated[AuditFilters, Depends(workspace_audit_filters)]
+InstanceFiltersDep = Annotated[AuditFilters, Depends(instance_audit_filters)]
 
 
 @router.get(
@@ -44,7 +89,7 @@ AuditFiltersDep = Annotated[AuditFilters, Depends(audit_filters)]
     dependencies=[Depends(WorkspaceMember)],
 )
 def list_workspace_audit_logs(
-    workspace_slug: str, pagination: CursorDep, filters: AuditFiltersDep
+    workspace_slug: str, pagination: CursorDep, filters: WorkspaceFiltersDep
 ) -> AuditLogList:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
 
@@ -56,14 +101,14 @@ def list_workspace_audit_logs(
     dependencies=[Depends(WorkspaceMember)],
 )
 def export_workspace_audit_logs(
-    workspace_slug: str, filters: AuditFiltersDep
+    workspace_slug: str, filters: WorkspaceFiltersDep
 ) -> StreamingResponse:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
 
 
 @router.get("/audit-logs", response_model=AuditLogList, dependencies=[Depends(Godmode)])
 def list_instance_audit_logs(
-    pagination: CursorDep, filters: AuditFiltersDep
+    pagination: CursorDep, filters: InstanceFiltersDep
 ) -> AuditLogList:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
 
@@ -74,5 +119,5 @@ def list_instance_audit_logs(
     responses={200: _CSV},
     dependencies=[Depends(Godmode)],
 )
-def export_instance_audit_logs(filters: AuditFiltersDep) -> StreamingResponse:
+def export_instance_audit_logs(filters: InstanceFiltersDep) -> StreamingResponse:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)

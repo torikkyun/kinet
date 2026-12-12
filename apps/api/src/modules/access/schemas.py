@@ -2,7 +2,9 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, StringConstraints, model_validator
+
+from src.core.schemas import reject_explicit_nulls
 
 Scope = Literal["all", "own", "assigned"]
 FieldGroup = Literal[
@@ -74,6 +76,11 @@ class RoleCreate(BaseModel):
 class RoleUpdate(BaseModel):
     name: RoleName | None = None
     description: str | None = None
+
+    @model_validator(mode="after")
+    def _no_null_for_required_fields(self) -> "RoleUpdate":
+        reject_explicit_nulls(self, ("name",))
+        return self
 
 
 class RoleClone(BaseModel):

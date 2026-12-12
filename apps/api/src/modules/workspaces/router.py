@@ -33,7 +33,9 @@ _MEMBERS = _WORKSPACE + "/members"
 @router.get(
     "/workspaces", response_model=WorkspaceList, dependencies=[Depends(Authenticated)]
 )
-def list_workspaces(pagination: CursorDep) -> WorkspaceList:
+def list_workspaces(
+    pagination: CursorDep, include_archived: bool = False
+) -> WorkspaceList:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
 
 
@@ -88,7 +90,9 @@ def unarchive_workspace(workspace_slug: str) -> WorkspaceRead:
     response_model=ProjectList,
     dependencies=[Depends(WorkspaceMember)],
 )
-def list_projects(workspace_slug: str, pagination: CursorDep) -> ProjectList:
+def list_projects(
+    workspace_slug: str, pagination: CursorDep, include_archived: bool = False
+) -> ProjectList:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
 
 

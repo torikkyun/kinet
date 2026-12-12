@@ -4,7 +4,14 @@ from uuid import UUID
 
 from pydantic import BaseModel, StringConstraints, model_validator
 
-from src.core.schemas import Email, Locale, Password
+from src.core.schemas import (
+    Email,
+    Locale,
+    Password,
+    UserKind,
+    UserStatus,
+    reject_explicit_nulls,
+)
 
 Name = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
@@ -55,13 +62,18 @@ class MeRead(BaseModel):
     name: str
     locale: Locale
     is_godmode: bool
-    kind: str
-    status: str
+    kind: UserKind
+    status: UserStatus
 
 
 class ProfileUpdate(BaseModel):
     name: Name | None = None
     locale: Locale | None = None
+
+    @model_validator(mode="after")
+    def _no_null_for_required_fields(self) -> "ProfileUpdate":
+        reject_explicit_nulls(self, ("name", "locale"))
+        return self
 
 
 class PasswordChange(BaseModel):
@@ -73,9 +85,9 @@ class UserRead(BaseModel):
     id: UUID
     email: str
     name: str
-    kind: str
+    kind: UserKind
     is_godmode: bool
-    status: str
+    status: UserStatus
     locale: Locale
     created_at: datetime
     updated_at: datetime

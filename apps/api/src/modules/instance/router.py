@@ -48,9 +48,12 @@ def update_instance_settings(
 
 
 @router.get(
-    "/instance/smtp", response_model=SmtpSettingsRead, dependencies=[Depends(Godmode)]
+    "/instance/smtp",
+    response_model=SmtpSettingsRead | None,
+    dependencies=[Depends(Godmode)],
 )
-def get_smtp_settings() -> SmtpSettingsRead:
+def get_smtp_settings() -> SmtpSettingsRead | None:
+    # Null means the instance has not configured SMTP yet.
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
 
 

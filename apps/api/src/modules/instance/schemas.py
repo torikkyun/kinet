@@ -48,6 +48,12 @@ class SmtpSettingsRead(BaseModel):
 
 
 class SmtpSettingsUpdate(BaseModel):
+    """PUT replaces the configuration.
+
+    `password` absent keeps the stored secret; explicit `null` clears it. The
+    API never returns the password, so the client sends it only to change it.
+    """
+
     host: Annotated[str, StringConstraints(min_length=1, max_length=255)]
     port: int = Field(ge=1, le=65535)
     username: str | None = None
@@ -64,7 +70,9 @@ class SmtpTestRequest(BaseModel):
 class FailedEmailRead(BaseModel):
     id: UUID
     kind: str
+    to_email: Email | None = None
     attempts: int
+    status: Literal["pending", "done", "failed"]
     last_error: str | None = None
     next_attempt_at: datetime | None = None
     created_at: datetime
