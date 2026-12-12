@@ -1,0 +1,210 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: api / ruff + pytest
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: kinet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d kinet_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://kinet_app:kinet_app_ci@127.0.0.1:5432/kinet_test
+      TEST_OWNER_DATABASE_URL: postgresql+psycopg://kinet_owner:kinet_owner_ci@127.0.0.1:5432/kinet_test
+      DATABASE_URL: postgresql+psycopg://kinet_app:kinet_app_ci@127.0.0.1:5432/kinet_test
+      OWNER_DATABASE_URL: postgresql+psycopg://kinet_owner:kinet_owner_ci@127.0.0.1:5432/kinet_test
+      SECRET_KEY: ci-secret-key-not-for-production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+
+      - name: Install dependencies
+        working-directory: apps/api
+        run: uv sync --frozen
+
+      # Same roles the init script creates for compose dev/test.
+      - name: Create Postgres roles
+        env:
+          PGHOST: 127.0.0.1
+          PGPASSWORD: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_DB: kinet_test
+          KINET_OWNER_PASSWORD: kinet_owner_ci
+          KINET_APP_PASSWORD: kinet_app_ci
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+          sh docker/postgres/init/00-roles.sh
+
+      - name: ruff check
+        working-directory: apps/api
+        run: uv run ruff check src tests
+
+      - name: ruff format --check
+        working-directory: apps/api
+        run: uv run ruff format --check src tests
+
+      - name: pytest (schema built by Alembic)
+        working-directory: apps/api
+        run: uv run pytest -q
+
+  web:
+    name: web / lint + typecheck + test + build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - name: pnpm install
+        working-directory: apps/web
+        run: pnpm install --frozen-lockfile
+
+      - name: lint
+        working-directory: apps/web
+        run: pnpm lint
+
+      - name: typecheck
+        working-directory: apps/web
+        run: pnpm typecheck
+
+      - name: test
+        working-directory: apps/web
+        run: pnpm test
+
+      - name: build
+        working-directory: apps/web
+        run: pnpm build
+
+  contract-check:
+    name: contract / openapi.json + schema.gen.ts in sync
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - name: Install generator dependencies
+        working-directory: apps/web
+        run: pnpm install --frozen-lockfile
+
+      - name: Regenerate and fail on diff
+        run: make contract-check
+
+  guard:
+    name: guard / forbidden patterns
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Services must not commit (unit of work owns the transaction)
+        run: |
+          if grep -rnE '\.commit[[:space:]]*\(' apps/api/src/modules --include='service.py'; then
+            echo "::error::apps/api/src/modules/**/service.py calls commit(); commit only in get_session"
+            exit 1
+          fi
+          echo "ok: no commit() in module services"
+
+      - name: Permissions must not compare role names
+        run: |
+          if grep -rnE "\.name[[:space:]]*(==|!=)[[:space:]]*['\"]" apps/api/src --include='*.py'; then
+            echo "::error::role/user name comparison in apps/api/src; decisions belong to access.policy"
+            exit 1
+          fi
+          echo "ok: no role-name comparisons"
+
+  deploy-smoke:
+    name: deploy / prod stack from scratch + Caddy health
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      KINET_PROD_DOMAIN: localhost
+      KINET_PROD_POSTGRES_DB: kinet
+      KINET_PROD_POSTGRES_USER: postgres
+      KINET_PROD_POSTGRES_PASSWORD: ci-postgres-password
+      KINET_PROD_OWNER_PASSWORD: ci-owner-password
+      KINET_PROD_APP_PASSWORD: ci-app-password
+      KINET_PROD_SECRET_KEY: ci-secret-key-0123456789abcdef0123456789
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build from scratch and check health through Caddy
+        run: |
+          set -eu
+          compose="docker compose -f docker/compose.prod.yml"
+          $compose down -v --remove-orphans || true
+          start=$(date +%s)
+          $compose up -d --build
+
+          ok=0
+          code=""
+          for _ in $(seq 1 120); do
+            code=$(curl -k -s -o /dev/null -w '%{http_code}' https://localhost/api/v1/health || true)
+            if [ "$code" = "200" ]; then
+              ok=1
+              break
+            fi
+            sleep 5
+          done
+          elapsed=$(( $(date +%s) - start ))
+          echo "prod stack build + health: ${elapsed}s (last HTTP ${code})"
+
+          if [ "$ok" != "1" ]; then
+            $compose ps
+            $compose logs --tail 120
+            exit 1
+          fi
+          if [ "$elapsed" -gt 600 ]; then
+            echo "::error::prod stack took ${elapsed}s, over the 10 minute budget"
+            exit 1
+          fi
+
+      - name: Tear down
+        if: always()
+        run: docker compose -f docker/compose.prod.yml down -v --remove-orphans
