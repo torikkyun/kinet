@@ -1,4 +1,3 @@
-import inspect
 from typing import Annotated
 
 from fastapi import Depends, FastAPI
@@ -78,33 +77,22 @@ def _dependants(dependant):
         yield from _dependants(dependency)
 
 
-def _session_dep_params(route: APIRoute) -> int:
-    return sum(
-        1
-        for parameter in inspect.signature(route.endpoint).parameters.values()
-        if parameter.annotation is SessionDep
-    )
-
-
 def direct_session_issues(routes) -> list[str]:
-    """Routes taking get_session outside a `SessionDep` parameter (or wrong scope).
+    """Routes where get_session reaches a dependency without scope="function".
 
-    `SessionDep` already carries `scope="function"`, so a dependency created any
-    other way (parameter default, Annotated, route dependencies) is a direct use
-    even when it reaches the same function.
+    `SessionDep` and any dependency that itself declares `SessionDep` create the
+    dependency with scope="function", at any depth. A direct `Depends(get_session)`
+    (parameter default, Annotated, or nested inside another dependency) leaves the
+    scope unset and is rejected. Counting SessionDep parameters would wrongly
+    reject a permission dependency that legitimately needs the session.
     """
     issues: list[str] = []
     for route in iter_api_routes(routes):
         if route.path in SESSION_EXEMPT_PATHS:
             continue
-        session_deps = [
-            dependency
+        if any(
+            dependency.call is get_session and dependency.scope != "function"
             for dependency in _dependants(route.dependant)
-            if dependency.call is get_session
-        ]
-        allowed = _session_dep_params(route)
-        if len(session_deps) != allowed or any(
-            dependency.scope != "function" for dependency in session_deps
         ):
             issues.append(_route_label(route))
     return issues
@@ -228,10 +216,8 @@ def test_meta_self_test_flags_every_direct_get_session_form():
     def by_annotation(session: Annotated[Session, Depends(get_session)]):
         return {"ok": True}
 
-    def by_annotation_with_scope(
-        session: Annotated[Session, Depends(get_session, scope="function")],
-    ):
-        return {"ok": True}
+    def nested_bad(session: Session = Depends(get_session)):
+        return None
 
     def session_dep_route(session: SessionDep):
         return {"ok": True}
@@ -239,14 +225,17 @@ def test_meta_self_test_flags_every_direct_get_session_form():
     declared = FastAPI()
     declared.get("/by-default", dependencies=[Depends(Public)])(by_default)
     declared.get("/by-annotation", dependencies=[Depends(Public)])(by_annotation)
-    declared.get("/by-annotation-scope", dependencies=[Depends(Public)])(
-        by_annotation_with_scope
-    )
 
     route_dependency = FastAPI()
     route_dependency.get(
         "/route-dependency",
         dependencies=[Depends(Public), Depends(get_session)],
+    )(lambda: {"ok": True})
+
+    nested = FastAPI()
+    nested.get(
+        "/nested",
+        dependencies=[Depends(Public), Depends(nested_bad)],
     )(lambda: {"ok": True})
 
     via_dep = FastAPI()
@@ -255,7 +244,30 @@ def test_meta_self_test_flags_every_direct_get_session_form():
     assert direct_session_issues(declared.routes) == [
         "GET /by-default",
         "GET /by-annotation",
-        "GET /by-annotation-scope",
     ]
     assert direct_session_issues(route_dependency.routes) == ["GET /route-dependency"]
+    assert direct_session_issues(nested.routes) == ["GET /nested"]
     assert direct_session_issues(via_dep.routes) == []
+
+
+def test_meta_self_test_allows_session_dep_through_a_route_dependency():
+    def permission_dependency(session: SessionDep):
+        return None
+
+    def endpoint_with_session(session: SessionDep):
+        return {"ok": True}
+
+    with_endpoint_session = FastAPI()
+    with_endpoint_session.get(
+        "/with-endpoint-session",
+        dependencies=[Depends(permission_dependency)],
+    )(endpoint_with_session)
+
+    without_endpoint_session = FastAPI()
+    without_endpoint_session.get(
+        "/without-endpoint-session",
+        dependencies=[Depends(permission_dependency)],
+    )(lambda: {"ok": True})
+
+    assert direct_session_issues(with_endpoint_session.routes) == []
+    assert direct_session_issues(without_endpoint_session.routes) == []
