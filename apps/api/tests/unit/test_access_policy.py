@@ -580,6 +580,20 @@ def test_member_can_resend_invite_needs_an_invited_user_and_member_create():
     assert viewer_invited.resend_invite is False
 
 
+def test_member_can_resend_invite_is_false_in_an_archived_workspace():
+    can = member_can(
+        actor_workspace_grants=OWNER,
+        actor_project_grants={},
+        member_workspace_grants=MEMBER,
+        member_override_grants={},
+        is_self=False,
+        is_invited=True,
+        workspace_archived=True,
+    )
+
+    assert can.resend_invite is False
+
+
 def test_member_can_refuses_revoking_a_member_with_an_override_above_the_actor():
     project_id = uuid4()
     can = member_can(
