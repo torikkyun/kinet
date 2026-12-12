@@ -14,7 +14,6 @@ import {
 import { Input } from "@/components/ui/input"
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordProblem } from "@/lib/password"
 import { AuthCard } from "@/features/auth/components/auth-card"
-import { AuthLoading } from "@/features/auth/components/auth-loading"
 import { ErrorAlert } from "@/components/error-alert"
 import { useActivate } from "@/features/auth/hooks/use-auth-actions"
 import { useHashToken } from "@/features/auth/token"
@@ -24,14 +23,12 @@ const INVALID_TOKEN = new ApiError(400, "TOKEN_INVALID")
 export function ActivatePage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { ready, token } = useHashToken()
+  const { token } = useHashToken()
   const activate = useActivate()
   const [name, setName] = useState("")
   const [password, setPassword] = useState("")
   const [confirm, setConfirm] = useState("")
   const [formError, setFormError] = useState<string | null>(null)
-
-  if (!ready) return <AuthLoading />
 
   if (!token) {
     return (

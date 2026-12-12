@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useState } from "react"
 
 export function parseTokenHash(hash: string): string | null {
   const params = new URLSearchParams(hash.replace(/^#/, ""))
@@ -6,22 +6,28 @@ export function parseTokenHash(hash: string): string | null {
   return token ? token : null
 }
 
-// Đọc token ở #token= một lần lúc mount, sau đó bỏ khỏi thanh địa chỉ.
-export function useHashToken(): { ready: boolean; token: string | null } {
-  const tokenRef = useRef<string | null | undefined>(undefined)
-  if (tokenRef.current === undefined) {
-    tokenRef.current = typeof window === "undefined" ? null : parseTokenHash(window.location.hash)
-  }
-  const token = tokenRef.current
+// Đọc token ở #token= lúc mount và mỗi lần hash đổi, rồi bỏ khỏi thanh địa chỉ.
+export function useHashToken(): { token: string | null } {
+  const [token, setToken] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : parseTokenHash(window.location.hash)
+  )
 
   useEffect(() => {
-    if (!token) return
-    window.history.replaceState(
-      window.history.state,
-      "",
-      window.location.pathname + window.location.search
-    )
-  }, [token])
+    const readToken = () => {
+      const next = parseTokenHash(window.location.hash)
+      if (!next) return
+      setToken(next)
+      window.history.replaceState(
+        window.history.state,
+        "",
+        window.location.pathname + window.location.search
+      )
+    }
 
-  return { ready: true, token }
+    readToken()
+    window.addEventListener("hashchange", readToken)
+    return () => window.removeEventListener("hashchange", readToken)
+  }, [])
+
+  return { token }
 }

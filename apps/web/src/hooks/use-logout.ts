@@ -9,7 +9,7 @@ export function useLogout() {
 
   return useMutation({
     mutationFn: logout,
-    onSettled: () => {
+    onSuccess: () => {
       queryClient.clear()
       void navigate({ to: "/login", replace: true })
     },

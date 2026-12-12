@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import { ApiError } from "@/api/client"
+import { queryKeys } from "@/api/query-keys"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -18,6 +20,7 @@ import { useCreateSetup } from "@/features/auth/hooks/use-auth-actions"
 export function SetupPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const setupStatus = useSetupStatus()
   const createSetup = useCreateSetup()
   const [name, setName] = useState("")
@@ -33,9 +36,11 @@ export function SetupPage() {
 
   useEffect(() => {
     if (createSetup.error instanceof ApiError && createSetup.error.code === "SETUP_CLOSED") {
-      void navigate({ to: "/login", replace: true })
+      // S9: cache cũ nói instance còn mở sẽ đẩy ngược về /setup; đánh dấu đã đóng
+      // để effect phía trên chuyển sang /login.
+      queryClient.setQueryData(queryKeys.setup, { closed: true, requires_token: false })
     }
-  }, [createSetup.error, navigate])
+  }, [createSetup.error, queryClient])
 
   if (setupStatus.isPending) return <AuthLoading />
 

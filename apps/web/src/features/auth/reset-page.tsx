@@ -16,7 +16,6 @@ import {
 import { Input } from "@/components/ui/input"
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordProblem } from "@/lib/password"
 import { AuthCard } from "@/features/auth/components/auth-card"
-import { AuthLoading } from "@/features/auth/components/auth-loading"
 import { ErrorAlert } from "@/components/error-alert"
 import { useResetPassword } from "@/features/auth/hooks/use-auth-actions"
 import { useHashToken } from "@/features/auth/token"
@@ -24,13 +23,11 @@ import { useHashToken } from "@/features/auth/token"
 export function ResetPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { ready, token } = useHashToken()
+  const { token } = useHashToken()
   const resetPassword = useResetPassword()
   const [password, setPassword] = useState("")
   const [confirm, setConfirm] = useState("")
   const [formError, setFormError] = useState<string | null>(null)
-
-  if (!ready) return <AuthLoading />
 
   if (!token) {
     return (

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
+import { ErrorAlert } from "@/components/error-alert"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -109,10 +110,15 @@ export function UserMenu() {
             </DropdownMenuSub>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem disabled={logout.isPending} onClick={() => logout.mutate()}>
+              <DropdownMenuItem
+                disabled={logout.isPending}
+                closeOnClick={false}
+                onClick={() => logout.mutate()}
+              >
                 <LogOutIcon />
                 {t("userMenu.logout")}
               </DropdownMenuItem>
+              {logout.isError && <ErrorAlert error={logout.error} />}
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
