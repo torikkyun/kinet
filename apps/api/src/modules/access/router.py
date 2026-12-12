@@ -4,7 +4,12 @@ from fastapi import APIRouter, Depends
 
 from src.core.errors import AppError, ErrorCode
 from src.core.pagination import CursorDep
-from src.modules.access.deps import Authenticated, Can, Godmode, WorkspaceMember
+from src.modules.access.deps import (
+    Authenticated,
+    Can,
+    GodmodeRoleAdmin,
+    WorkspaceMember,
+)
 from src.modules.access.schemas import (
     AssignableRoleList,
     PermissionCatalogList,
@@ -34,7 +39,7 @@ def list_roles(workspace_slug: str, pagination: CursorDep) -> RoleList:
     _ROLES,
     response_model=RoleRead,
     status_code=201,
-    dependencies=[Depends(Godmode)],
+    dependencies=[Depends(GodmodeRoleAdmin)],
 )
 def create_role(workspace_slug: str, payload: RoleCreate) -> RoleRead:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
@@ -43,13 +48,15 @@ def create_role(workspace_slug: str, payload: RoleCreate) -> RoleRead:
 @router.patch(
     _ROLES + "/{role_id}",
     response_model=RoleRead,
-    dependencies=[Depends(Godmode)],
+    dependencies=[Depends(GodmodeRoleAdmin)],
 )
 def update_role(workspace_slug: str, role_id: UUID, payload: RoleUpdate) -> RoleRead:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
 
 
-@router.delete(_ROLES + "/{role_id}", status_code=204, dependencies=[Depends(Godmode)])
+@router.delete(
+    _ROLES + "/{role_id}", status_code=204, dependencies=[Depends(GodmodeRoleAdmin)]
+)
 def delete_role(workspace_slug: str, role_id: UUID) -> None:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)
 
@@ -57,7 +64,7 @@ def delete_role(workspace_slug: str, role_id: UUID) -> None:
 @router.put(
     _ROLES + "/{role_id}/grants",
     response_model=RoleRead,
-    dependencies=[Depends(Godmode)],
+    dependencies=[Depends(GodmodeRoleAdmin)],
 )
 def replace_role_grants(
     workspace_slug: str, role_id: UUID, payload: RoleGrantsUpdate
@@ -69,7 +76,7 @@ def replace_role_grants(
     _ROLES + "/{role_id}/clone",
     response_model=RoleRead,
     status_code=201,
-    dependencies=[Depends(Godmode)],
+    dependencies=[Depends(GodmodeRoleAdmin)],
 )
 def clone_role(workspace_slug: str, role_id: UUID, payload: RoleClone) -> RoleRead:
     raise AppError(ErrorCode.NOT_IMPLEMENTED)

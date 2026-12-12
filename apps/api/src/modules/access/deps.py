@@ -1,17 +1,20 @@
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, Request
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from src.core.context import Actor, get_request_context
 from src.core.db import SessionDep
 from src.core.errors import AppError, ErrorCode
 from src.core.security import hash_token
 from src.core.time import utcnow
+from src.modules.access import policy, service
 from src.modules.identity.models import AppUser, UserSession
+from src.modules.workspaces.models import Project, Workspace
 
 ACCESS_MARKER = "__kinet_access_rule__"
 
@@ -56,7 +59,7 @@ def Public() -> None:
 _mark(Public, AccessRule("public"))
 
 
-def current_user(request: Request, session: SessionDep) -> CurrentUser:
+def current_user(request: Request, session: SessionDep) -> Iterator[CurrentUser]:
     """Resolve the session cookie to an active user, or deny with 401.
 
     The session row and the user are read from the database on every request, so
@@ -82,10 +85,6 @@ def current_user(request: Request, session: SessionDep) -> CurrentUser:
     if user is None or user.status != "active":
         raise AppError(ErrorCode.UNAUTHENTICATED)
 
-    if row.last_used_at < now - SESSION_TOUCH_AFTER:
-        row.last_used_at = now
-        session.add(row)
-
     # K2: sync dependencies run in a threadpool with a copy of the contextvars
     # state, so ContextVar.set() here would not reach the service. Mutate the
     # shared object instead.
@@ -94,10 +93,31 @@ def current_user(request: Request, session: SessionDep) -> CurrentUser:
         context.actor = Actor(actor_type="user", actor_id=user.id)
         context.locale = user.locale
 
-    return CurrentUser(id=user.id, is_godmode=user.is_godmode)
+    yield CurrentUser(id=user.id, is_godmode=user.is_godmode)
+
+    if row.last_used_at < now - SESSION_TOUCH_AFTER:
+        # Written after the handler, not during it: the row lock lasts until
+        # commit, and revoking a session locks the user before the session, so
+        # holding the session row while waiting for the user row would deadlock
+        # (R1). K11 + F6: a direct UPDATE ignores a row deleted between read and
+        # commit (the ORM would raise StaleDataError), and SKIP LOCKED keeps
+        # parallel requests of the same user from queueing on the row.
+        session.flush()
+        session.execute(
+            update(UserSession)
+            .where(
+                UserSession.id
+                == select(UserSession.id)
+                .where(UserSession.id == row.id)
+                .with_for_update(skip_locked=True)
+                .scalar_subquery()
+            )
+            .values(last_used_at=now)
+            .execution_options(synchronize_session=False)
+        )
 
 
-CurrentUserDep = Annotated[CurrentUser, Depends(current_user)]
+CurrentUserDep = Annotated[CurrentUser, Depends(current_user, scope="function")]
 
 
 def Authenticated(_: CurrentUserDep) -> None:
@@ -108,24 +128,82 @@ def Authenticated(_: CurrentUserDep) -> None:
 _mark(Authenticated, AccessRule("authenticated"))
 
 
-def WorkspaceMember() -> None:
-    """Route dependency: membership (or godmode) in the workspace on the URL.
+def _workspace_by_slug(session, slug: str) -> Workspace:
+    workspace = session.scalars(
+        select(Workspace).where(Workspace.slug == slug)
+    ).one_or_none()
+    if workspace is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+    return workspace
 
-    TODO(M1 slice 2): resolve the workspace from the path and return 404 when
-    the caller has no membership.
+
+def _project_by_key(session, workspace_id: UUID, key: str) -> Project:
+    # Scoping by workspace is what makes a project of another workspace 404.
+    project = session.scalars(
+        select(Project).where(Project.workspace_id == workspace_id, Project.key == key)
+    ).one_or_none()
+    if project is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+    return project
+
+
+def _path_param(request: Request, name: str) -> str:
+    value = request.path_params.get(name)
+    # PostgreSQL cannot compare a NUL byte, so treat it as a missing resource
+    # instead of letting the query fail with a 500.
+    if not value or "\x00" in str(value):
+        raise AppError(ErrorCode.NOT_FOUND)
+    return str(value)
+
+
+def _workspace_membership_grants(session, user_id: UUID, workspace_id: UUID):
+    """The workspace role grants, or None when the caller is not a member."""
+    return service.workspace_grants(session, user_id, [workspace_id]).get(workspace_id)
+
+
+def _can_level(resource: str, action: str, has_project: bool) -> str:
+    """Spec project 4.2: which role decides the (resource, action)."""
+    if resource in ("workspace", "role"):
+        return "workspace"
+    if resource == "project":
+        return "workspace" if action == "create" else "project"
+    if resource == "member":
+        return "project" if has_project else "workspace"
+    return "project"
+
+
+def _read_requirement(resource: str, action: str) -> tuple[str, str]:
+    """The read grant that decides 404 instead of 403 (spec 4.4 step 9)."""
+    if resource == "project" and action == "create":
+        return ("workspace", "read")
+    if resource in ("workspace", "member", "role"):
+        return (resource, "read")
+    return ("project", "read")
+
+
+def _is_write(action: str) -> bool:
+    return action in ("create", "update", "delete")
+
+
+def WorkspaceMember(
+    user: CurrentUserDep, request: Request, session: SessionDep
+) -> None:
+    """Route dependency: membership (including an empty role), or godmode.
+
+    A non-member sees the same 404 as a workspace that does not exist.
     """
-    raise AppError(ErrorCode.UNAUTHENTICATED)
+    workspace = _workspace_by_slug(session, _path_param(request, "workspace_slug"))
+    if user.is_godmode:
+        return
+    if _workspace_membership_grants(session, user.id, workspace.id) is None:
+        raise AppError(ErrorCode.NOT_FOUND)
 
 
 _mark(WorkspaceMember, AccessRule("workspace_member"))
 
 
 def Godmode(user: CurrentUserDep) -> None:
-    """Route dependency: the caller must be godmode; otherwise 404 (spec M1 2.2).
-
-    The role-editing exception (403 when the caller has role:read) lands with the
-    real policy in M1 slice 2.
-    """
+    """Route dependency: the caller must be godmode; otherwise 404 (spec M1 2.2)."""
     if not user.is_godmode:
         raise AppError(ErrorCode.NOT_FOUND)
 
@@ -133,15 +211,85 @@ def Godmode(user: CurrentUserDep) -> None:
 _mark(Godmode, AccessRule("godmode"))
 
 
-def Can(resource: str, action: str):
-    """Route dependency factory: `dependencies=[Depends(Can("work_item", "read"))]`.
+def GodmodeRoleAdmin(
+    user: CurrentUserDep, request: Request, session: SessionDep
+) -> None:
+    """`Godmode` for role edits: a caller with `role:read` gets 403, not 404.
 
-    TODO(M1): replace the body with modules/access/policy.py. Until the real
-    policy exists every guarded route denies, as the plan requires.
+    The workspace is resolved first, so godmode gets 404 for a missing workspace
+    and 409 for an archived one; role CRUD is a write. A non-godmode caller who
+    can see the role list is told the action is forbidden instead.
+    """
+    workspace = _workspace_by_slug(session, _path_param(request, "workspace_slug"))
+    if user.is_godmode:
+        if workspace.archived_at is not None:
+            raise AppError(ErrorCode.ARCHIVED)
+        return
+    grants = _workspace_membership_grants(session, user.id, workspace.id)
+    if grants is not None and policy.is_allowed(grants, "role", "read"):
+        raise AppError(ErrorCode.FORBIDDEN)
+    raise AppError(ErrorCode.NOT_FOUND)
+
+
+_mark(GodmodeRoleAdmin, AccessRule("godmode"))
+
+
+def Can(resource: str, action: str, *, allow_archived: bool = False):
+    """Route dependency factory: `dependencies=[Depends(Can("project", "read"))]`.
+
+    Order is 401 (no session) -> 404 (workspace/project/read not available) ->
+    403 (readable but the grant is missing) -> 409 (archived on a write). Routes
+    that stay useful on archived resources pass `allow_archived=True`.
+
+    This gate checks scope `all` only. M2 item and comment routes must not use it
+    as the final decision: they also need the effective scope (`own`/`assigned`)
+    and, for comments or structure changes, the read on the related work items.
     """
 
-    def dependency() -> None:
-        raise AppError(ErrorCode.FORBIDDEN)
+    def dependency(user: CurrentUserDep, request: Request, session: SessionDep) -> None:
+        workspace = _workspace_by_slug(session, _path_param(request, "workspace_slug"))
+        project_key = request.path_params.get("project_key")
+        level = _can_level(resource, action, has_project=bool(project_key))
+        project = None
+        if level == "project":
+            project = _project_by_key(
+                session, workspace.id, _path_param(request, "project_key")
+            )
+        if user.is_godmode:
+            grants = ()
+        elif level == "project":
+            grants = service.project_grants(session, user.id, [project.id]).get(
+                project.id
+            )
+        else:
+            grants = _workspace_membership_grants(session, user.id, workspace.id)
+
+        if grants is None:
+            raise AppError(ErrorCode.NOT_FOUND)
+
+        # Spec 4.3/4.4 step 9: a project (or workspace) the caller cannot read
+        # is hidden before any action grant is considered. This covers every
+        # project-level resource, including work_item/state/label in M2/M3.
+        hidden = level == "project" or resource == "workspace"
+        if (
+            hidden
+            and not user.is_godmode
+            and not policy.is_allowed(grants, level, "read")
+        ):
+            raise AppError(ErrorCode.NOT_FOUND)
+
+        if not user.is_godmode and not policy.is_allowed(grants, resource, action):
+            read_resource, read_action = _read_requirement(resource, action)
+            if policy.is_allowed(grants, read_resource, read_action):
+                raise AppError(ErrorCode.FORBIDDEN)
+            raise AppError(ErrorCode.NOT_FOUND)
+
+        if allow_archived or not _is_write(action):
+            return
+        if workspace.archived_at is not None or (
+            project is not None and project.archived_at is not None
+        ):
+            raise AppError(ErrorCode.ARCHIVED)
 
     dependency.__name__ = f"can_{resource}_{action}"
     return _mark(dependency, AccessRule("can", resource, action))
