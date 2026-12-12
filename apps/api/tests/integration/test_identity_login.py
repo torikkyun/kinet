@@ -7,7 +7,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
 
 from src.core.db import SessionLocal
-from src.core.security import hash_password, verify_password as check_password
+from src.core.security import hash_password
+from src.core.security import verify_password as check_password
 from src.core.time import utcnow
 from src.main import app
 from src.modules.audit.models import AuditLog

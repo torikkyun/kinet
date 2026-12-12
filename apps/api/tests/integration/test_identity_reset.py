@@ -1,5 +1,6 @@
 import logging
 import threading
+import time
 import uuid
 from datetime import timedelta
 
@@ -12,6 +13,7 @@ from src.core.time import utcnow
 from src.main import app
 from src.modules.audit.models import AuditLog
 from src.modules.identity.models import AppUser, PasswordResetToken, UserSession
+from src.modules.outbox import service as outbox
 from src.modules.outbox.models import Outbox
 
 PASSWORD = "correct horse battery"
@@ -293,8 +295,18 @@ def test_one_reset_token_cannot_be_used_by_two_requests(client):
     assert len([row for row in _rows(AuditLog) if row.action == "password_reset"]) == 1
 
 
-def test_concurrent_forgot_requests_queue_one_email(client):
+def test_concurrent_forgot_requests_queue_one_email(client, monkeypatch):
     _create_user("active@example.com")
+    real_enqueue = outbox.enqueue
+
+    def slow_enqueue(session, kind, payload=None):
+        # Widen the window between the recent-request check and the commit so
+        # four requests genuinely overlap; the user row lock must still let
+        # only the first through.
+        time.sleep(0.1)
+        return real_enqueue(session, kind, payload)
+
+    monkeypatch.setattr(outbox, "enqueue", slow_enqueue)
     barrier = threading.Barrier(4)
 
     def request_reset() -> None:

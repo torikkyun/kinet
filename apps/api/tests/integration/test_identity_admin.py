@@ -367,9 +367,7 @@ def _patch_godmode_concurrently(token: str, target_id: uuid.UUID, value: bool) -
         with TestClient(app, headers=headers, base_url="https://testserver") as c:
             barrier.wait()
             responses.append(
-                c.patch(
-                    f"/api/v1/users/{target_id}", json={"is_godmode": value}
-                )
+                c.patch(f"/api/v1/users/{target_id}", json={"is_godmode": value})
             )
 
     threads = [threading.Thread(target=change) for _ in range(2)]
