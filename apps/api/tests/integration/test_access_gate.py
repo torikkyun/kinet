@@ -704,3 +704,55 @@ def test_a_workspace_update_without_workspace_read_is_404(client, db_session):
 
     assert hidden.status_code == 404
     assert _body_without_request_id(hidden) == _body_without_request_id(missing)
+
+
+def test_owner_of_both_workspaces_cannot_read_the_other_project(client, db_session):
+    world = _world(db_session)
+    other, other_roles = _workspace(db_session, "other")
+    _project(db_session, other, "OTH")
+    user = _user(db_session)
+    _member(db_session, user, world.workspace, world.roles["Owner"])
+    _member(db_session, user, other, other_roles["Owner"])
+    _login(client, db_session, user)
+
+    foreign = client.get("/api/v1/workspaces/acme/projects/OTH")
+    missing = client.get("/api/v1/workspaces/acme/projects/NOPE")
+
+    assert foreign.status_code == missing.status_code == 404
+    assert _body_without_request_id(foreign) == _body_without_request_id(missing)
+
+
+def test_the_project_member_route_uses_the_project_override(client, db_session):
+    world = _world(db_session)
+    user = _user(db_session)
+    _member(db_session, user, world.workspace, world.roles["Owner"])
+    _override(db_session, user, world.project, world.roles["Viewer"])
+    _login(client, db_session, user)
+
+    response = client.put(
+        f"/api/v1/workspaces/acme/projects/KIN/members/{world.member.id}",
+        json={"role_id": str(world.roles["Viewer"].id)},
+    )
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "FORBIDDEN"
+
+
+def test_project_create_read_gate_uses_workspace_read(client, db_session):
+    world = _world(db_session)
+    only_project_read = _role(
+        db_session,
+        world.workspace,
+        "Only project read",
+        [Grant("project", "read")],
+    )
+    user = _user(db_session)
+    _member(db_session, user, world.workspace, only_project_read)
+    _login(client, db_session, user)
+
+    response = client.post(
+        "/api/v1/workspaces/acme/projects", json={"key": "NEW", "name": "New"}
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "NOT_FOUND"

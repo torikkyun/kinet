@@ -440,6 +440,161 @@ def test_assignable_roles_at_project_scope_use_the_override(db_session):
     assert names == {"Member", "Viewer", "External-Client"}
 
 
+def test_can_for_project_members_uses_the_override_not_the_workspace_role(
+    db_session,
+):
+    """The effective role decides, even when the workspace role is higher."""
+    workspace, roles = _workspace(db_session)
+    project = _project(db_session, workspace)
+    actor = _user(db_session)
+    target = _user(db_session)
+    _member(db_session, actor, workspace, roles["Owner"])
+    _member(db_session, target, workspace, roles["Owner"])
+    _override(db_session, target, project, roles["Viewer"])
+
+    can = can_for_project_members(
+        db_session,
+        _actor(actor),
+        project,
+        [SimpleNamespace(user_id=target.id, status="active")],
+        workspace_archived=False,
+    )[target.id]
+
+    # The override is Viewer; the workspace role is the member-admin Owner.
+    assert can.update is True
+
+
+def test_can_for_members_ignores_roles_and_overrides_from_another_workspace(
+    db_session,
+):
+    first, first_roles = _workspace(db_session, "acme")
+    second, second_roles = _workspace(db_session, "other")
+    other_project = _project(db_session, second, "OTH")
+    actor = _user(db_session)
+    target = _user(db_session)
+    _member(db_session, actor, first, first_roles["Owner"])
+    _member(db_session, target, first, first_roles["Member"])
+    _member(db_session, target, second, second_roles["Owner"])
+    _override(db_session, target, other_project, second_roles["Owner"])
+
+    can = can_for_members(
+        db_session,
+        _actor(actor),
+        first,
+        [SimpleNamespace(user_id=target.id, status="active")],
+    )[target.id]
+
+    assert can.update is True
+    assert can.delete is True
+
+
+def test_audit_through_project_ignores_another_users_override(db_session):
+    workspace, roles = _workspace(db_session)
+    project = _project(db_session, workspace)
+    viewer = _user(db_session)
+    other = _user(db_session)
+    _member(db_session, viewer, workspace, roles["Viewer"])
+    _member(db_session, other, workspace, roles["Viewer"])
+    _override(db_session, other, project, roles["Owner"])
+
+    can = can_for_workspaces(db_session, _actor(viewer), [workspace])[workspace.id]
+
+    assert can.read_audit is False
+
+
+def test_audit_filter_keeps_workspace_rows_when_the_override_hides_the_project(
+    db_session,
+):
+    workspace, roles = _workspace(db_session)
+    project = _project(db_session, workspace)
+    owner = _user(db_session)
+    _member(db_session, owner, workspace, roles["Owner"])
+    _override(db_session, owner, project, roles["Viewer"])
+    workspace_row = AuditLog(
+        workspace_id=workspace.id, resource_type="workspace", action="update"
+    )
+    project_row = AuditLog(
+        workspace_id=workspace.id,
+        project_id=project.id,
+        resource_type="project",
+        action="update",
+    )
+    db_session.add_all([workspace_row, project_row])
+    db_session.commit()
+
+    assert _visible_audit_ids(db_session, owner, workspace) == {workspace_row.id}
+
+
+def test_project_filter_does_not_mix_workspaces(db_session):
+    first, first_roles = _workspace(db_session, "acme")
+    second, second_roles = _workspace(db_session, "other")
+    _project(db_session, first, "KIN")
+    _project(db_session, second, "OTH")
+    user = _user(db_session)
+    _member(db_session, user, first, first_roles["Owner"])
+    _member(db_session, user, second, second_roles["Owner"])
+
+    assert _visible_project_keys(db_session, user, first) == {"KIN"}
+
+
+def test_can_with_an_override_above_the_workspace_role(db_session):
+    workspace, roles = _workspace(db_session)
+    project = _project(db_session, workspace)
+    actor = _user(db_session)
+    target = _user(db_session)
+    _member(db_session, actor, workspace, roles["Owner"])
+    _member(db_session, target, workspace, roles["Member"])
+    _override(db_session, target, project, roles["Owner"])
+
+    member = can_for_members(
+        db_session,
+        _actor(actor),
+        workspace,
+        [SimpleNamespace(user_id=target.id, status="active")],
+    )[target.id]
+    override = can_for_project_members(
+        db_session,
+        _actor(actor),
+        project,
+        [SimpleNamespace(user_id=target.id, status="active")],
+        workspace_archived=False,
+    )[target.id]
+
+    assert member.update is True
+    assert member.delete is False
+    assert override.update is False
+    assert override.delete is False
+
+
+def test_can_for_a_viewer_never_includes_member_writes(db_session):
+    workspace, roles = _workspace(db_session)
+    project = _project(db_session, workspace)
+    viewer = _user(db_session)
+    target = _user(db_session)
+    _member(db_session, viewer, workspace, roles["Viewer"])
+    _member(db_session, target, workspace, roles["Member"])
+    _override(db_session, target, project, roles["Viewer"])
+
+    member = can_for_members(
+        db_session,
+        _actor(viewer),
+        workspace,
+        [SimpleNamespace(user_id=target.id, status="active")],
+    )[target.id]
+    override = can_for_project_members(
+        db_session,
+        _actor(viewer),
+        project,
+        [SimpleNamespace(user_id=target.id, status="active")],
+        workspace_archived=False,
+    )[target.id]
+
+    assert member.update is False
+    assert member.delete is False
+    assert override.update is False
+    assert override.delete is False
+
+
 def test_role_can_follows_godmode_and_archive(db_session):
     workspace, _ = _workspace(db_session)
     god = _user(db_session, is_godmode=True)

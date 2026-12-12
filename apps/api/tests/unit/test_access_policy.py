@@ -363,6 +363,89 @@ def test_setting_a_first_override_checks_the_current_effective_role():
     )
 
 
+def test_a_narrow_actor_cannot_assign_a_role_above_itself():
+    """F5 law 1: a non-member-admin role above the actor is still refused."""
+    narrow = grants(("project", "read"), ("member", "update"))
+
+    assert (
+        can_change_member(
+            is_self=False,
+            workspace_grants=(),
+            project_changes=[(narrow, RoleChange(before=None, after=MEMBER))],
+        )
+        is False
+    )
+    assert role_is_assignable(MEMBER, narrow) is False
+
+
+def test_a_narrow_actor_cannot_change_or_revoke_a_member_above_itself():
+    """F5 law 2: revoking a role above the actor is refused even when `after` is empty."""
+    narrow = grants(("project", "read"), ("member", "update"))
+
+    assert (
+        can_change_member(
+            is_self=False,
+            workspace_grants=(),
+            project_changes=[(narrow, RoleChange(before=MEMBER, after=MEMBER))],
+        )
+        is False
+    )
+    assert (
+        can_change_member(
+            is_self=False,
+            workspace_grants=(),
+            project_changes=[(narrow, RoleChange(before=MEMBER, after=None))],
+        )
+        is False
+    )
+
+
+def test_each_member_write_grant_makes_a_role_a_member_admin():
+    for action in ("create", "update", "delete"):
+        assert is_member_admin(grants(("member", action))) is True
+    assert is_member_admin(grants(("member", "read"))) is False
+
+
+def test_project_member_can_refuses_touching_my_own_override():
+    can = project_member_can(
+        actor_project_grants=OWNER,
+        member_effective_grants=VIEWER,
+        member_workspace_grants=VIEWER,
+        member_override_grants=VIEWER,
+        is_self=True,
+    )
+
+    assert can.update is False
+    assert can.delete is False
+
+
+def test_member_can_needs_the_member_write_grants():
+    can = member_can(
+        actor_workspace_grants=VIEWER,
+        actor_project_grants={},
+        member_workspace_grants=MEMBER,
+        member_override_grants={},
+        is_self=False,
+        is_invited=False,
+    )
+
+    assert can.update is False
+    assert can.delete is False
+
+
+def test_project_member_can_needs_the_member_write_grants():
+    can = project_member_can(
+        actor_project_grants=VIEWER,
+        member_effective_grants=MEMBER,
+        member_workspace_grants=MEMBER,
+        member_override_grants=MEMBER,
+        is_self=False,
+    )
+
+    assert can.update is False
+    assert can.delete is False
+
+
 def test_workspace_can_for_an_owner_keeps_revoking_when_archived():
     live = workspace_can(OWNER)
     archived = workspace_can(OWNER, archived=True)

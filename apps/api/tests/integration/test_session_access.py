@@ -132,6 +132,16 @@ def test_disabling_a_user_invalidates_the_session_on_the_next_request(
     assert _error_code(response) == "UNAUTHENTICATED"
 
 
+def test_an_invited_user_cannot_use_a_session(client, db_session):
+    user = _user(db_session, status="invited")
+    token = _session(db_session, user)
+
+    response = client.get("/api/v1/me", headers=_cookie(token))
+
+    assert response.status_code == 401
+    assert _error_code(response) == "UNAUTHENTICATED"
+
+
 def test_last_used_at_is_refreshed_only_when_older_than_five_minutes(db_session):
     user = _user(db_session)
     stale = _session(
