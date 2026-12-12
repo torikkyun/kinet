@@ -3,18 +3,20 @@
 #
 #   1. Stop writers so nothing connects while the schema is replaced:
 #        docker compose -f docker/compose.prod.yml stop api worker
-#   2. Copy the backup out of the volume (or use this script inside the
-#      backup container, which already mounts it):
+#   2. Restore from inside the backup container, which already mounts the dumps
+#      and has PGHOST/PGUSER/PGPASSWORD from compose.prod.yml:
 #        docker compose -f docker/compose.prod.yml run --rm --entrypoint sh \
-#          backup -c '/usr/local/bin/restore.sh /backup/kinet-<stamp>.dump'
-#      The backup service has PGHOST/PGUSER/PGPASSWORD from compose.prod.yml;
-#      this script also accepts them from the environment. For a manual run:
+#          backup -c 'sh /usr/local/bin/restore.sh /backup/kinet-<stamp>.dump'
+#      Or call this file directly, with the same variables set:
 #        PGHOST=localhost PGUSER=kinet_owner PGPASSWORD=... PGDATABASE=kinet \
-#          docker/backup/restore.sh /path/to/kinet-<stamp>.dump
+#          sh docker/backup/restore.sh /path/to/kinet-<stamp>.dump
 #   3. Start the stack again and check GET https://<domain>/api/v1/health.
 #
-# --no-owner keeps objects owned by the restoring role (kinet_owner) even if the
-# dump came from another cluster; ACLs for kinet_app stay in the dump.
+# The archive is first rendered to SQL, so a corrupt dump fails before touching
+# the database. The restore then replaces schema public inside one transaction:
+# success leaves exactly the dump's objects, and any error rolls the whole
+# schema back. --no-owner keeps objects owned by the restoring role
+# (kinet_owner); ACLs for kinet_app and the audit triggers are in the dump.
 set -eu
 
 if [ "$#" -ne 1 ]; then
@@ -28,6 +30,19 @@ if [ ! -f "$dump" ]; then
     exit 1
 fi
 
-echo "restore: restoring $dump into ${PGDATABASE:-$PGUSER}"
-pg_restore --clean --if-exists --no-owner --dbname="${PGDATABASE:-postgres}" "$dump"
+sql=$(mktemp)
+trap 'rm -f "$sql"' EXIT
+db=${PGDATABASE:-postgres}
+
+if ! pg_restore --clean --if-exists --no-owner --file="$sql" "$dump"; then
+    echo "restore: could not read $dump; database untouched" >&2
+    exit 1
+fi
+
+echo "restore: restoring $dump into $db"
+{
+    echo "DROP SCHEMA IF EXISTS public CASCADE;"
+    echo "CREATE SCHEMA public;"
+    cat "$sql"
+} | psql --single-transaction -v ON_ERROR_STOP=1 --dbname="$db"
 echo "restore: done"
