@@ -206,18 +206,19 @@ def test_a_commit_error_releases_the_slot_after_rollback_and_close(monkeypatch):
     asyncio.run(scenario())
 
 
-def test_a_request_whose_body_is_still_arriving_does_not_hold_a_slot():
+def test_a_request_whose_body_is_still_arriving_does_not_hold_a_slot(monkeypatch):
     """A client stalled inside its body must not occupy a connection slot.
 
     FastAPI reads the whole body before running dependencies, so the slot is
     taken only after the body has arrived. If the slot were taken in a
-    middleware instead, the stalled bodies below would use every slot and the
+    middleware instead, the stalled body below would hold the only slot and the
     GET would never be answered (S1).
     """
+    monkeypatch.setattr(db, "MAX_CONCURRENT_REQUESTS", 1)
     from src.main import app
 
     async def scenario() -> None:
-        limit = MAX_CONCURRENT_REQUESTS
+        limit = db.MAX_CONCURRENT_REQUESTS
         arrived = [0]
         all_arrived = asyncio.Event()
 
