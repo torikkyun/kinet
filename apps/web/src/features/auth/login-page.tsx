@@ -36,8 +36,9 @@ export function LoginPage() {
 
   useEffect(() => {
     // D2: đã đăng nhập thì rời form, bỏ redirect trỏ về trang auth để không lặp.
-    if (me.data) goTo(navigate, target)
-  }, [me.data, target, navigate])
+    // Cache còn dữ liệu cũ nhưng lần tải lại vừa 401 thì không coi là đã đăng nhập.
+    if (me.data && !me.isError) goTo(navigate, target)
+  }, [me.data, me.isError, target, navigate])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
