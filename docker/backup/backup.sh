@@ -1,5 +1,7 @@
 #!/bin/sh
-# Write one compressed pg_dump per day and keep the newest BACKUP_KEEP files.
+# Write one compressed pg_dump per day and keep the newest BACKUP_KEEP dumps
+# (14 by default; a count, not days). The volume is on the same host as the
+# database and disappears with `docker compose down -v`, so copy dumps off-host.
 # Runs inside the `backup` service; PGHOST/PGUSER/PGPASSWORD/PGDATABASE come
 # from docker/compose.prod.yml. Logs go to the container's stdout.
 set -eu
@@ -17,8 +19,12 @@ while :; do
     if pg_dump --format=custom --no-owner --file="$dump"; then
         echo "backup: wrote $dump"
     else
-        echo "backup: pg_dump failed, removing partial file" >&2
+        echo "backup: pg_dump failed, removing partial file; retrying in 60s" >&2
         rm -f "$dump"
+        # Postgres may still be starting after a host or daemon restart, and a
+        # daily retry would leave the instance without a backup.
+        sleep 60
+        continue
     fi
 
     # Delete anything older than the newest BACKUP_KEEP dumps.
