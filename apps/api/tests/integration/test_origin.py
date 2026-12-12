@@ -63,6 +63,18 @@ def test_a_trailing_slash_on_the_origin_config_is_ignored(monkeypatch):
     assert response.status_code == 422
 
 
+def test_a_mixed_case_configured_origin_still_matches(monkeypatch):
+    # A browser sends the origin in lowercase; a mixed-case PUBLIC_URL must not
+    # reject every write (S6).
+    from src.core.config import settings
+
+    monkeypatch.setattr(settings, "public_url", "https://Kinet.Example.com")
+
+    response = _post({"Origin": "https://kinet.example.com"})
+
+    assert response.status_code == 422
+
+
 def test_safe_methods_do_not_need_an_origin():
     with TestClient(app) as client:
         response = client.get("/api/v1/setup")

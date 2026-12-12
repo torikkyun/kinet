@@ -12,8 +12,10 @@ WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 def allowed_origins() -> frozenset[str]:
     """The origins a browser is allowed to mutate from: PUBLIC_URL and CORS_ORIGINS."""
+    # Scheme and host are case-insensitive and browsers send them lowercased, so
+    # a mixed-case PUBLIC_URL must not reject every write (S6).
     return frozenset(
-        origin.rstrip("/")
+        origin.rstrip("/").lower()
         for origin in (settings.public_url, *settings.cors_origins)
         if origin
     )
@@ -35,7 +37,7 @@ class OriginMiddleware:
             return
 
         origin = Headers(scope=scope).get("origin")
-        if origin is not None and origin.rstrip("/") in allowed_origins():
+        if origin is not None and origin.rstrip("/").lower() in allowed_origins():
             await self.app(scope, receive, send)
             return
 
