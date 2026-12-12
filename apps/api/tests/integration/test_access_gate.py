@@ -4,9 +4,11 @@ from datetime import timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 
+import pytest
+
 from src.core.security import generate_token, hash_token
 from src.core.time import utcnow
-from src.modules.access.catalog import DEFAULT_ROLE_GRANTS
+from src.modules.access.catalog import DEFAULT_ROLE_GRANTS, Grant
 from src.modules.access.deps import SESSION_COOKIE
 from src.modules.access.models import Role, RoleGrant
 from src.modules.access.service import can_for_projects, can_for_workspaces
@@ -481,3 +483,85 @@ def test_a_role_list_is_scoped_to_the_workspace(client, db_session):
     )
 
     assert response.status_code == 404
+
+
+def _patch_project(client, key, user_id, role_id):
+    return client.patch(
+        f"/api/v1/workspaces/acme/projects/{key}", json={"name": "Renamed"}
+    )
+
+
+def _archive_project(client, key, user_id, role_id):
+    return client.post(f"/api/v1/workspaces/acme/projects/{key}/archive")
+
+
+def _unarchive_project(client, key, user_id, role_id):
+    return client.post(f"/api/v1/workspaces/acme/projects/{key}/unarchive")
+
+
+def _get_project_members(client, key, user_id, role_id):
+    return client.get(f"/api/v1/workspaces/acme/projects/{key}/members")
+
+
+def _put_project_member(client, key, user_id, role_id):
+    return client.put(
+        f"/api/v1/workspaces/acme/projects/{key}/members/{user_id}",
+        json={"role_id": role_id},
+    )
+
+
+def _delete_project_member(client, key, user_id, role_id):
+    return client.delete(f"/api/v1/workspaces/acme/projects/{key}/members/{user_id}")
+
+
+HIDDEN_PROJECT_REQUESTS = [
+    ("project:update", Grant("project", "update"), _patch_project),
+    ("project:delete archive", Grant("project", "delete"), _archive_project),
+    ("project:delete unarchive", Grant("project", "delete"), _unarchive_project),
+    ("member:read list", Grant("member", "read"), _get_project_members),
+    ("member:update put", Grant("member", "update"), _put_project_member),
+    ("member:delete", Grant("member", "delete"), _delete_project_member),
+    ("member:read put", Grant("member", "read"), _put_project_member),
+]
+
+
+@pytest.mark.parametrize("placement", ["workspace", "override"])
+@pytest.mark.parametrize("label, grant, call", HIDDEN_PROJECT_REQUESTS)
+def test_a_project_without_project_read_is_404_for_every_action(
+    client, db_session, placement, label, grant, call
+):
+    """F2: a project the caller cannot read must not reveal it through any grant."""
+    world = _world(db_session)
+    only = _role(db_session, world.workspace, f"Only {label}", [grant])
+    user = _user(db_session)
+    if placement == "workspace":
+        _member(db_session, user, world.workspace, only)
+    else:
+        _member(db_session, user, world.workspace, None)
+        _override(db_session, user, world.project, only)
+    _login(client, db_session, user)
+
+    hidden = call(client, "KIN", world.member.id, str(world.roles["Viewer"].id))
+    missing = call(client, "NOPE", world.member.id, str(world.roles["Viewer"].id))
+
+    assert hidden.status_code == 404, label
+    assert _body_without_request_id(hidden) == _body_without_request_id(missing)
+
+
+def test_a_workspace_update_without_workspace_read_is_404(client, db_session):
+    world = _world(db_session)
+    only_update = _role(
+        db_session,
+        world.workspace,
+        "Only workspace update",
+        [Grant("workspace", "update")],
+    )
+    user = _user(db_session)
+    _member(db_session, user, world.workspace, only_update)
+    _login(client, db_session, user)
+
+    hidden = client.patch("/api/v1/workspaces/acme", json={"name": "Renamed"})
+    missing = client.patch("/api/v1/workspaces/ghost", json={"name": "Renamed"})
+
+    assert hidden.status_code == 404
+    assert _body_without_request_id(hidden) == _body_without_request_id(missing)
