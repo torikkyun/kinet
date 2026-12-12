@@ -1,0 +1,160 @@
+name: kinet-prod
+
+# Production stack: one origin in front of the web app and the API (plan Q7).
+# `docker compose -f docker/compose.prod.yml up -d --build` reads docker/.env.
+# All prod variables are prefixed so a prod .env never overrides the dev/test
+# defaults (compose.dev.yml and compose.test.yml read the same docker/.env).
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${KINET_PROD_POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${KINET_PROD_POSTGRES_PASSWORD:?set KINET_PROD_POSTGRES_PASSWORD in docker/.env}
+      POSTGRES_DB: ${KINET_PROD_POSTGRES_DB:-kinet}
+      KINET_OWNER_PASSWORD: ${KINET_PROD_OWNER_PASSWORD:?set KINET_PROD_OWNER_PASSWORD in docker/.env}
+      KINET_APP_PASSWORD: ${KINET_PROD_APP_PASSWORD:?set KINET_PROD_APP_PASSWORD in docker/.env}
+    volumes:
+      - postgres-prod-data:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${KINET_PROD_POSTGRES_USER:-postgres} -d ${KINET_PROD_POSTGRES_DB:-kinet}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  # One-shot schema + seed step. It is the only service that gets the owner
+  # credential; api and worker must not be able to run DDL.
+  migrate:
+    image: kinet-api:prod
+    # Built once by the api service; never try to pull this tag from a registry.
+    pull_policy: never
+    command:
+      [
+        "sh",
+        "-c",
+        "alembic upgrade head && python -m src.infra.db.seed",
+      ]
+    environment:
+      DATABASE_URL: "postgresql+psycopg://kinet_app:${KINET_PROD_APP_PASSWORD:?set KINET_PROD_APP_PASSWORD in docker/.env}@postgres:5432/${KINET_PROD_POSTGRES_DB:-kinet}"
+      OWNER_DATABASE_URL: "postgresql+psycopg://kinet_owner:${KINET_PROD_OWNER_PASSWORD:?set KINET_PROD_OWNER_PASSWORD in docker/.env}@postgres:5432/${KINET_PROD_POSTGRES_DB:-kinet}"
+      SECRET_KEY: ${KINET_PROD_SECRET_KEY:?set KINET_PROD_SECRET_KEY in docker/.env}
+      LOG_LEVEL: ${KINET_PROD_LOG_LEVEL:-INFO}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    image: kinet-api:prod
+    build:
+      context: ../apps/api
+      dockerfile: dockerfile
+    environment:
+      DATABASE_URL: "postgresql+psycopg://kinet_app:${KINET_PROD_APP_PASSWORD:?set KINET_PROD_APP_PASSWORD in docker/.env}@postgres:5432/${KINET_PROD_POSTGRES_DB:-kinet}"
+      SECRET_KEY: ${KINET_PROD_SECRET_KEY:?set KINET_PROD_SECRET_KEY in docker/.env}
+      LOG_LEVEL: ${KINET_PROD_LOG_LEVEL:-INFO}
+      # Caddy is the only peer allowed to set X-Forwarded-* (see networks).
+      FORWARDED_ALLOW_IPS: 172.28.0.10
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+    restart: unless-stopped
+
+  worker:
+    image: kinet-api:prod
+    pull_policy: never
+    command: ["python", "-m", "src.worker"]
+    environment:
+      DATABASE_URL: "postgresql+psycopg://kinet_app:${KINET_PROD_APP_PASSWORD:?set KINET_PROD_APP_PASSWORD in docker/.env}@postgres:5432/${KINET_PROD_POSTGRES_DB:-kinet}"
+      SECRET_KEY: ${KINET_PROD_SECRET_KEY:?set KINET_PROD_SECRET_KEY in docker/.env}
+      LOG_LEVEL: ${KINET_PROD_LOG_LEVEL:-INFO}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ../apps/web
+      dockerfile: dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOST: 0.0.0.0
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${KINET_PROD_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_started
+    networks:
+      default:
+        ipv4_address: 172.28.0.10
+    restart: unless-stopped
+
+  # Daily logical backups, 14 kept. restore.sh documents the drill.
+  backup:
+    image: postgres:18-alpine
+    environment:
+      PGHOST: postgres
+      PGUSER: kinet_owner
+      PGPASSWORD: ${KINET_PROD_OWNER_PASSWORD:?set KINET_PROD_OWNER_PASSWORD in docker/.env}
+      PGDATABASE: ${KINET_PROD_POSTGRES_DB:-kinet}
+      BACKUP_KEEP: "14"
+    volumes:
+      - backup-data:/backup
+      - ./backup/backup.sh:/usr/local/bin/backup.sh:ro
+      - ./backup/restore.sh:/usr/local/bin/restore.sh:ro
+    command: ["sh", "/usr/local/bin/backup.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres-prod-data:
+  backup-data:
+  caddy-data:
+  caddy-config:
+
+# Fixed subnet so FORWARDED_ALLOW_IPS can name Caddy exactly instead of
+# trusting a whole private range.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
