@@ -215,7 +215,8 @@ def project_can(
     writable = not archived and not workspace_archived
     return ProjectCan(
         update=writable and (godmode or _permits(grants, "project", "update")),
-        archive=godmode or _permits(grants, "project", "delete"),
+        archive=(godmode or _permits(grants, "project", "delete"))
+        and (archived or not workspace_archived),
         read_members=godmode or _permits(grants, "member", "read"),
         update_members=writable and (godmode or _permits(grants, "member", "update")),
         read_audit=godmode or _permits(grants, "audit_log", "read"),
@@ -235,10 +236,14 @@ def member_can(
 ) -> MemberCan:
     """`can` of a workspace member row. Revoking the membership is allowed even
     in an archived workspace (spec M1 3.2), so `delete` is not masked."""
-    if godmode:
-        return MemberCan(update=True, delete=True, resend_invite=is_invited)
-
     writable = not workspace_archived
+    if godmode:
+        return MemberCan(
+            update=writable,
+            delete=True,
+            resend_invite=writable and is_invited,
+        )
+
     return MemberCan(
         update=(
             writable
@@ -289,10 +294,13 @@ def project_member_can(
     """`can` of one project row of a member. `delete` is false without an
     override; both the override removed and the workspace role it reveals must
     be subsets (laws 2 and 5)."""
-    if godmode:
-        return OverrideCan(update=True, delete=member_override_grants is not None)
-
     writable = not archived and not workspace_archived
+    if godmode:
+        return OverrideCan(
+            update=writable,
+            delete=writable and member_override_grants is not None,
+        )
+
     return OverrideCan(
         update=(
             writable

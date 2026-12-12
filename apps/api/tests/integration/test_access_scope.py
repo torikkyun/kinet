@@ -6,6 +6,7 @@ from uuid import uuid4
 from sqlalchemy import event, select
 
 from src.core.db import engine
+from src.core.time import utcnow
 from src.modules.access.catalog import DEFAULT_ROLE_GRANTS, Grant
 from src.modules.access.filters import (
     visible_audit,
@@ -439,9 +440,16 @@ def test_assignable_roles_at_project_scope_use_the_override(db_session):
     assert names == {"Member", "Viewer", "External-Client"}
 
 
-def test_role_can_follows_godmode(db_session):
+def test_role_can_follows_godmode_and_archive(db_session):
+    workspace, _ = _workspace(db_session)
     god = _user(db_session, is_godmode=True)
     regular = _user(db_session)
 
-    assert can_for_roles(_actor(god)).update is True
-    assert can_for_roles(_actor(regular)).update is False
+    assert can_for_roles(_actor(god), workspace).update is True
+    assert can_for_roles(_actor(regular), workspace).update is False
+
+    workspace.archived_at = utcnow()
+    db_session.add(workspace)
+    db_session.commit()
+
+    assert can_for_roles(_actor(god), workspace).update is False

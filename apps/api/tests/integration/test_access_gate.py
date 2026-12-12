@@ -11,7 +11,12 @@ from src.core.time import utcnow
 from src.modules.access.catalog import DEFAULT_ROLE_GRANTS, Grant
 from src.modules.access.deps import SESSION_COOKIE
 from src.modules.access.models import Role, RoleGrant
-from src.modules.access.service import can_for_projects, can_for_workspaces
+from src.modules.access.service import (
+    can_for_members,
+    can_for_project_members,
+    can_for_projects,
+    can_for_workspaces,
+)
 from src.modules.identity.models import AppUser, UserSession
 from src.modules.workspaces.models import (
     Project,
@@ -374,90 +379,156 @@ def _gate(response, allowed: bool) -> None:
     if allowed:
         assert response.status_code == 501, response.json()
     else:
-        assert response.status_code in (403, 404), response.json()
+        assert response.status_code in (403, 404, 409), response.json()
+
+
+def _set_archive_state(
+    session, workspace, project, *, workspace_archived: bool, project_archived: bool
+) -> None:
+    workspace.archived_at = utcnow() if workspace_archived else None
+    project.archived_at = utcnow() if project_archived else None
+    session.add_all([workspace, project])
+    session.commit()
+
+
+def _actor(user):
+    return SimpleNamespace(id=user.id, is_godmode=user.is_godmode)
 
 
 def test_workspace_can_matches_the_workspace_route_gates(client, db_session):
     world = _world(db_session)
-    workspace_id = world.workspace.id
+    god = _user(db_session, is_godmode=True)
+    users = (god, world.owner, world.member, world.viewer, world.empty)
+    target = SimpleNamespace(user_id=world.viewer.id, status="active")
 
-    for user in (world.owner, world.viewer, world.member, world.empty):
-        _login(client, db_session, user)
-        can = can_for_workspaces(
-            db_session,
-            SimpleNamespace(id=user.id, is_godmode=user.is_godmode),
-            [world.workspace],
-        )[workspace_id]
+    for workspace_archived in (False, True):
+        for project_archived in (False, True):
+            _set_archive_state(
+                db_session,
+                world.workspace,
+                world.project,
+                workspace_archived=workspace_archived,
+                project_archived=project_archived,
+            )
+            for user in users:
+                _login(client, db_session, user)
+                actor = _actor(user)
+                can = can_for_workspaces(db_session, actor, [world.workspace])[
+                    world.workspace.id
+                ]
+                member = can_for_members(db_session, actor, world.workspace, [target])[
+                    world.viewer.id
+                ]
 
-        _gate(client.get("/api/v1/workspaces/acme"), can.read)
-        _gate(
-            client.patch("/api/v1/workspaces/acme", json={"name": "Renamed"}),
-            can.update,
-        )
-        _gate(
-            client.post(
-                "/api/v1/workspaces/acme/projects",
-                json={"key": "NEW", "name": "New"},
-            ),
-            can.create_project,
-        )
-        _gate(client.get("/api/v1/workspaces/acme/members"), can.read_members)
-        _gate(
-            client.post(
-                "/api/v1/workspaces/acme/members",
-                json={"email": "new@example.com"},
-            ),
-            can.create_member,
-        )
-        _gate(
-            client.patch(
-                f"/api/v1/workspaces/acme/members/{world.viewer.id}",
-                json={"role_id": None},
-            ),
-            can.update_member,
-        )
-        _gate(
-            client.delete(f"/api/v1/workspaces/acme/members/{world.viewer.id}"),
-            can.delete_member,
-        )
-        _gate(client.get("/api/v1/workspaces/acme/roles"), can.read_roles)
+                _gate(client.get("/api/v1/workspaces/acme"), can.read)
+                _gate(
+                    client.patch("/api/v1/workspaces/acme", json={"name": "Renamed"}),
+                    can.update,
+                )
+                _gate(
+                    client.post(
+                        "/api/v1/workspaces/acme/projects",
+                        json={"key": "NEW", "name": "New"},
+                    ),
+                    can.create_project,
+                )
+                _gate(
+                    client.get("/api/v1/workspaces/acme/members"),
+                    can.read_members,
+                )
+                _gate(
+                    client.post(
+                        "/api/v1/workspaces/acme/members",
+                        json={"email": "new@example.com"},
+                    ),
+                    can.create_member,
+                )
+                _gate(
+                    client.patch(
+                        f"/api/v1/workspaces/acme/members/{world.viewer.id}",
+                        json={"role_id": None},
+                    ),
+                    member.update,
+                )
+                _gate(
+                    client.delete(f"/api/v1/workspaces/acme/members/{world.viewer.id}"),
+                    member.delete,
+                )
+                _gate(client.get("/api/v1/workspaces/acme/roles"), can.read_roles)
 
-        client.headers.pop("Cookie")
+                client.headers.pop("Cookie")
 
 
 def test_project_can_matches_the_project_route_gates(client, db_session):
     world = _world(db_session)
-    project_id = world.project.id
+    god = _user(db_session, is_godmode=True)
+    with_override = _user(db_session)
+    _member(db_session, with_override, world.workspace, world.roles["Viewer"])
+    _override(db_session, with_override, world.project, world.roles["Viewer"])
+    target = SimpleNamespace(user_id=with_override.id, status="active")
+    users = (god, world.owner, world.member, world.viewer, world.empty)
 
-    for user in (world.owner, world.viewer, world.member, world.empty):
-        _login(client, db_session, user)
-        can = can_for_projects(
-            db_session,
-            SimpleNamespace(id=user.id, is_godmode=user.is_godmode),
-            [world.project],
-            workspace_archived=False,
-        )[project_id]
+    for workspace_archived in (False, True):
+        for project_archived in (False, True):
+            _set_archive_state(
+                db_session,
+                world.workspace,
+                world.project,
+                workspace_archived=workspace_archived,
+                project_archived=project_archived,
+            )
+            for user in users:
+                _login(client, db_session, user)
+                actor = _actor(user)
+                can = can_for_projects(
+                    db_session,
+                    actor,
+                    [world.project],
+                    workspace_archived=workspace_archived,
+                )[world.project.id]
+                override_can = can_for_project_members(
+                    db_session,
+                    actor,
+                    world.project,
+                    [target],
+                    workspace_archived=workspace_archived,
+                )[with_override.id]
 
-        _gate(
-            client.patch(
-                "/api/v1/workspaces/acme/projects/KIN", json={"name": "Renamed"}
-            ),
-            can.update,
-        )
-        _gate(client.post("/api/v1/workspaces/acme/projects/KIN/archive"), can.archive)
-        _gate(
-            client.get("/api/v1/workspaces/acme/projects/KIN/members"),
-            can.read_members,
-        )
-        _gate(
-            client.put(
-                f"/api/v1/workspaces/acme/projects/KIN/members/{world.member.id}",
-                json={"role_id": str(world.roles["Viewer"].id)},
-            ),
-            can.update_members,
-        )
+                _gate(
+                    client.patch(
+                        "/api/v1/workspaces/acme/projects/KIN",
+                        json={"name": "Renamed"},
+                    ),
+                    can.update,
+                )
+                archive_route = "unarchive" if project_archived else "archive"
+                _gate(
+                    client.post(
+                        f"/api/v1/workspaces/acme/projects/KIN/{archive_route}"
+                    ),
+                    can.archive,
+                )
+                _gate(
+                    client.get("/api/v1/workspaces/acme/projects/KIN/members"),
+                    can.read_members,
+                )
+                _gate(
+                    client.put(
+                        "/api/v1/workspaces/acme/projects/KIN/members/"
+                        f"{with_override.id}",
+                        json={"role_id": str(world.roles["Viewer"].id)},
+                    ),
+                    can.update_members,
+                )
+                _gate(
+                    client.delete(
+                        "/api/v1/workspaces/acme/projects/KIN/members/"
+                        f"{with_override.id}"
+                    ),
+                    override_can.delete,
+                )
 
-        client.headers.pop("Cookie")
+                client.headers.pop("Cookie")
 
 
 def test_project_override_replaces_the_workspace_role_at_the_gate(client, db_session):

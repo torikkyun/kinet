@@ -558,6 +558,50 @@ def test_project_member_can_is_false_when_the_project_is_archived():
     assert can.delete is False
 
 
+def test_godmode_member_can_hides_writes_in_an_archived_workspace():
+    can = member_can(
+        actor_workspace_grants=(),
+        actor_project_grants={},
+        member_workspace_grants=MEMBER,
+        member_override_grants={},
+        is_self=False,
+        is_invited=True,
+        workspace_archived=True,
+        godmode=True,
+    )
+
+    assert can.update is False
+    assert can.resend_invite is False
+    assert can.delete is True
+
+
+def test_godmode_project_member_can_hides_writes_when_archived():
+    for archived, workspace_archived in ((True, False), (False, True)):
+        can = project_member_can(
+            actor_project_grants=(),
+            member_effective_grants=VIEWER,
+            member_workspace_grants=VIEWER,
+            member_override_grants=VIEWER,
+            is_self=False,
+            archived=archived,
+            workspace_archived=workspace_archived,
+            godmode=True,
+        )
+
+        assert can.update is False
+        assert can.delete is False
+
+
+def test_project_can_archive_requires_an_active_workspace():
+    live = project_can(OWNER)
+    workspace_archived = project_can(OWNER, workspace_archived=True)
+    project_archived = project_can(OWNER, archived=True)
+
+    assert live.archive is True
+    assert workspace_archived.archive is False
+    assert project_archived.archive is True
+
+
 def test_role_can_is_godmode_only():
     assert role_can(godmode=True).update is True
     assert role_can(godmode=False).update is False

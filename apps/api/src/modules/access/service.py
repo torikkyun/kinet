@@ -229,8 +229,10 @@ def can_for_projects(
     }
 
 
-def can_for_roles(actor: Actor) -> RoleCan:
-    return policy.role_can(godmode=actor.is_godmode)
+def can_for_roles(actor: Actor, workspace: Workspace) -> RoleCan:
+    return policy.role_can(
+        godmode=actor.is_godmode, archived=workspace.archived_at is not None
+    )
 
 
 def can_for_members(
