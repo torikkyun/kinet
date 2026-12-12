@@ -37,10 +37,12 @@
     "description": "Kinet is ready. Workspaces, work items and other features will arrive in later milestones."
   },
   "errors": {
+    "BAD_REQUEST": "The request is malformed.",
     "UNAUTHENTICATED": "Your session has ended. Please sign in again.",
     "FORBIDDEN": "You do not have permission to do this.",
     "ORIGIN_FORBIDDEN": "The request came from an origin that is not allowed.",
     "NOT_FOUND": "Resource not found.",
+    "METHOD_NOT_ALLOWED": "This method is not allowed.",
     "CONFLICT": "The action violates a data constraint.",
     "VALIDATION_FAILED": "The submitted data is invalid.",
     "INTERNAL_ERROR": "The server ran into an error. Please try again.",

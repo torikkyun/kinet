@@ -37,10 +37,12 @@
     "description": "Kinet đã sẵn sàng. Workspace, work item và các tính năng khác sẽ xuất hiện ở các milestone sau."
   },
   "errors": {
+    "BAD_REQUEST": "Yêu cầu không hợp lệ.",
     "UNAUTHENTICATED": "Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.",
     "FORBIDDEN": "Bạn không có quyền thực hiện thao tác này.",
     "ORIGIN_FORBIDDEN": "Yêu cầu đến từ nguồn không được phép.",
     "NOT_FOUND": "Không tìm thấy tài nguyên.",
+    "METHOD_NOT_ALLOWED": "Phương thức không được hỗ trợ.",
     "CONFLICT": "Thao tác vi phạm ràng buộc dữ liệu.",
     "VALIDATION_FAILED": "Dữ liệu nhập không hợp lệ.",
     "INTERNAL_ERROR": "Máy chủ gặp lỗi. Vui lòng thử lại.",

@@ -5,10 +5,12 @@ import vi from "@/locales/vi.json"
 
 // Bảng lỗi trong docs/api-contract.md (mục "Lỗi"); thêm code mới thì thêm vào đây.
 const CONTRACT_ERROR_CODES = [
+  "BAD_REQUEST",
   "UNAUTHENTICATED",
   "FORBIDDEN",
   "ORIGIN_FORBIDDEN",
   "NOT_FOUND",
+  "METHOD_NOT_ALLOWED",
   "CONFLICT",
   "VALIDATION_FAILED",
   "INTERNAL_ERROR",
