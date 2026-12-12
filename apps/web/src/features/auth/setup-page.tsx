@@ -6,12 +6,12 @@ import { useTranslation } from "react-i18next"
 import { ApiError } from "@/api/client"
 import { queryKeys } from "@/api/query-keys"
 import { Button } from "@/components/ui/button"
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { LocaleSelect } from "@/components/locale-select"
 import { useSetupStatus } from "@/hooks/use-setup-status"
 import { getStoredLanguage, setLanguage, type Language } from "@/lib/i18n"
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordProblem } from "@/lib/password"
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password"
 import { AuthCard } from "@/features/auth/components/auth-card"
 import { AuthLoading } from "@/features/auth/components/auth-loading"
 import { ErrorAlert } from "@/components/error-alert"
@@ -28,7 +28,6 @@ export function SetupPage() {
   const [password, setPassword] = useState("")
   const [locale, setLocale] = useState<Language>(getStoredLanguage)
   const [token, setToken] = useState("")
-  const [formError, setFormError] = useState<string | null>(null)
 
   useEffect(() => {
     if (setupStatus.data?.closed) void navigate({ to: "/login", replace: true })
@@ -61,17 +60,7 @@ export function SetupPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setFormError(null)
-
-    const problem = passwordProblem(password)
-    if (problem) {
-      setFormError(t(problem === "too_short" ? "auth.passwordTooShort" : "auth.passwordTooLong"))
-      return
-    }
-    if (requiresToken && !token.trim()) {
-      setFormError(t("setup.tokenRequired"))
-      return
-    }
+    createSetup.reset()
 
     try {
       await createSetup.mutateAsync({
@@ -94,13 +83,14 @@ export function SetupPage() {
 
   return (
     <AuthCard title={t("setup.title")} description={t("setup.description")}>
-      <form onSubmit={handleSubmit} noValidate>
+      <form onSubmit={handleSubmit}>
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="name">{t("setup.name")}</FieldLabel>
             <Input
               id="name"
               autoComplete="name"
+              pattern=".*\S.*"
               value={name}
               onChange={(event) => setName(event.target.value)}
               required
@@ -117,7 +107,7 @@ export function SetupPage() {
               required
             />
           </Field>
-          <Field data-invalid={formError ? true : undefined}>
+          <Field>
             <FieldLabel htmlFor="password">{t("setup.password")}</FieldLabel>
             <Input
               id="password"
@@ -127,7 +117,6 @@ export function SetupPage() {
               maxLength={PASSWORD_MAX_LENGTH}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              aria-invalid={formError ? true : undefined}
               required
             />
             <FieldDescription>{t("auth.passwordHint")}</FieldDescription>
@@ -150,13 +139,15 @@ export function SetupPage() {
                 id="token"
                 autoComplete="off"
                 value={token}
-                onChange={(event) => setToken(event.target.value)}
+                onChange={(event) => {
+                  setToken(event.target.value)
+                  createSetup.reset()
+                }}
                 required
               />
               <FieldDescription>{t("setup.tokenHint")}</FieldDescription>
             </Field>
           )}
-          {formError && <FieldError>{formError}</FieldError>}
           {createSetup.isError && <ErrorAlert error={createSetup.error} hint={tokenHint} />}
           <Button type="submit" disabled={createSetup.isPending}>
             {createSetup.isPending ? t("setup.submitting") : t("setup.submit")}

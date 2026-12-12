@@ -50,8 +50,9 @@ export function UserMenu() {
   )
 
   return (
-    <SidebarMenu>
-      <SidebarMenuItem>
+    <div className="flex flex-col gap-2">
+      <SidebarMenu>
+        <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
@@ -100,6 +101,7 @@ export function UserMenu() {
                     <DropdownMenuRadioItem
                       key={language}
                       value={language}
+                      closeOnClick
                       disabled={updateProfile.isPending}
                     >
                       {t(`language.${language}`)}
@@ -122,7 +124,13 @@ export function UserMenu() {
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-      </SidebarMenuItem>
-    </SidebarMenu>
+        </SidebarMenuItem>
+      </SidebarMenu>
+      {updateProfile.isError && (
+        <div className="px-2">
+          <ErrorAlert error={updateProfile.error} />
+        </div>
+      )}
+    </div>
   )
 }

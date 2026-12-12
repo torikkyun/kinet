@@ -40,11 +40,7 @@
     "invalidLinkTitle": "Liên kết không dùng được",
     "invalidLinkDescription": "Liên kết này thiếu mã, đã hết hạn hoặc đã được dùng. Hãy yêu cầu liên kết mới.",
     "backToLogin": "Về trang đăng nhập",
-    "passwordMismatch": "Mật khẩu nhập lại không khớp.",
-    "passwordTooShort": "Mật khẩu phải có ít nhất 10 ký tự.",
-    "passwordTooLong": "Mật khẩu tối đa 128 ký tự.",
-    "nameRequired": "Nhập tên của bạn.",
-    "currentPasswordRequired": "Nhập mật khẩu hiện tại."
+    "passwordMismatch": "Mật khẩu nhập lại không khớp."
   },
   "login": {
     "title": "Đăng nhập",
@@ -65,7 +61,6 @@
     "locale": "Ngôn ngữ",
     "token": "Mã thiết lập",
     "tokenHint": "Máy chủ yêu cầu mã trong biến môi trường SETUP_TOKEN.",
-    "tokenRequired": "Nhập mã thiết lập do máy chủ cung cấp.",
     "submit": "Tạo tài khoản",
     "submitting": "Đang tạo…",
     "tokenInvalidHint": "Mã thiết lập không đúng. Kiểm tra biến môi trường SETUP_TOKEN của máy chủ."

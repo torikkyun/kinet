@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react"
+import { useRef, useState, type FormEvent } from "react"
 import { CircleCheckIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/card"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordProblem } from "@/lib/password"
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password"
 import { ErrorAlert } from "@/components/error-alert"
 import { useChangePassword } from "@/features/account/hooks/use-change-password"
 
@@ -25,28 +25,28 @@ export function PasswordForm() {
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [formError, setFormError] = useState<string | null>(null)
+  const confirmRef = useRef<HTMLInputElement>(null)
+
+  const invalidCurrentPassword =
+    changePassword.error instanceof ApiError &&
+    changePassword.error.code === "INVALID_CREDENTIALS"
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setFormError(null)
+    changePassword.reset()
 
-    if (!currentPassword) {
-      setFormError(t("auth.currentPasswordRequired"))
-      return
-    }
-
-    const problem = passwordProblem(newPassword)
-    if (problem) {
-      setFormError(t(problem === "too_short" ? "auth.passwordTooShort" : "auth.passwordTooLong"))
-      return
-    }
     if (newPassword !== confirmPassword) {
       setFormError(t("auth.passwordMismatch"))
+      confirmRef.current?.focus()
       return
     }
 
     try {
-      await changePassword.mutateAsync({ current_password: currentPassword, new_password: newPassword })
+      await changePassword.mutateAsync({
+        current_password: currentPassword,
+        new_password: newPassword,
+      })
       setCurrentPassword("")
       setNewPassword("")
       setConfirmPassword("")
@@ -55,10 +55,6 @@ export function PasswordForm() {
     }
   }
 
-  const invalidCurrentPassword =
-    changePassword.error instanceof ApiError &&
-    changePassword.error.code === "INVALID_CREDENTIALS"
-
   return (
     <Card>
       <CardHeader>
@@ -66,20 +62,27 @@ export function PasswordForm() {
         <CardDescription>{t("account.passwordDescription")}</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} noValidate>
+        <form onSubmit={handleSubmit}>
           <FieldGroup>
-            <Field>
+            <Field data-invalid={invalidCurrentPassword || undefined}>
               <FieldLabel htmlFor="current-password">{t("account.currentPassword")}</FieldLabel>
               <Input
                 id="current-password"
                 type="password"
                 autoComplete="current-password"
                 value={currentPassword}
-                onChange={(event) => setCurrentPassword(event.target.value)}
+                onChange={(event) => {
+                  setCurrentPassword(event.target.value)
+                  changePassword.reset()
+                }}
+                aria-invalid={invalidCurrentPassword || undefined}
+                aria-describedby={
+                  invalidCurrentPassword ? "current-password-error" : undefined
+                }
                 required
               />
             </Field>
-            <Field data-invalid={formError ? true : undefined}>
+            <Field>
               <FieldLabel htmlFor="new-password">{t("account.newPassword")}</FieldLabel>
               <Input
                 id="new-password"
@@ -88,8 +91,10 @@ export function PasswordForm() {
                 minLength={PASSWORD_MIN_LENGTH}
                 maxLength={PASSWORD_MAX_LENGTH}
                 value={newPassword}
-                onChange={(event) => setNewPassword(event.target.value)}
-                aria-invalid={formError ? true : undefined}
+                onChange={(event) => {
+                  setNewPassword(event.target.value)
+                  changePassword.reset()
+                }}
                 required
               />
               <FieldDescription>{t("auth.passwordHint")}</FieldDescription>
@@ -98,17 +103,23 @@ export function PasswordForm() {
               <FieldLabel htmlFor="confirm-password">{t("account.confirmPassword")}</FieldLabel>
               <Input
                 id="confirm-password"
+                ref={confirmRef}
                 type="password"
                 autoComplete="new-password"
                 minLength={PASSWORD_MIN_LENGTH}
                 maxLength={PASSWORD_MAX_LENGTH}
                 value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
+                onChange={(event) => {
+                  setConfirmPassword(event.target.value)
+                  setFormError(null)
+                  changePassword.reset()
+                }}
                 aria-invalid={formError ? true : undefined}
+                aria-describedby={formError ? "confirm-password-error" : undefined}
                 required
               />
+              {formError && <FieldError id="confirm-password-error">{formError}</FieldError>}
             </Field>
-            {formError && <FieldError>{formError}</FieldError>}
             {changePassword.isSuccess && (
               <Alert>
                 <CircleCheckIcon />
@@ -117,10 +128,12 @@ export function PasswordForm() {
               </Alert>
             )}
             {changePassword.isError && (
-              <ErrorAlert
-                error={changePassword.error}
-                hint={invalidCurrentPassword ? t("account.currentPasswordInvalid") : undefined}
-              />
+              <div id={invalidCurrentPassword ? "current-password-error" : undefined}>
+                <ErrorAlert
+                  error={changePassword.error}
+                  hint={invalidCurrentPassword ? t("account.currentPasswordInvalid") : undefined}
+                />
+              </div>
             )}
             <Button type="submit" disabled={changePassword.isPending}>
               {changePassword.isPending ? t("account.changingPassword") : t("account.changePassword")}

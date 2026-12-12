@@ -40,11 +40,7 @@
     "invalidLinkTitle": "This link cannot be used",
     "invalidLinkDescription": "The link is missing its token, has expired or was already used. Request a new link.",
     "backToLogin": "Back to sign in",
-    "passwordMismatch": "The passwords do not match.",
-    "passwordTooShort": "The password must be at least 10 characters.",
-    "passwordTooLong": "The password can be at most 128 characters.",
-    "nameRequired": "Enter your name.",
-    "currentPasswordRequired": "Enter your current password."
+    "passwordMismatch": "The passwords do not match."
   },
   "login": {
     "title": "Sign in",
@@ -65,7 +61,6 @@
     "locale": "Language",
     "token": "Setup token",
     "tokenHint": "The server requires the value of its SETUP_TOKEN environment variable.",
-    "tokenRequired": "Enter the setup token provided by the server.",
     "submit": "Create account",
     "submitting": "Creating…",
     "tokenInvalidHint": "The setup token is incorrect. Check the server's SETUP_TOKEN environment variable."

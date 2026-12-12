@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react"
+import { useRef, useState, type FormEvent } from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
@@ -12,7 +12,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordProblem } from "@/lib/password"
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password"
 import { AuthCard } from "@/features/auth/components/auth-card"
 import { ErrorAlert } from "@/components/error-alert"
 import { useActivate } from "@/features/auth/hooks/use-auth-actions"
@@ -27,6 +27,7 @@ export function ActivatePage() {
   const [password, setPassword] = useState("")
   const [confirm, setConfirm] = useState("")
   const [formError, setFormError] = useState<string | null>(null)
+  const confirmRef = useRef<HTMLInputElement>(null)
 
   if (!token) {
     return (
@@ -41,21 +42,13 @@ export function ActivatePage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setFormError(null)
+    activate.reset()
 
     if (!token) return
 
-    if (!name.trim()) {
-      setFormError(t("auth.nameRequired"))
-      return
-    }
-
-    const problem = passwordProblem(password)
-    if (problem) {
-      setFormError(t(problem === "too_short" ? "auth.passwordTooShort" : "auth.passwordTooLong"))
-      return
-    }
     if (password !== confirm) {
       setFormError(t("auth.passwordMismatch"))
+      confirmRef.current?.focus()
       return
     }
 
@@ -69,19 +62,23 @@ export function ActivatePage() {
 
   return (
     <AuthCard title={t("activate.title")} description={t("activate.description")}>
-      <form onSubmit={handleSubmit} noValidate>
+      <form onSubmit={handleSubmit}>
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="name">{t("activate.name")}</FieldLabel>
             <Input
               id="name"
               autoComplete="name"
+              pattern=".*\S.*"
               value={name}
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => {
+                setName(event.target.value)
+                activate.reset()
+              }}
               required
             />
           </Field>
-          <Field data-invalid={formError ? true : undefined}>
+          <Field>
             <FieldLabel htmlFor="password">{t("activate.password")}</FieldLabel>
             <Input
               id="password"
@@ -90,8 +87,10 @@ export function ActivatePage() {
               minLength={PASSWORD_MIN_LENGTH}
               maxLength={PASSWORD_MAX_LENGTH}
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              aria-invalid={formError ? true : undefined}
+              onChange={(event) => {
+                setPassword(event.target.value)
+                activate.reset()
+              }}
               required
             />
             <FieldDescription>{t("auth.passwordHint")}</FieldDescription>
@@ -100,17 +99,23 @@ export function ActivatePage() {
             <FieldLabel htmlFor="confirm">{t("activate.confirm")}</FieldLabel>
             <Input
               id="confirm"
+              ref={confirmRef}
               type="password"
               autoComplete="new-password"
               minLength={PASSWORD_MIN_LENGTH}
               maxLength={PASSWORD_MAX_LENGTH}
               value={confirm}
-              onChange={(event) => setConfirm(event.target.value)}
+              onChange={(event) => {
+                setConfirm(event.target.value)
+                setFormError(null)
+                activate.reset()
+              }}
               aria-invalid={formError ? true : undefined}
+              aria-describedby={formError ? "activate-confirm-error" : undefined}
               required
             />
+            {formError && <FieldError id="activate-confirm-error">{formError}</FieldError>}
           </Field>
-          {formError && <FieldError>{formError}</FieldError>}
           {activate.isError && (
             <ErrorAlert
               error={activate.error}

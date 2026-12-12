@@ -23,12 +23,14 @@ export function ProfileForm({ me }: { me: Me }) {
   const { t } = useTranslation()
   const updateProfile = useUpdateProfile()
   const [name, setName] = useState(me.name)
-  const [locale, setLocale] = useState<Language>(me.locale)
+  const [locale, setLocale] = useState<Language | null>(null)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    updateProfile.reset()
     try {
-      await updateProfile.mutateAsync({ name, locale })
+      await updateProfile.mutateAsync({ name, locale: locale ?? me.locale })
+      setLocale(null)
     } catch {
       // Lỗi hiển thị qua updateProfile.error.
     }
@@ -49,7 +51,10 @@ export function ProfileForm({ me }: { me: Me }) {
                 id="account-name"
                 autoComplete="name"
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                onChange={(event) => {
+                  setName(event.target.value)
+                  updateProfile.reset()
+                }}
                 required
               />
             </Field>
@@ -59,7 +64,14 @@ export function ProfileForm({ me }: { me: Me }) {
             </Field>
             <Field>
               <FieldLabel htmlFor="account-locale">{t("account.locale")}</FieldLabel>
-              <LocaleSelect id="account-locale" value={locale} onValueChange={setLocale} />
+              <LocaleSelect
+                id="account-locale"
+                value={locale ?? me.locale}
+                onValueChange={(next) => {
+                  setLocale(next)
+                  updateProfile.reset()
+                }}
+              />
             </Field>
             {updateProfile.isSuccess && (
               <Alert>
