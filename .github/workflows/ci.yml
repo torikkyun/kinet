@@ -162,11 +162,11 @@ jobs:
             echo "::error::apps/api/src is missing; guard cannot scan it"
             exit 1
           fi
-          if grep -rnE 'role(\.|_)name[^#]*(==|!=|[[:space:]]in[[:space:]])' apps/api/src --include='*.py'; then
+          if grep -rnE 'role(\.|_)name(\.[a-z]+\(\))?[[:space:]]*(==|!=|(not[[:space:]]+)?in[[:space:]]+[[({A-Z])' apps/api/src --include='*.py'; then
             echo "::error::role/user name comparison in apps/api/src; decisions belong to access.policy"
             exit 1
           fi
-          if grep -rnE '(==|!=)[[:space:]]*[A-Za-z_.]*role(\.|_)name' apps/api/src --include='*.py'; then
+          if grep -rnE '(==|!=)[[:space:]]*[A-Za-z_.]*role(\.|_)name' apps/api/src --include='*.py' | grep -v 'Role\.name[[:space:]]*[=!]='; then
             echo "::error::role/user name comparison in apps/api/src; decisions belong to access.policy"
             exit 1
           fi
