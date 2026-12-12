@@ -1,0 +1,513 @@
+"""Unit tests for the pure permission rules (spec 4.4, 4.5; K9)."""
+
+from uuid import uuid4
+
+import pytest
+
+from src.modules.access.catalog import DEFAULT_ROLE_GRANTS, Grant
+from src.modules.access.policy import (
+    FIELD_GROUPS,
+    RoleChange,
+    can_change_member,
+    is_allowed,
+    is_member_admin,
+    is_subset,
+    member_can,
+    project_can,
+    project_member_can,
+    role_can,
+    role_is_assignable,
+    workspace_can,
+)
+
+OWNER = DEFAULT_ROLE_GRANTS["Owner"]
+MEMBER = DEFAULT_ROLE_GRANTS["Member"]
+VIEWER = DEFAULT_ROLE_GRANTS["Viewer"]
+EXTERNAL = DEFAULT_ROLE_GRANTS["External-Client"]
+
+
+def grants(*pairs, scope="all", field_groups=()) -> tuple[Grant, ...]:
+    return tuple(
+        Grant(resource, action, scope=scope, field_groups=tuple(field_groups))
+        for resource, action in pairs
+    )
+
+
+@pytest.mark.parametrize(
+    ("grant_scope", "needed_scope", "expected"),
+    [
+        ("all", "all", True),
+        ("all", "own", True),
+        ("all", "assigned", True),
+        ("own", "all", False),
+        ("own", "own", True),
+        ("own", "assigned", False),
+        ("assigned", "all", False),
+        ("assigned", "own", False),
+        ("assigned", "assigned", True),
+    ],
+)
+def test_scope_matrix(grant_scope, needed_scope, expected):
+    role = grants(("work_item", "update"), scope=grant_scope)
+
+    assert is_allowed(role, "work_item", "update", scope=needed_scope) is expected
+
+
+@pytest.mark.parametrize(
+    ("grant_groups", "needed_groups", "expected"),
+    [
+        ((), (), True),
+        ((), ("content",), True),
+        ((), tuple(FIELD_GROUPS), True),
+        (("content",), ("content",), True),
+        (("content",), ("content", "state"), False),
+        (("content", "state"), ("state",), True),
+        (tuple(FIELD_GROUPS), ("structure",), True),
+        ((), ("structure",), True),
+    ],
+)
+def test_field_group_matrix(grant_groups, needed_groups, expected):
+    role = grants(("work_item", "update"), field_groups=grant_groups)
+
+    assert (
+        is_allowed(
+            role,
+            "work_item",
+            "update",
+            field_groups=needed_groups,
+            linked_work_items_readable=True,
+        )
+        is expected
+    )
+
+
+def test_an_empty_role_never_grants_anything():
+    assert is_allowed((), "workspace", "read") is False
+    assert is_allowed((), "work_item", "read", scope="own") is False
+
+
+def test_a_comment_operation_needs_work_item_read_on_the_parent():
+    role = grants(("comment", "read"))
+
+    assert is_allowed(role, "comment", "read") is False
+    assert is_allowed(role, "comment", "read", parent_work_item_readable=False) is False
+    assert is_allowed(role, "comment", "read", parent_work_item_readable=True) is True
+
+
+def test_a_structure_change_needs_read_on_the_other_end():
+    role = grants(("work_item", "update"))
+
+    assert is_allowed(role, "work_item", "update", field_groups=("structure",)) is False
+    assert (
+        is_allowed(
+            role,
+            "work_item",
+            "update",
+            field_groups=("structure",),
+            linked_work_items_readable=False,
+        )
+        is False
+    )
+    assert (
+        is_allowed(
+            role,
+            "work_item",
+            "update",
+            field_groups=("structure",),
+            linked_work_items_readable=True,
+        )
+        is True
+    )
+
+
+def test_a_structure_check_is_only_required_when_structure_changes():
+    role = grants(("work_item", "update"))
+
+    assert is_allowed(role, "work_item", "update", field_groups=("content",)) is True
+
+
+def test_is_subset_respects_scope_and_field_groups():
+    narrow = grants(("work_item", "update"), scope="own", field_groups=("content",))
+    wide = grants(("work_item", "update"), scope="all")
+
+    assert is_subset(narrow, wide) is True
+    assert is_subset(wide, narrow) is False
+    assert is_subset((), narrow) is True
+    assert is_subset(narrow, ()) is False
+
+
+def test_is_subset_needs_the_same_pair():
+    assert (
+        is_subset(grants(("project", "update")), grants(("project", "read"))) is False
+    )
+
+
+def test_is_subset_scope_own_does_not_contain_assigned():
+    own = grants(("work_item", "read"), scope="own")
+    assigned = grants(("work_item", "read"), scope="assigned")
+
+    assert is_subset(assigned, own) is False
+    assert is_subset(own, assigned) is False
+
+
+def test_is_subset_empty_field_groups_on_the_superset_means_every_group():
+    everything = grants(("work_item", "update"))
+    content = grants(("work_item", "update"), field_groups=("content",))
+    structure = grants(("work_item", "update"), field_groups=("structure",))
+
+    assert is_subset(content, everything) is True
+    assert is_subset(everything, content) is False
+    assert is_subset(structure, everything) is True
+
+
+@pytest.mark.parametrize("role", [OWNER, MEMBER, VIEWER, EXTERNAL])
+def test_only_roles_with_a_member_write_grant_are_member_admins(role):
+    # Owner is the only seed role with member:create/update/delete.
+    assert is_member_admin(role) is (role is OWNER)
+
+
+def test_owner_can_assign_member_viewer_and_external_but_not_owner():
+    assert role_is_assignable(MEMBER, OWNER) is True
+    assert role_is_assignable(VIEWER, OWNER) is True
+    assert role_is_assignable(EXTERNAL, OWNER) is True
+    assert role_is_assignable(OWNER, OWNER) is False
+    assert role_is_assignable(OWNER, OWNER, godmode=True) is True
+
+
+def test_nobody_can_change_their_own_role_or_revoke_themselves():
+    change = RoleChange(before=MEMBER, after=MEMBER)
+
+    assert (
+        can_change_member(
+            is_self=True,
+            workspace_grants=OWNER,
+            workspace_change=change,
+        )
+        is False
+    )
+
+
+def test_an_owner_can_assign_a_subset_role_but_not_a_member_admin_role():
+    assign_member = RoleChange(before=None, after=MEMBER)
+
+    assert (
+        can_change_member(
+            is_self=False,
+            workspace_grants=OWNER,
+            workspace_change=assign_member,
+        )
+        is True
+    )
+    assert (
+        can_change_member(
+            is_self=False,
+            workspace_grants=OWNER,
+            workspace_change=RoleChange(before=None, after=OWNER),
+        )
+        is False
+    )
+
+
+def test_an_owner_cannot_demote_another_owner():
+    assert (
+        can_change_member(
+            is_self=False,
+            workspace_grants=OWNER,
+            workspace_change=RoleChange(before=OWNER, after=MEMBER),
+        )
+        is False
+    )
+
+
+def test_a_role_above_the_actor_cannot_be_changed_or_revoked():
+    assert (
+        can_change_member(
+            is_self=False,
+            workspace_grants=MEMBER,
+            workspace_change=RoleChange(before=OWNER, after=None),
+        )
+        is False
+    )
+
+
+def test_removing_an_override_may_not_reveal_a_higher_workspace_role():
+    """K9 / spec 4.5 law 5: the revealed role must be a subset."""
+    revealed_owner = RoleChange(before=MEMBER, after=OWNER, check_before=False)
+
+    assert (
+        can_change_member(
+            is_self=False,
+            workspace_grants=(),
+            project_changes=[(VIEWER, revealed_owner)],
+        )
+        is False
+    )
+
+
+def test_removing_an_override_may_reveal_an_empty_workspace_role():
+    revealed_nothing = RoleChange(before=MEMBER, after=None, check_before=False)
+
+    assert (
+        can_change_member(
+            is_self=False,
+            workspace_grants=(),
+            project_changes=[(VIEWER, revealed_nothing)],
+        )
+        is True
+    )
+
+
+def test_removing_an_override_holding_a_member_admin_role_needs_godmode():
+    revealed_viewer = RoleChange(before=OWNER, after=VIEWER, check_before=False)
+
+    assert (
+        can_change_member(
+            is_self=False,
+            workspace_grants=(),
+            project_changes=[(OWNER, revealed_viewer)],
+        )
+        is False
+    )
+
+
+def test_revoking_a_membership_checks_every_removed_override():
+    """K9 / law 6: one override above the actor refuses the whole operation."""
+    actor_project = MEMBER
+    override_above = OWNER
+
+    assert (
+        can_change_member(
+            is_self=False,
+            workspace_grants=OWNER,
+            workspace_change=RoleChange(before=MEMBER, after=None),
+            project_changes=[
+                (actor_project, RoleChange(before=override_above, after=None))
+            ],
+        )
+        is False
+    )
+
+
+def test_revoking_a_membership_with_a_plain_override_is_allowed():
+    assert (
+        can_change_member(
+            is_self=False,
+            workspace_grants=OWNER,
+            workspace_change=RoleChange(before=MEMBER, after=None),
+            project_changes=[(OWNER, RoleChange(before=VIEWER, after=None))],
+        )
+        is True
+    )
+
+
+def test_setting_a_first_override_checks_the_current_effective_role():
+    """D25: the workspace role is the role before the first override."""
+    assert (
+        can_change_member(
+            is_self=False,
+            workspace_grants=(),
+            project_changes=[(MEMBER, RoleChange(before=OWNER, after=VIEWER))],
+        )
+        is False
+    )
+
+
+def test_workspace_can_for_an_owner_keeps_revoking_when_archived():
+    live = workspace_can(OWNER)
+    archived = workspace_can(OWNER, archived=True)
+
+    assert live.read is True
+    assert live.update is True
+    assert live.create_project is True
+    assert live.create_member is True
+    assert live.update_member is True
+    assert live.delete_member is True
+    assert live.read_audit is True
+    assert live.manage_roles is False
+    assert live.archive is False
+
+    assert archived.update is False
+    assert archived.create_project is False
+    assert archived.create_member is False
+    assert archived.update_member is False
+    assert archived.delete_member is True
+    assert archived.read is True
+
+
+def test_workspace_can_for_godmode_allows_management_but_not_writes_when_archived():
+    live = workspace_can((), godmode=True)
+    archived = workspace_can((), godmode=True, archived=True)
+
+    assert live.manage_roles is True
+    assert live.create_project is True
+    assert archived.manage_roles is False
+    assert archived.create_project is False
+    assert archived.read is True
+
+
+def test_workspace_read_audit_can_come_from_a_project_override():
+    assert workspace_can(MEMBER, read_audit_through_project=True).read_audit is True
+    assert workspace_can(MEMBER).read_audit is False
+
+
+def test_project_can_hides_writes_when_the_workspace_or_project_is_archived():
+    live = project_can(OWNER)
+    project_archived = project_can(OWNER, archived=True)
+    workspace_archived = project_can(OWNER, workspace_archived=True)
+
+    assert live.update is True
+    assert live.archive is True
+    assert live.update_members is True
+    assert live.read_members is True
+    assert live.read_audit is True
+
+    assert project_archived.update is False
+    assert project_archived.update_members is False
+    assert project_archived.read_members is True
+    assert project_archived.archive is True
+
+    assert workspace_archived.update is False
+    assert workspace_archived.update_members is False
+
+
+def test_member_can_for_an_owner_and_a_plain_member():
+    can = member_can(
+        actor_workspace_grants=OWNER,
+        actor_project_grants={},
+        member_workspace_grants=MEMBER,
+        member_override_grants={},
+        is_self=False,
+        is_invited=False,
+    )
+
+    assert can.update is True
+    assert can.delete is True
+    assert can.resend_invite is False
+
+
+def test_member_can_refuses_another_owner_and_the_caller_itself():
+    other_owner = member_can(
+        actor_workspace_grants=OWNER,
+        actor_project_grants={},
+        member_workspace_grants=OWNER,
+        member_override_grants={},
+        is_self=False,
+        is_invited=False,
+    )
+    itself = member_can(
+        actor_workspace_grants=OWNER,
+        actor_project_grants={},
+        member_workspace_grants=MEMBER,
+        member_override_grants={},
+        is_self=True,
+        is_invited=False,
+    )
+
+    assert other_owner.update is False
+    assert other_owner.delete is False
+    assert itself.update is False
+    assert itself.delete is False
+
+
+def test_member_can_allows_revoking_inside_an_archived_workspace():
+    can = member_can(
+        actor_workspace_grants=OWNER,
+        actor_project_grants={},
+        member_workspace_grants=MEMBER,
+        member_override_grants={},
+        is_self=False,
+        is_invited=False,
+        workspace_archived=True,
+    )
+
+    assert can.update is False
+    assert can.delete is True
+
+
+def test_member_can_resend_invite_needs_an_invited_user_and_member_create():
+    invited = member_can(
+        actor_workspace_grants=OWNER,
+        actor_project_grants={},
+        member_workspace_grants=MEMBER,
+        member_override_grants={},
+        is_self=False,
+        is_invited=True,
+    )
+    viewer_invited = member_can(
+        actor_workspace_grants=VIEWER,
+        actor_project_grants={},
+        member_workspace_grants=MEMBER,
+        member_override_grants={},
+        is_self=False,
+        is_invited=True,
+    )
+
+    assert invited.resend_invite is True
+    assert viewer_invited.resend_invite is False
+
+
+def test_member_can_refuses_revoking_a_member_with_an_override_above_the_actor():
+    project_id = uuid4()
+    can = member_can(
+        actor_workspace_grants=OWNER,
+        actor_project_grants={project_id: MEMBER},
+        member_workspace_grants=MEMBER,
+        member_override_grants={project_id: OWNER},
+        is_self=False,
+        is_invited=False,
+    )
+
+    assert can.delete is False
+
+
+def test_project_member_can_update_works_without_an_override_but_delete_does_not():
+    can = project_member_can(
+        actor_project_grants=OWNER,
+        member_effective_grants=VIEWER,
+        member_workspace_grants=VIEWER,
+        member_override_grants=None,
+        is_self=False,
+    )
+
+    assert can.update is True
+    assert can.delete is False
+
+
+def test_project_member_can_delete_is_judged_by_the_revealed_workspace_role():
+    allowed = project_member_can(
+        actor_project_grants=OWNER,
+        member_effective_grants=MEMBER,
+        member_workspace_grants=VIEWER,
+        member_override_grants=MEMBER,
+        is_self=False,
+    )
+    refused = project_member_can(
+        actor_project_grants=OWNER,
+        member_effective_grants=MEMBER,
+        member_workspace_grants=OWNER,
+        member_override_grants=MEMBER,
+        is_self=False,
+    )
+
+    assert allowed.delete is True
+    assert refused.delete is False
+
+
+def test_project_member_can_is_false_when_the_project_is_archived():
+    can = project_member_can(
+        actor_project_grants=OWNER,
+        member_effective_grants=VIEWER,
+        member_workspace_grants=VIEWER,
+        member_override_grants=VIEWER,
+        is_self=False,
+        archived=True,
+    )
+
+    assert can.update is False
+    assert can.delete is False
+
+
+def test_role_can_is_godmode_only():
+    assert role_can(godmode=True).update is True
+    assert role_can(godmode=False).update is False
+    assert role_can(godmode=True, archived=True).clone is False
