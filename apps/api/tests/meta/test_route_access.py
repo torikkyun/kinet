@@ -1,6 +1,8 @@
 from typing import Annotated
 
+import pytest
 from fastapi import Depends, FastAPI
+from fastapi.exceptions import DependencyScopeError
 from fastapi.routing import APIRoute
 from sqlalchemy.orm import Session
 
@@ -80,6 +82,8 @@ def _dependants(dependant):
 def direct_session_issues(routes) -> list[str]:
     """Routes where get_session reaches a dependency without scope="function".
 
+    FastAPI already refuses such a registration (get_session depends on a
+    function-scoped generator), so this scan is a second check over the built app.
     `SessionDep` and any dependency that itself declares `SessionDep` create the
     dependency with scope="function", at any depth. A direct `Depends(get_session)`
     (parameter default, Annotated, or nested inside another dependency) leaves the
@@ -209,7 +213,11 @@ def test_meta_self_test_flags_two_can_rules_on_one_route():
     assert route_issues(mini.routes) == ([], ["GET /two-cans"])
 
 
-def test_meta_self_test_flags_every_direct_get_session_form():
+def test_direct_depends_get_session_is_rejected_when_the_route_is_registered():
+    # get_session depends on the connection-slot dependency with scope="function"
+    # (core/db.py), so FastAPI itself refuses a get_session registered without
+    # that scope: a "request"-scoped generator cannot depend on a "function"
+    # one. The meta check below stays as a second line of defence.
     def by_default(session: Session = Depends(get_session)):
         return {"ok": True}
 
@@ -222,31 +230,22 @@ def test_meta_self_test_flags_every_direct_get_session_form():
     def session_dep_route(session: SessionDep):
         return {"ok": True}
 
-    declared = FastAPI()
-    declared.get("/by-default", dependencies=[Depends(Public)])(by_default)
-    declared.get("/by-annotation", dependencies=[Depends(Public)])(by_annotation)
-
-    route_dependency = FastAPI()
-    route_dependency.get(
-        "/route-dependency",
-        dependencies=[Depends(Public), Depends(get_session)],
-    )(lambda: {"ok": True})
-
-    nested = FastAPI()
-    nested.get(
-        "/nested",
-        dependencies=[Depends(Public), Depends(nested_bad)],
-    )(lambda: {"ok": True})
+    with pytest.raises(DependencyScopeError):
+        FastAPI().get("/by-default", dependencies=[Depends(Public)])(by_default)
+    with pytest.raises(DependencyScopeError):
+        FastAPI().get("/by-annotation", dependencies=[Depends(Public)])(by_annotation)
+    with pytest.raises(DependencyScopeError):
+        FastAPI().get(
+            "/route-dependency",
+            dependencies=[Depends(Public), Depends(get_session)],
+        )(lambda: {"ok": True})
+    with pytest.raises(DependencyScopeError):
+        FastAPI().get("/nested", dependencies=[Depends(Public), Depends(nested_bad)])(
+            lambda: {"ok": True}
+        )
 
     via_dep = FastAPI()
     via_dep.get("/via-dep", dependencies=[Depends(Public)])(session_dep_route)
-
-    assert direct_session_issues(declared.routes) == [
-        "GET /by-default",
-        "GET /by-annotation",
-    ]
-    assert direct_session_issues(route_dependency.routes) == ["GET /route-dependency"]
-    assert direct_session_issues(nested.routes) == ["GET /nested"]
     assert direct_session_issues(via_dep.routes) == []
 
 
