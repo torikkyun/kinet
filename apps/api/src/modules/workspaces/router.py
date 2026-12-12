@@ -1,0 +1,217 @@
+from uuid import UUID
+
+from fastapi import APIRouter, Depends
+
+from src.core.errors import AppError, ErrorCode
+from src.modules.access.deps import Authenticated, Can, Godmode, WorkspaceMember
+from src.modules.workspaces.schemas import (
+    MemberInvite,
+    MemberList,
+    MemberRead,
+    MemberUpdate,
+    OverrideList,
+    OverridePut,
+    OverrideRead,
+    ProjectCreate,
+    ProjectList,
+    ProjectRead,
+    ProjectUpdate,
+    WorkspaceCreate,
+    WorkspaceList,
+    WorkspaceRead,
+    WorkspaceUpdate,
+)
+
+router = APIRouter(prefix="/api/v1", tags=["workspaces"])
+
+_WORKSPACE = "/workspaces/{workspace_slug}"
+_PROJECT = _WORKSPACE + "/projects/{project_key}"
+_MEMBERS = _WORKSPACE + "/members"
+
+
+@router.get(
+    "/workspaces", response_model=WorkspaceList, dependencies=[Depends(Authenticated)]
+)
+def list_workspaces() -> WorkspaceList:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.post(
+    "/workspaces",
+    response_model=WorkspaceRead,
+    status_code=201,
+    dependencies=[Depends(Godmode)],
+)
+def create_workspace(payload: WorkspaceCreate) -> WorkspaceRead:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.get(
+    _WORKSPACE,
+    response_model=WorkspaceRead,
+    dependencies=[Depends(Can("workspace", "read"))],
+)
+def get_workspace(workspace_slug: str) -> WorkspaceRead:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.patch(
+    _WORKSPACE,
+    response_model=WorkspaceRead,
+    dependencies=[Depends(Can("workspace", "update"))],
+)
+def update_workspace(workspace_slug: str, payload: WorkspaceUpdate) -> WorkspaceRead:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.post(
+    _WORKSPACE + "/archive",
+    response_model=WorkspaceRead,
+    dependencies=[Depends(Godmode)],
+)
+def archive_workspace(workspace_slug: str) -> WorkspaceRead:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.post(
+    _WORKSPACE + "/unarchive",
+    response_model=WorkspaceRead,
+    dependencies=[Depends(Godmode)],
+)
+def unarchive_workspace(workspace_slug: str) -> WorkspaceRead:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.get(
+    _WORKSPACE + "/projects",
+    response_model=ProjectList,
+    dependencies=[Depends(WorkspaceMember)],
+)
+def list_projects(workspace_slug: str) -> ProjectList:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.post(
+    _WORKSPACE + "/projects",
+    response_model=ProjectRead,
+    status_code=201,
+    dependencies=[Depends(Can("project", "create"))],
+)
+def create_project(workspace_slug: str, payload: ProjectCreate) -> ProjectRead:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.get(
+    _PROJECT,
+    response_model=ProjectRead,
+    dependencies=[Depends(Can("project", "read"))],
+)
+def get_project(workspace_slug: str, project_key: str) -> ProjectRead:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.patch(
+    _PROJECT,
+    response_model=ProjectRead,
+    dependencies=[Depends(Can("project", "update"))],
+)
+def update_project(
+    workspace_slug: str, project_key: str, payload: ProjectUpdate
+) -> ProjectRead:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.post(
+    _PROJECT + "/archive",
+    response_model=ProjectRead,
+    dependencies=[Depends(Can("project", "delete"))],
+)
+def archive_project(workspace_slug: str, project_key: str) -> ProjectRead:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.post(
+    _PROJECT + "/unarchive",
+    response_model=ProjectRead,
+    dependencies=[Depends(Can("project", "delete"))],
+)
+def unarchive_project(workspace_slug: str, project_key: str) -> ProjectRead:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.get(
+    _MEMBERS,
+    response_model=MemberList,
+    dependencies=[Depends(Can("member", "read"))],
+)
+def list_members(workspace_slug: str) -> MemberList:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.post(
+    _MEMBERS,
+    response_model=MemberRead,
+    status_code=201,
+    dependencies=[Depends(Can("member", "create"))],
+)
+def invite_member(workspace_slug: str, payload: MemberInvite) -> MemberRead:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.patch(
+    _MEMBERS + "/{user_id}",
+    response_model=MemberRead,
+    dependencies=[Depends(Can("member", "update"))],
+)
+def update_member(
+    workspace_slug: str, user_id: UUID, payload: MemberUpdate
+) -> MemberRead:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.delete(
+    _MEMBERS + "/{user_id}",
+    status_code=204,
+    dependencies=[Depends(Can("member", "delete"))],
+)
+def remove_member(workspace_slug: str, user_id: UUID) -> None:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.post(
+    _MEMBERS + "/{user_id}/resend-invite",
+    response_model=MemberRead,
+    status_code=202,
+    dependencies=[Depends(Can("member", "create"))],
+)
+def resend_member_invite(workspace_slug: str, user_id: UUID) -> MemberRead:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.get(
+    _PROJECT + "/members",
+    response_model=OverrideList,
+    dependencies=[Depends(Can("member", "read"))],
+)
+def list_project_members(workspace_slug: str, project_key: str) -> OverrideList:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.put(
+    _PROJECT + "/members/{user_id}",
+    response_model=OverrideRead,
+    dependencies=[Depends(Can("member", "update"))],
+)
+def put_project_member(
+    workspace_slug: str, project_key: str, user_id: UUID, payload: OverridePut
+) -> OverrideRead:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+
+
+@router.delete(
+    _PROJECT + "/members/{user_id}",
+    status_code=204,
+    dependencies=[Depends(Can("member", "delete"))],
+)
+def delete_project_member(workspace_slug: str, project_key: str, user_id: UUID) -> None:
+    raise AppError(ErrorCode.NOT_IMPLEMENTED)

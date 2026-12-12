@@ -1,0 +1,130 @@
+from datetime import date, datetime
+from typing import Annotated
+from uuid import UUID
+
+from pydantic import BaseModel, StringConstraints
+
+from src.core.schemas import Email, Locale
+from src.modules.access.schemas import MemberCan, OverrideCan, ProjectCan, WorkspaceCan
+
+Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]{2,40}$")]
+ProjectKey = Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9]{1,9}$")]
+WorkspaceName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+]
+ProjectName = WorkspaceName
+PersonName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+]
+
+
+class WorkspaceCreate(BaseModel):
+    name: WorkspaceName
+    slug: Slug
+
+
+class WorkspaceUpdate(BaseModel):
+    name: WorkspaceName
+
+
+class WorkspaceRead(BaseModel):
+    id: UUID
+    name: str
+    slug: str
+    archived_at: datetime | None = None
+    can: WorkspaceCan = WorkspaceCan()
+    created_at: datetime
+    updated_at: datetime
+
+
+class WorkspaceList(BaseModel):
+    items: list[WorkspaceRead] = []
+    next_cursor: str | None = None
+
+
+class ProjectCreate(BaseModel):
+    key: ProjectKey
+    name: ProjectName
+    description: str | None = None
+    start_date: date | None = None
+    target_date: date | None = None
+
+
+class ProjectUpdate(BaseModel):
+    name: ProjectName | None = None
+    description: str | None = None
+    start_date: date | None = None
+    target_date: date | None = None
+
+
+class ProjectRead(BaseModel):
+    id: UUID
+    workspace_id: UUID
+    key: str
+    name: str
+    description: str | None = None
+    start_date: date | None = None
+    target_date: date | None = None
+    archived_at: datetime | None = None
+    can: ProjectCan = ProjectCan()
+    created_at: datetime
+    updated_at: datetime
+
+
+class ProjectList(BaseModel):
+    items: list[ProjectRead] = []
+    next_cursor: str | None = None
+
+
+class ProjectRoleGrant(BaseModel):
+    project_key: ProjectKey
+    role_id: UUID
+
+
+class MemberInvite(BaseModel):
+    email: Email
+    name: PersonName | None = None
+    locale: Locale | None = None
+    # Null role_id means the member only sees projects where they have an override.
+    role_id: UUID | None = None
+    overrides: list[ProjectRoleGrant] = []
+
+
+class MemberUpdate(BaseModel):
+    role_id: UUID | None = None
+
+
+class MemberRead(BaseModel):
+    user_id: UUID
+    email: str
+    name: str
+    status: str
+    role_id: UUID | None = None
+    role_name: str | None = None
+    invited_at: datetime | None = None
+    can: MemberCan = MemberCan()
+
+
+class MemberList(BaseModel):
+    items: list[MemberRead] = []
+    next_cursor: str | None = None
+
+
+class OverridePut(BaseModel):
+    # The override role is mandatory; only a workspace role may be empty.
+    role_id: UUID
+
+
+class OverrideRead(BaseModel):
+    user_id: UUID
+    email: str
+    name: str
+    project_key: str
+    role_id: UUID
+    role_name: str
+    can: OverrideCan = OverrideCan()
+
+
+class OverrideList(BaseModel):
+    items: list[OverrideRead] = []
+    next_cursor: str | None = None
