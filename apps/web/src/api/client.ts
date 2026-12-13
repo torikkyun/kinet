@@ -96,8 +96,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
         : null
     const requestId = typeof payload?.request_id === "string" ? payload.request_id : null
 
-    // TODO(M1): listener trong __root chuyển về /login khi nhận sự kiện này.
-    if (response.status === 401) notifyUnauthorized(code)
+    // K14: chỉ hết phiên thật mới chuyển trang; login sai là INVALID_CREDENTIALS.
+    if (code === "UNAUTHENTICATED") notifyUnauthorized(code)
 
     throw new ApiError(response.status, code, params, requestId)
   }

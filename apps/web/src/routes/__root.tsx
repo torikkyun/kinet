@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next"
 
 import { i18n, applyStoredLanguage } from "@/lib/i18n"
 import { createQueryClient } from "@/lib/query-client"
+import { NotFound } from "@/components/not-found"
+import { SessionListener } from "@/components/layout/session-listener"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import appCss from "@/assets/styles/globals.css?url"
 
@@ -18,7 +20,16 @@ export const Route = createRootRoute({
     links: [{ rel: "stylesheet", href: appCss }],
   }),
   component: RootComponent,
+  notFoundComponent: RootNotFound,
 })
+
+function RootNotFound() {
+  return (
+    <div className="flex min-h-svh">
+      <NotFound />
+    </div>
+  )
+}
 
 function RootComponent() {
   const [queryClient] = useState(createQueryClient)
@@ -32,6 +43,7 @@ function RootComponent() {
     <RootDocument>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
+          <SessionListener />
           <Outlet />
         </TooltipProvider>
       </QueryClientProvider>

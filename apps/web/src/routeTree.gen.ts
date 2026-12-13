@@ -10,11 +10,38 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteRouteImport } from './routes/_app/route'
+import { Route as ActivateRouteImport } from './routes/activate'
+import { Route as ForgotRouteImport } from './routes/forgot'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as ResetRouteImport } from './routes/reset'
+import { Route as SetupRouteImport } from './routes/setup'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppAccountRouteImport } from './routes/_app/account'
+import { Route as AppGodRouteRouteImport } from './routes/_app/god/route'
+import { Route as AppGodAuditRouteImport } from './routes/_app/god/audit'
+import { Route as AppGodEmailRouteImport } from './routes/_app/god/email'
+import { Route as AppGodSettingsRouteImport } from './routes/_app/god/settings'
+import { Route as AppGodUsersRouteImport } from './routes/_app/god/users'
+import { Route as AppGodWorkspacesRouteImport } from './routes/_app/god/workspaces'
+import { Route as AppWWorkspaceSlugRouteRouteImport } from './routes/_app/w/$workspaceSlug/route'
+import { Route as AppWWorkspaceSlugIndexRouteImport } from './routes/_app/w/$workspaceSlug/index'
+import { Route as AppWWorkspaceSlugAuditRouteImport } from './routes/_app/w/$workspaceSlug/audit'
+import { Route as AppWWorkspaceSlugMembersRouteImport } from './routes/_app/w/$workspaceSlug/members'
+import { Route as AppWWorkspaceSlugRolesRouteImport } from './routes/_app/w/$workspaceSlug/roles'
+import { Route as AppWWorkspaceSlugSettingsRouteImport } from './routes/_app/w/$workspaceSlug/settings'
 
 const AppRouteRoute = AppRouteRouteImport.update({
   id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ActivateRoute = ActivateRouteImport.update({
+  id: '/activate',
+  path: '/activate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ForgotRoute = ForgotRouteImport.update({
+  id: '/forgot',
+  path: '/forgot',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -22,37 +49,226 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResetRoute = ResetRouteImport.update({
+  id: '/reset',
+  path: '/reset',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SetupRoute = SetupRouteImport.update({
+  id: '/setup',
+  path: '/setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppAccountRoute = AppAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppGodRouteRoute = AppGodRouteRouteImport.update({
+  id: '/god',
+  path: '/god',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppGodAuditRoute = AppGodAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AppGodRouteRoute,
+} as any)
+const AppGodEmailRoute = AppGodEmailRouteImport.update({
+  id: '/email',
+  path: '/email',
+  getParentRoute: () => AppGodRouteRoute,
+} as any)
+const AppGodSettingsRoute = AppGodSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppGodRouteRoute,
+} as any)
+const AppGodUsersRoute = AppGodUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AppGodRouteRoute,
+} as any)
+const AppGodWorkspacesRoute = AppGodWorkspacesRouteImport.update({
+  id: '/workspaces',
+  path: '/workspaces',
+  getParentRoute: () => AppGodRouteRoute,
+} as any)
+const AppWWorkspaceSlugRouteRoute = AppWWorkspaceSlugRouteRouteImport.update({
+  id: '/w/$workspaceSlug',
+  path: '/w/$workspaceSlug',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppWWorkspaceSlugIndexRoute = AppWWorkspaceSlugIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppWWorkspaceSlugRouteRoute,
+} as any)
+const AppWWorkspaceSlugAuditRoute = AppWWorkspaceSlugAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AppWWorkspaceSlugRouteRoute,
+} as any)
+const AppWWorkspaceSlugMembersRoute =
+  AppWWorkspaceSlugMembersRouteImport.update({
+    id: '/members',
+    path: '/members',
+    getParentRoute: () => AppWWorkspaceSlugRouteRoute,
+  } as any)
+const AppWWorkspaceSlugRolesRoute = AppWWorkspaceSlugRolesRouteImport.update({
+  id: '/roles',
+  path: '/roles',
+  getParentRoute: () => AppWWorkspaceSlugRouteRoute,
+} as any)
+const AppWWorkspaceSlugSettingsRoute =
+  AppWWorkspaceSlugSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => AppWWorkspaceSlugRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/activate': typeof ActivateRoute
+  '/forgot': typeof ForgotRoute
   '/login': typeof LoginRoute
+  '/reset': typeof ResetRoute
+  '/setup': typeof SetupRoute
+  '/god': typeof AppGodRouteRouteWithChildren
+  '/account': typeof AppAccountRoute
+  '/w/$workspaceSlug': typeof AppWWorkspaceSlugRouteRouteWithChildren
+  '/god/audit': typeof AppGodAuditRoute
+  '/god/email': typeof AppGodEmailRoute
+  '/god/settings': typeof AppGodSettingsRoute
+  '/god/users': typeof AppGodUsersRoute
+  '/god/workspaces': typeof AppGodWorkspacesRoute
+  '/w/$workspaceSlug/audit': typeof AppWWorkspaceSlugAuditRoute
+  '/w/$workspaceSlug/members': typeof AppWWorkspaceSlugMembersRoute
+  '/w/$workspaceSlug/roles': typeof AppWWorkspaceSlugRolesRoute
+  '/w/$workspaceSlug/settings': typeof AppWWorkspaceSlugSettingsRoute
+  '/w/$workspaceSlug/': typeof AppWWorkspaceSlugIndexRoute
 }
 export interface FileRoutesByTo {
+  '/activate': typeof ActivateRoute
+  '/forgot': typeof ForgotRoute
   '/login': typeof LoginRoute
+  '/reset': typeof ResetRoute
+  '/setup': typeof SetupRoute
+  '/god': typeof AppGodRouteRouteWithChildren
+  '/account': typeof AppAccountRoute
   '/': typeof AppIndexRoute
+  '/god/audit': typeof AppGodAuditRoute
+  '/god/email': typeof AppGodEmailRoute
+  '/god/settings': typeof AppGodSettingsRoute
+  '/god/users': typeof AppGodUsersRoute
+  '/god/workspaces': typeof AppGodWorkspacesRoute
+  '/w/$workspaceSlug/audit': typeof AppWWorkspaceSlugAuditRoute
+  '/w/$workspaceSlug/members': typeof AppWWorkspaceSlugMembersRoute
+  '/w/$workspaceSlug/roles': typeof AppWWorkspaceSlugRolesRoute
+  '/w/$workspaceSlug/settings': typeof AppWWorkspaceSlugSettingsRoute
+  '/w/$workspaceSlug': typeof AppWWorkspaceSlugIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteRouteWithChildren
+  '/activate': typeof ActivateRoute
+  '/forgot': typeof ForgotRoute
   '/login': typeof LoginRoute
+  '/reset': typeof ResetRoute
+  '/setup': typeof SetupRoute
+  '/_app/god': typeof AppGodRouteRouteWithChildren
+  '/_app/account': typeof AppAccountRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/w/$workspaceSlug': typeof AppWWorkspaceSlugRouteRouteWithChildren
+  '/_app/god/audit': typeof AppGodAuditRoute
+  '/_app/god/email': typeof AppGodEmailRoute
+  '/_app/god/settings': typeof AppGodSettingsRoute
+  '/_app/god/users': typeof AppGodUsersRoute
+  '/_app/god/workspaces': typeof AppGodWorkspacesRoute
+  '/_app/w/$workspaceSlug/audit': typeof AppWWorkspaceSlugAuditRoute
+  '/_app/w/$workspaceSlug/members': typeof AppWWorkspaceSlugMembersRoute
+  '/_app/w/$workspaceSlug/roles': typeof AppWWorkspaceSlugRolesRoute
+  '/_app/w/$workspaceSlug/settings': typeof AppWWorkspaceSlugSettingsRoute
+  '/_app/w/$workspaceSlug/': typeof AppWWorkspaceSlugIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login'
+  fullPaths:
+    | '/'
+    | '/activate'
+    | '/forgot'
+    | '/login'
+    | '/reset'
+    | '/setup'
+    | '/god'
+    | '/account'
+    | '/w/$workspaceSlug'
+    | '/god/audit'
+    | '/god/email'
+    | '/god/settings'
+    | '/god/users'
+    | '/god/workspaces'
+    | '/w/$workspaceSlug/audit'
+    | '/w/$workspaceSlug/members'
+    | '/w/$workspaceSlug/roles'
+    | '/w/$workspaceSlug/settings'
+    | '/w/$workspaceSlug/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/'
-  id: '__root__' | '/_app' | '/login' | '/_app/'
+  to:
+    | '/activate'
+    | '/forgot'
+    | '/login'
+    | '/reset'
+    | '/setup'
+    | '/god'
+    | '/account'
+    | '/'
+    | '/god/audit'
+    | '/god/email'
+    | '/god/settings'
+    | '/god/users'
+    | '/god/workspaces'
+    | '/w/$workspaceSlug/audit'
+    | '/w/$workspaceSlug/members'
+    | '/w/$workspaceSlug/roles'
+    | '/w/$workspaceSlug/settings'
+    | '/w/$workspaceSlug'
+  id:
+    | '__root__'
+    | '/_app'
+    | '/activate'
+    | '/forgot'
+    | '/login'
+    | '/reset'
+    | '/setup'
+    | '/_app/god'
+    | '/_app/account'
+    | '/_app/'
+    | '/_app/w/$workspaceSlug'
+    | '/_app/god/audit'
+    | '/_app/god/email'
+    | '/_app/god/settings'
+    | '/_app/god/users'
+    | '/_app/god/workspaces'
+    | '/_app/w/$workspaceSlug/audit'
+    | '/_app/w/$workspaceSlug/members'
+    | '/_app/w/$workspaceSlug/roles'
+    | '/_app/w/$workspaceSlug/settings'
+    | '/_app/w/$workspaceSlug/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AppRouteRoute: typeof AppRouteRouteWithChildren
+  ActivateRoute: typeof ActivateRoute
+  ForgotRoute: typeof ForgotRoute
   LoginRoute: typeof LoginRoute
+  ResetRoute: typeof ResetRoute
+  SetupRoute: typeof SetupRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -64,11 +280,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/activate': {
+      id: '/activate'
+      path: '/activate'
+      fullPath: '/activate'
+      preLoaderRoute: typeof ActivateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/forgot': {
+      id: '/forgot'
+      path: '/forgot'
+      fullPath: '/forgot'
+      preLoaderRoute: typeof ForgotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset': {
+      id: '/reset'
+      path: '/reset'
+      fullPath: '/reset'
+      preLoaderRoute: typeof ResetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/setup': {
+      id: '/setup'
+      path: '/setup'
+      fullPath: '/setup'
+      preLoaderRoute: typeof SetupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/': {
@@ -78,15 +322,154 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/account': {
+      id: '/_app/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AppAccountRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/god': {
+      id: '/_app/god'
+      path: '/god'
+      fullPath: '/god'
+      preLoaderRoute: typeof AppGodRouteRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/god/audit': {
+      id: '/_app/god/audit'
+      path: '/audit'
+      fullPath: '/god/audit'
+      preLoaderRoute: typeof AppGodAuditRouteImport
+      parentRoute: typeof AppGodRouteRoute
+    }
+    '/_app/god/email': {
+      id: '/_app/god/email'
+      path: '/email'
+      fullPath: '/god/email'
+      preLoaderRoute: typeof AppGodEmailRouteImport
+      parentRoute: typeof AppGodRouteRoute
+    }
+    '/_app/god/settings': {
+      id: '/_app/god/settings'
+      path: '/settings'
+      fullPath: '/god/settings'
+      preLoaderRoute: typeof AppGodSettingsRouteImport
+      parentRoute: typeof AppGodRouteRoute
+    }
+    '/_app/god/users': {
+      id: '/_app/god/users'
+      path: '/users'
+      fullPath: '/god/users'
+      preLoaderRoute: typeof AppGodUsersRouteImport
+      parentRoute: typeof AppGodRouteRoute
+    }
+    '/_app/god/workspaces': {
+      id: '/_app/god/workspaces'
+      path: '/workspaces'
+      fullPath: '/god/workspaces'
+      preLoaderRoute: typeof AppGodWorkspacesRouteImport
+      parentRoute: typeof AppGodRouteRoute
+    }
+    '/_app/w/$workspaceSlug': {
+      id: '/_app/w/$workspaceSlug'
+      path: '/w/$workspaceSlug'
+      fullPath: '/w/$workspaceSlug'
+      preLoaderRoute: typeof AppWWorkspaceSlugRouteRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/w/$workspaceSlug/': {
+      id: '/_app/w/$workspaceSlug/'
+      path: '/'
+      fullPath: '/w/$workspaceSlug/'
+      preLoaderRoute: typeof AppWWorkspaceSlugIndexRouteImport
+      parentRoute: typeof AppWWorkspaceSlugRouteRoute
+    }
+    '/_app/w/$workspaceSlug/audit': {
+      id: '/_app/w/$workspaceSlug/audit'
+      path: '/audit'
+      fullPath: '/w/$workspaceSlug/audit'
+      preLoaderRoute: typeof AppWWorkspaceSlugAuditRouteImport
+      parentRoute: typeof AppWWorkspaceSlugRouteRoute
+    }
+    '/_app/w/$workspaceSlug/members': {
+      id: '/_app/w/$workspaceSlug/members'
+      path: '/members'
+      fullPath: '/w/$workspaceSlug/members'
+      preLoaderRoute: typeof AppWWorkspaceSlugMembersRouteImport
+      parentRoute: typeof AppWWorkspaceSlugRouteRoute
+    }
+    '/_app/w/$workspaceSlug/roles': {
+      id: '/_app/w/$workspaceSlug/roles'
+      path: '/roles'
+      fullPath: '/w/$workspaceSlug/roles'
+      preLoaderRoute: typeof AppWWorkspaceSlugRolesRouteImport
+      parentRoute: typeof AppWWorkspaceSlugRouteRoute
+    }
+    '/_app/w/$workspaceSlug/settings': {
+      id: '/_app/w/$workspaceSlug/settings'
+      path: '/settings'
+      fullPath: '/w/$workspaceSlug/settings'
+      preLoaderRoute: typeof AppWWorkspaceSlugSettingsRouteImport
+      parentRoute: typeof AppWWorkspaceSlugRouteRoute
+    }
   }
 }
 
+interface AppGodRouteRouteChildren {
+  AppGodAuditRoute: typeof AppGodAuditRoute
+  AppGodEmailRoute: typeof AppGodEmailRoute
+  AppGodSettingsRoute: typeof AppGodSettingsRoute
+  AppGodUsersRoute: typeof AppGodUsersRoute
+  AppGodWorkspacesRoute: typeof AppGodWorkspacesRoute
+}
+
+const AppGodRouteRouteChildren: AppGodRouteRouteChildren = {
+  AppGodAuditRoute: AppGodAuditRoute,
+  AppGodEmailRoute: AppGodEmailRoute,
+  AppGodSettingsRoute: AppGodSettingsRoute,
+  AppGodUsersRoute: AppGodUsersRoute,
+  AppGodWorkspacesRoute: AppGodWorkspacesRoute,
+}
+
+const AppGodRouteRouteWithChildren = AppGodRouteRoute._addFileChildren(
+  AppGodRouteRouteChildren,
+)
+
+interface AppWWorkspaceSlugRouteRouteChildren {
+  AppWWorkspaceSlugAuditRoute: typeof AppWWorkspaceSlugAuditRoute
+  AppWWorkspaceSlugMembersRoute: typeof AppWWorkspaceSlugMembersRoute
+  AppWWorkspaceSlugRolesRoute: typeof AppWWorkspaceSlugRolesRoute
+  AppWWorkspaceSlugSettingsRoute: typeof AppWWorkspaceSlugSettingsRoute
+  AppWWorkspaceSlugIndexRoute: typeof AppWWorkspaceSlugIndexRoute
+}
+
+const AppWWorkspaceSlugRouteRouteChildren: AppWWorkspaceSlugRouteRouteChildren =
+  {
+    AppWWorkspaceSlugAuditRoute: AppWWorkspaceSlugAuditRoute,
+    AppWWorkspaceSlugMembersRoute: AppWWorkspaceSlugMembersRoute,
+    AppWWorkspaceSlugRolesRoute: AppWWorkspaceSlugRolesRoute,
+    AppWWorkspaceSlugSettingsRoute: AppWWorkspaceSlugSettingsRoute,
+    AppWWorkspaceSlugIndexRoute: AppWWorkspaceSlugIndexRoute,
+  }
+
+const AppWWorkspaceSlugRouteRouteWithChildren =
+  AppWWorkspaceSlugRouteRoute._addFileChildren(
+    AppWWorkspaceSlugRouteRouteChildren,
+  )
+
 interface AppRouteRouteChildren {
+  AppGodRouteRoute: typeof AppGodRouteRouteWithChildren
+  AppAccountRoute: typeof AppAccountRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppWWorkspaceSlugRouteRoute: typeof AppWWorkspaceSlugRouteRouteWithChildren
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
+  AppGodRouteRoute: AppGodRouteRouteWithChildren,
+  AppAccountRoute: AppAccountRoute,
   AppIndexRoute: AppIndexRoute,
+  AppWWorkspaceSlugRouteRoute: AppWWorkspaceSlugRouteRouteWithChildren,
 }
 
 const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(
@@ -95,7 +478,11 @@ const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   AppRouteRoute: AppRouteRouteWithChildren,
+  ActivateRoute: ActivateRoute,
+  ForgotRoute: ForgotRoute,
   LoginRoute: LoginRoute,
+  ResetRoute: ResetRoute,
+  SetupRoute: SetupRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

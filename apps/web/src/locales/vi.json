@@ -8,43 +8,181 @@
   },
   "sidebar": {
     "tagline": "Quản lý công việc",
-    "workspaceGroup": "Không gian làm việc"
+    "workspaceGroup": "Workspace",
+    "godmodeGroup": "Godmode",
+    "toggle": "Ẩn hiện menu",
+    "rail": "Thu gọn menu"
   },
   "workspaceSwitcher": {
-    "label": "Chưa có workspace",
-    "hint": "Sẽ có ở M1",
-    "tooltip": "Chọn workspace (sẽ có ở M1)"
+    "tooltip": "Chọn workspace",
+    "change": "Đổi workspace, đang ở {{name}}",
+    "empty": "Chưa có workspace",
+    "emptyHint": "Bạn chưa được mời vào workspace nào.",
+    "groupLabel": "Workspace"
   },
   "userMenu": {
-    "signedOut": "Chưa đăng nhập",
     "language": "Ngôn ngữ",
-    "logout": "Đăng xuất"
+    "logout": "Đăng xuất",
+    "profile": "Hồ sơ",
+    "godmode": "Godmode",
+    "account": "Tài khoản {{name}}"
   },
   "language": {
     "vi": "Tiếng Việt",
     "en": "English"
   },
+  "common": {
+    "retry": "Thử lại"
+  },
+  "auth": {
+    "passwordHint": "Mật khẩu từ 10 đến 128 ký tự.",
+    "errorTitle": "Không thực hiện được",
+    "invalidLinkTitle": "Liên kết không dùng được",
+    "invalidLinkDescription": "Liên kết này thiếu mã, đã hết hạn hoặc đã được dùng. Hãy yêu cầu liên kết mới.",
+    "backToLogin": "Về trang đăng nhập",
+    "passwordMismatch": "Mật khẩu nhập lại không khớp."
+  },
   "login": {
     "title": "Đăng nhập",
-    "description": "Đăng nhập vào Kinet",
+    "description": "Đăng nhập vào Kinet.",
     "email": "Email",
     "password": "Mật khẩu",
     "submit": "Đăng nhập",
-    "submitting": "Đang đăng nhập…"
+    "submitting": "Đang đăng nhập…",
+    "forgot": "Quên mật khẩu?",
+    "invalidHint": "Email hoặc mật khẩu không đúng. Kiểm tra lại, hoặc đặt lại mật khẩu nếu bạn quên."
+  },
+  "setup": {
+    "title": "Thiết lập Kinet",
+    "description": "Tạo tài khoản quản trị đầu tiên cho instance.",
+    "name": "Tên",
+    "email": "Email",
+    "password": "Mật khẩu",
+    "locale": "Ngôn ngữ",
+    "token": "Mã thiết lập",
+    "tokenHint": "Máy chủ yêu cầu mã trong biến môi trường SETUP_TOKEN.",
+    "submit": "Tạo tài khoản",
+    "submitting": "Đang tạo…",
+    "tokenInvalidHint": "Mã thiết lập không đúng. Kiểm tra biến môi trường SETUP_TOKEN của máy chủ."
+  },
+  "forgot": {
+    "title": "Quên mật khẩu",
+    "description": "Nhập email để nhận liên kết đặt lại mật khẩu.",
+    "email": "Email",
+    "privacy": "Vì lý do bảo mật, chúng tôi không cho biết email có tài khoản hay không.",
+    "submit": "Gửi liên kết",
+    "submitting": "Đang gửi…",
+    "sentTitle": "Đã gửi yêu cầu",
+    "sentDescription": "Nếu email có tài khoản đang hoạt động, liên kết đặt lại mật khẩu sẽ đến trong ít phút. Kiểm tra cả hộp thư rác.",
+    "sentHint": "Mỗi tài khoản chỉ nhận một email mỗi 5 phút."
+  },
+  "reset": {
+    "title": "Đặt lại mật khẩu",
+    "description": "Chọn mật khẩu mới cho tài khoản của bạn.",
+    "password": "Mật khẩu mới",
+    "confirm": "Nhập lại mật khẩu mới",
+    "submit": "Đặt lại mật khẩu",
+    "submitting": "Đang lưu…",
+    "successTitle": "Đã đặt lại mật khẩu",
+    "successDescription": "Bạn có thể đăng nhập bằng mật khẩu mới.",
+    "invalidHint": "Liên kết đặt lại mật khẩu sai, đã hết hạn hoặc đã được dùng. Hãy yêu cầu liên kết mới.",
+    "requestNew": "Yêu cầu liên kết mới"
+  },
+  "activate": {
+    "title": "Kích hoạt tài khoản",
+    "description": "Đặt tên và mật khẩu để bắt đầu dùng Kinet.",
+    "name": "Tên",
+    "password": "Mật khẩu",
+    "confirm": "Nhập lại mật khẩu",
+    "submit": "Kích hoạt",
+    "submitting": "Đang kích hoạt…",
+    "invalidHint": "Liên kết kích hoạt sai, đã hết hạn hoặc đã được dùng. Nhờ quản trị viên gửi lại lời mời."
+  },
+  "account": {
+    "title": "Hồ sơ",
+    "description": "Thông tin tài khoản và mật khẩu của bạn.",
+    "profileTitle": "Thông tin cá nhân",
+    "profileDescription": "Tên hiển thị và ngôn ngữ dùng trong giao diện.",
+    "name": "Tên",
+    "email": "Email",
+    "locale": "Ngôn ngữ",
+    "save": "Lưu thay đổi",
+    "saving": "Đang lưu…",
+    "saved": "Đã lưu thay đổi",
+    "savedDescription": "Tên và ngôn ngữ mới đã được cập nhật.",
+    "passwordTitle": "Đổi mật khẩu",
+    "passwordDescription": "Sau khi đổi, các phiên đăng nhập khác sẽ bị đăng xuất.",
+    "currentPassword": "Mật khẩu hiện tại",
+    "newPassword": "Mật khẩu mới",
+    "confirmPassword": "Nhập lại mật khẩu mới",
+    "changePassword": "Đổi mật khẩu",
+    "changingPassword": "Đang đổi…",
+    "passwordChanged": "Đã đổi mật khẩu",
+    "passwordChangedDescription": "Các phiên đăng nhập khác đã bị đăng xuất.",
+    "currentPasswordInvalid": "Mật khẩu hiện tại không đúng."
+  },
+  "workspaceNav": {
+    "project": "Project",
+    "members": "Member",
+    "roles": "Role",
+    "audit": "Audit log",
+    "settings": "Cài đặt workspace"
+  },
+  "godNav": {
+    "audit": "Audit log",
+    "workspaces": "Tất cả workspace",
+    "users": "Tài khoản",
+    "settings": "Múi giờ",
+    "email": "Email và mẫu thư"
+  },
+  "breadcrumb": {
+    "label": "Vị trí hiện tại",
+    "godmode": "Godmode",
+    "godmodeAudit": "Audit log, Godmode",
+    "workspace": "Workspace"
   },
   "home": {
-    "title": "Nền móng Phase 0",
-    "description": "Kinet đã sẵn sàng. Workspace, work item và các tính năng khác sẽ xuất hiện ở các milestone sau."
+    "title": "Chưa có workspace",
+    "description": "Bạn chưa thuộc workspace nào. Nhờ quản trị viên mời bạn vào một workspace."
+  },
+  "comingSoon": {
+    "title": "Sắp có",
+    "description": "Trang này sẽ có ở mốc tiếp theo."
+  },
+  "notFound": {
+    "title": "Không tìm thấy trang này",
+    "description": "Trang không tồn tại hoặc bạn không xem được.",
+    "backHome": "Về trang chủ"
   },
   "errors": {
     "BAD_REQUEST": "Yêu cầu không hợp lệ.",
+    "TOKEN_INVALID": "Liên kết không hợp lệ, đã hết hạn hoặc đã được dùng.",
     "UNAUTHENTICATED": "Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.",
+    "INVALID_CREDENTIALS": "Email hoặc mật khẩu không đúng.",
     "FORBIDDEN": "Bạn không có quyền thực hiện thao tác này.",
-    "ORIGIN_FORBIDDEN": "Yêu cầu đến từ nguồn không được phép.",
+    "ORIGIN_FORBIDDEN": "Yêu cầu đến từ nguồn không được phép. Tải lại trang rồi thử lại.",
+    "SETUP_TOKEN_INVALID": "Mã thiết lập không đúng.",
+    "SELF_MODIFY_FORBIDDEN": "Bạn không thể tự đổi quyền hoặc tự vô hiệu hoá chính mình.",
+    "ESCALATION_FORBIDDEN": "Thao tác vượt quá quyền của bạn.",
     "NOT_FOUND": "Không tìm thấy tài nguyên.",
     "METHOD_NOT_ALLOWED": "Phương thức không được hỗ trợ.",
     "CONFLICT": "Thao tác vi phạm ràng buộc dữ liệu.",
-    "VALIDATION_FAILED": "Dữ liệu nhập không hợp lệ.",
+    "SETUP_CLOSED": "Instance đã có tài khoản nên không thiết lập được nữa. Hãy đăng nhập.",
+    "LAST_GODMODE": "Instance phải còn ít nhất một godmode đang hoạt động.",
+    "ALREADY_MEMBER": "Email này đã là member của workspace.",
+    "EMAIL_TAKEN": "Email đã thuộc về tài khoản khác.",
+    "SLUG_TAKEN": "Slug workspace đã được dùng. Chọn slug khác.",
+    "PROJECT_KEY_TAKEN": "Key project đã được dùng trong workspace này.",
+    "ROLE_NAME_TAKEN": "Tên role đã được dùng trong workspace này.",
+    "ROLE_IN_USE": "Role đang được gán cho người. Gán lại cho người khác trước khi xoá.",
+    "ARCHIVED": "Workspace hoặc project đã lưu trữ nên không sửa được.",
+    "SMTP_NOT_CONFIGURED": "Chưa cấu hình email nên chưa mời được người chưa có tài khoản. Nhờ godmode cấu hình SMTP.",
+    "VALIDATION_FAILED": "Dữ liệu nhập không hợp lệ. Kiểm tra lại các trường.",
+    "GRANT_INVALID": "Grant không hợp lệ với catalog quyền.",
+    "TEMPLATE_VARIABLE_UNKNOWN": "Mẫu email dùng biến không được hỗ trợ.",
+    "LOGIN_THROTTLED": "Bạn đã nhập sai quá nhiều lần. Chờ khoảng 15 phút rồi thử lại.",
+    "NOT_IMPLEMENTED": "Chức năng này chưa có trong bản này.",
+    "SMTP_SEND_FAILED": "Không gửi được email. Kiểm tra cấu hình SMTP rồi thử lại.",
     "INTERNAL_ERROR": "Máy chủ gặp lỗi. Vui lòng thử lại.",
     "UNKNOWN": "Đã xảy ra lỗi không xác định."
   }
