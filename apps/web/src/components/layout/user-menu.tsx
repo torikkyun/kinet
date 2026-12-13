@@ -127,7 +127,7 @@ export function UserMenu() {
         </SidebarMenuItem>
       </SidebarMenu>
       {updateProfile.isError && (
-        <div className="px-2">
+        <div className="px-2 group-data-[collapsible=icon]:w-64">
           <ErrorAlert error={updateProfile.error} />
         </div>
       )}
