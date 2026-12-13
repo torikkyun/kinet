@@ -50,6 +50,7 @@ export function ProfileForm({ me }: { me: Me }) {
               <Input
                 id="account-name"
                 autoComplete="name"
+                pattern=".*\S.*"
                 value={name}
                 onChange={(event) => {
                   setName(event.target.value)
