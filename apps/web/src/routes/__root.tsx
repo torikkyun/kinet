@@ -20,8 +20,16 @@ export const Route = createRootRoute({
     links: [{ rel: "stylesheet", href: appCss }],
   }),
   component: RootComponent,
-  notFoundComponent: NotFound,
+  notFoundComponent: RootNotFound,
 })
+
+function RootNotFound() {
+  return (
+    <div className="flex min-h-svh">
+      <NotFound />
+    </div>
+  )
+}
 
 function RootComponent() {
   const [queryClient] = useState(createQueryClient)
