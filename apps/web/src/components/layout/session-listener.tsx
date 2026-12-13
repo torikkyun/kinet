@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 
 import { UNAUTHORIZED_EVENT } from "@/api/client"
+import { queryKeys } from "@/api/query-keys"
 import { isAuthPath } from "@/lib/redirect"
 
 // K14 + hết phiên giữa chừng: API chỉ phát sự kiện cho UNAUTHENTICATED.
@@ -13,12 +14,18 @@ export function SessionListener() {
   useEffect(() => {
     const onUnauthorized = () => {
       if (isAuthPath(window.location.pathname)) return
-      // C1: xóa cache sau khi đã chuyển trang, không xóa trước.
+      // R2: bỏ `me` trước khi chuyển trang, nếu không trang login thấy người cũ và đẩy ngược lại.
+      queryClient.removeQueries({ queryKey: queryKeys.me })
       void navigate({
         to: "/login",
         search: { redirect: window.location.pathname + window.location.search },
         replace: true,
-      }).then(() => queryClient.clear())
+      }).then(() =>
+        // R1: giữ `setup` vì nó không thuộc người dùng nào; xóa phần còn lại.
+        queryClient.removeQueries({
+          predicate: (query) => query.queryKey[0] !== queryKeys.setup[0],
+        })
+      )
     }
 
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
