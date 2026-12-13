@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
@@ -28,6 +28,11 @@ export function ActivatePage() {
   const [confirm, setConfirm] = useState("")
   const [formError, setFormError] = useState<string | null>(null)
   const confirmRef = useRef<HTMLInputElement>(null)
+
+  // R5: link mới trong cùng tab phải bỏ lỗi/thành công của link cũ.
+  useEffect(() => {
+    activate.reset()
+  }, [token, activate.reset])
 
   if (!token) {
     return (
@@ -89,6 +94,7 @@ export function ActivatePage() {
               value={password}
               onChange={(event) => {
                 setPassword(event.target.value)
+                setFormError(null)
                 activate.reset()
               }}
               required
