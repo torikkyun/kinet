@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Link, useNavigate, useSearch } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
@@ -23,6 +23,7 @@ export function LoginPage() {
   const loginMutation = useLogin()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const passwordRef = useRef<HTMLInputElement>(null)
 
   const redirect = internalPath(search.redirect)
   const redirectPath = redirect?.split(/[?#]/)[0]
@@ -42,10 +43,19 @@ export function LoginPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const form = event.currentTarget
     try {
       await loginMutation.mutateAsync({ email, password })
-    } catch {
-      // Lỗi hiển thị qua loginMutation.error.
+    } catch (error) {
+      // R9: lỗi thuộc ô nào thì focus ô đó, lỗi khác đưa focus về nút gửi.
+      if (error instanceof ApiError && error.code === "INVALID_CREDENTIALS") {
+        passwordRef.current?.focus()
+      } else {
+        // Nút còn disabled tới lần render kế tiếp nên chờ một frame mới focus được.
+        requestAnimationFrame(() =>
+          form.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus()
+        )
+      }
     }
   }
 
@@ -77,6 +87,7 @@ export function LoginPage() {
             <FieldLabel htmlFor="password">{t("login.password")}</FieldLabel>
             <Input
               id="password"
+              ref={passwordRef}
               type="password"
               autoComplete="current-password"
               value={password}

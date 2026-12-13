@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
@@ -28,6 +28,7 @@ export function SetupPage() {
   const [password, setPassword] = useState("")
   const [locale, setLocale] = useState<Language>(getStoredLanguage)
   const [token, setToken] = useState("")
+  const tokenRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (setupStatus.data?.closed) void navigate({ to: "/login", replace: true })
@@ -60,6 +61,7 @@ export function SetupPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const form = event.currentTarget
     createSetup.reset()
 
     try {
@@ -71,8 +73,16 @@ export function SetupPage() {
         token: token.trim() || null,
       })
       await navigate({ to: "/" })
-    } catch {
-      // Lỗi hiển thị qua createSetup.error.
+    } catch (error) {
+      // R9: mã thiết lập sai thì focus ô mã, lỗi khác đưa focus về nút gửi.
+      if (error instanceof ApiError && error.code === "SETUP_TOKEN_INVALID") {
+        tokenRef.current?.focus()
+      } else {
+        // Nút còn disabled tới lần render kế tiếp nên chờ một frame mới focus được.
+        requestAnimationFrame(() =>
+          form.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus()
+        )
+      }
     }
   }
 
@@ -137,6 +147,7 @@ export function SetupPage() {
               <FieldLabel htmlFor="token">{t("setup.token")}</FieldLabel>
               <Input
                 id="token"
+                ref={tokenRef}
                 autoComplete="off"
                 value={token}
                 onChange={(event) => {

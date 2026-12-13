@@ -25,6 +25,7 @@ export function PasswordForm() {
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [formError, setFormError] = useState<string | null>(null)
+  const currentRef = useRef<HTMLInputElement>(null)
   const confirmRef = useRef<HTMLInputElement>(null)
 
   const invalidCurrentPassword =
@@ -33,6 +34,7 @@ export function PasswordForm() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const form = event.currentTarget
     setFormError(null)
     changePassword.reset()
 
@@ -50,8 +52,16 @@ export function PasswordForm() {
       setCurrentPassword("")
       setNewPassword("")
       setConfirmPassword("")
-    } catch {
-      // Lỗi hiển thị qua changePassword.error.
+    } catch (error) {
+      // R9: sai mật khẩu hiện tại thì focus ô đó, lỗi khác đưa focus về nút gửi.
+      if (error instanceof ApiError && error.code === "INVALID_CREDENTIALS") {
+        currentRef.current?.focus()
+      } else {
+        // Nút còn disabled tới lần render kế tiếp nên chờ một frame mới focus được.
+        requestAnimationFrame(() =>
+          form.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus()
+        )
+      }
     }
   }
 
@@ -68,6 +78,7 @@ export function PasswordForm() {
               <FieldLabel htmlFor="current-password">{t("account.currentPassword")}</FieldLabel>
               <Input
                 id="current-password"
+                ref={currentRef}
                 type="password"
                 autoComplete="current-password"
                 value={currentPassword}
@@ -93,6 +104,7 @@ export function PasswordForm() {
                 value={newPassword}
                 onChange={(event) => {
                   setNewPassword(event.target.value)
+                  setFormError(null)
                   changePassword.reset()
                 }}
                 required
