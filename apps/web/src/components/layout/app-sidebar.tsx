@@ -67,7 +67,7 @@ export function AppSidebar() {
         </SidebarMenu>
         <WorkspaceSwitcher />
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent onClick={() => setOpenMobile(false)}>
         {workspace && (
           <SidebarGroup>
             <SidebarGroupLabel>{t("sidebar.workspaceGroup")}</SidebarGroupLabel>
