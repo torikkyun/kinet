@@ -13,7 +13,7 @@ export function SessionListener() {
 
   useEffect(() => {
     const onWorkspaceAccessError = () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.workspaces })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.workspaces, exact: true })
     }
 
     const onUnauthorized = () => {
