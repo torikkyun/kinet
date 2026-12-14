@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { listProjects } from "@/api/endpoints/projects"
+import {
+  listAssignableRoles,
+  listProjects,
+  removeProjectOverride,
+  updateProject,
+  updateProjectMember,
+} from "@/api/endpoints/projects"
 
 describe("project endpoints", () => {
   afterEach(() => {
@@ -35,6 +41,54 @@ describe("project endpoints", () => {
     expect(urls).toEqual([
       "https://api.test/api/v1/workspaces/acme/projects?limit=200",
       "https://api.test/api/v1/workspaces/acme/projects?limit=200&cursor=next-page",
+    ])
+  })
+
+  it("uses the project patch and override endpoints with their expected payloads", async () => {
+    vi.stubEnv("VITE_API_URL", "https://api.test")
+    const calls: { url: string; method: string; body: string | null }[] = []
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({
+          url: input.toString(),
+          method: init?.method ?? "GET",
+          body: typeof init?.body === "string" ? init.body : null,
+        })
+        if (init?.method === "DELETE") return new Response(null, { status: 204 })
+        return new Response(JSON.stringify({ items: [], next_cursor: null }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      }),
+    )
+
+    await updateProject("acme", "ALPHA", { description: null, start_date: null })
+    await updateProjectMember("acme", "ALPHA", "user-id", { role_id: "role-id" })
+    await removeProjectOverride("acme", "ALPHA", "user-id")
+    await listAssignableRoles("acme", "ALPHA")
+
+    expect(calls).toEqual([
+      {
+        url: "https://api.test/api/v1/workspaces/acme/projects/ALPHA",
+        method: "PATCH",
+        body: JSON.stringify({ description: null, start_date: null }),
+      },
+      {
+        url: "https://api.test/api/v1/workspaces/acme/projects/ALPHA/members/user-id",
+        method: "PUT",
+        body: JSON.stringify({ role_id: "role-id" }),
+      },
+      {
+        url: "https://api.test/api/v1/workspaces/acme/projects/ALPHA/members/user-id",
+        method: "DELETE",
+        body: null,
+      },
+      {
+        url: "https://api.test/api/v1/workspaces/acme/assignable-roles?limit=200&project=ALPHA",
+        method: "GET",
+        body: null,
+      },
     ])
   })
 })

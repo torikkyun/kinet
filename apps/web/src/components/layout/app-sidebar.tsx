@@ -76,7 +76,10 @@ export function AppSidebar() {
                 <SidebarMenuItem>
                   <SidebarMenuButton
                     render={<Link to="/w/$workspaceSlug" params={{ workspaceSlug: workspace.slug }} activeOptions={{ exact: true }} />}
-                    isActive={pathname === `/w/${workspace.slug}`}
+                    isActive={
+                      pathname === `/w/${workspace.slug}` ||
+                      pathname.startsWith(`/w/${workspace.slug}/p/`)
+                    }
                     tooltip={t("workspaceNav.project")}
                   >
                     <FolderKanbanIcon />

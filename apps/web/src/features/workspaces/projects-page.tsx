@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react"
+import { Link } from "@tanstack/react-router"
 import { FolderPlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -79,7 +80,7 @@ function CreateProjectForm({
                 id="project-name"
                 name="name"
                 value={name}
-                maxLength={200}
+                maxLength={120}
                 pattern=".*\S.*"
                 aria-invalid={nameInvalid || undefined}
                 onChange={(event) => {
@@ -209,7 +210,15 @@ export function ProjectsPage() {
               <Card className="h-full">
                 <CardHeader>
                   <div className="flex min-w-0 items-start justify-between gap-3">
-                    <CardTitle className="min-w-0 break-words">{project.name}</CardTitle>
+                    <CardTitle className="min-w-0 break-words">
+                      <Link
+                        to="/w/$workspaceSlug/p/$projectKey/settings"
+                        params={{ workspaceSlug: workspace.slug, projectKey: project.key }}
+                        className="hover:underline focus-visible:rounded-sm focus-visible:outline-ring"
+                      >
+                        {project.name}
+                      </Link>
+                    </CardTitle>
                     <Badge variant="outline">{project.key}</Badge>
                   </div>
                   <CardDescription className="break-words">

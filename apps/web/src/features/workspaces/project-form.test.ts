@@ -32,4 +32,22 @@ describe("projectUpdateFromForm", () => {
       }),
     ).toEqual({ description: null, start_date: null })
   })
+
+  it("does not send fields that are unchanged", () => {
+    const project = {
+      name: "Alpha",
+      description: null,
+      start_date: null,
+      target_date: null,
+    }
+
+    expect(
+      projectUpdateFromForm(project, {
+        name: "Alpha",
+        description: "",
+        start_date: "",
+        target_date: "",
+      }),
+    ).toEqual({})
+  })
 })
