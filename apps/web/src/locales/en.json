@@ -134,6 +134,24 @@
     "audit": "Audit log",
     "settings": "Workspace settings"
   },
+  "projects": {
+    "title": "Projects",
+    "description": "Projects in {{workspace}}.",
+    "create": "Create project",
+    "createTitle": "Create a project",
+    "createDescription": "The project name can change later; its key is immutable.",
+    "name": "Project name",
+    "key": "Project key",
+    "keyDescription": "Start with a letter, followed by 1–9 letters or numbers.",
+    "startDate": "Start date",
+    "targetDate": "Target date",
+    "noDescription": "No description.",
+    "emptyTitle": "No projects yet",
+    "emptyCanCreate": "Create the first project to get started.",
+    "emptyNoCreate": "No projects have been assigned to you in this workspace.",
+    "creating": "Creating…",
+    "cancel": "Cancel"
+  },
   "godNav": {
     "audit": "Audit log",
     "workspaces": "All workspaces",

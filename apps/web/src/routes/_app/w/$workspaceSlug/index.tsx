@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-import { ComingSoonPage } from "@/features/coming-soon/coming-soon-page"
+import { ProjectsPage } from "@/features/workspaces/projects-page"
 
 export const Route = createFileRoute("/_app/w/$workspaceSlug/")({
-  component: () => <ComingSoonPage titleKey="workspaceNav.project" />,
+  component: ProjectsPage,
 })

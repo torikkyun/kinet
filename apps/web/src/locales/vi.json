@@ -134,6 +134,24 @@
     "audit": "Audit log",
     "settings": "Cài đặt workspace"
   },
+  "projects": {
+    "title": "Project",
+    "description": "Các project trong {{workspace}}.",
+    "create": "Tạo project",
+    "createTitle": "Tạo project mới",
+    "createDescription": "Tên project có thể đổi sau này; key là bất biến.",
+    "name": "Tên project",
+    "key": "Key project",
+    "keyDescription": "Bắt đầu bằng một chữ cái, theo sau bởi 1–9 chữ cái hoặc số.",
+    "startDate": "Ngày bắt đầu",
+    "targetDate": "Ngày mục tiêu",
+    "noDescription": "Chưa có mô tả.",
+    "emptyTitle": "Chưa có project",
+    "emptyCanCreate": "Tạo project đầu tiên để bắt đầu làm việc.",
+    "emptyNoCreate": "Bạn chưa được cấp project nào trong workspace này.",
+    "creating": "Đang tạo…",
+    "cancel": "Hủy"
+  },
   "godNav": {
     "audit": "Audit log",
     "workspaces": "Tất cả workspace",

@@ -1,0 +1,244 @@
+import { useState, type FormEvent } from "react"
+import { FolderPlusIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
+
+import { ApiError } from "@/api/client"
+import { getApiFieldErrors } from "@/api/field-errors"
+import { ErrorAlert } from "@/components/error-alert"
+import { NotFound } from "@/components/not-found"
+import { PageHeader } from "@/components/page-header"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Skeleton } from "@/components/ui/skeleton"
+import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
+import { useCreateProject, useProjects } from "@/hooks/use-projects"
+
+import { suggestProjectKey } from "./project-form"
+
+function CreateProjectForm({
+  workspaceSlug,
+  onCreated,
+  onCancel,
+}: {
+  workspaceSlug: string
+  onCreated: () => void
+  onCancel: () => void
+}) {
+  const { t } = useTranslation()
+  const createProject = useCreateProject(workspaceSlug)
+  const [name, setName] = useState("")
+  const [key, setKey] = useState("")
+  const [manualKey, setManualKey] = useState(false)
+  const fieldErrors = getApiFieldErrors(createProject.error)
+  const keyTaken =
+    createProject.error instanceof ApiError && createProject.error.code === "PROJECT_KEY_TAKEN"
+  const nameInvalid = fieldErrors.has("name")
+  const keyInvalid = fieldErrors.has("key") || keyTaken
+  const hasVisibleFieldErrors = nameInvalid || keyInvalid
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    createProject.reset()
+    try {
+      await createProject.mutateAsync({ name: name.trim(), key: key.trim().toUpperCase() })
+      onCreated()
+    } catch {
+      // The mutation error is shown beside its field or in the form.
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("projects.createTitle")}</CardTitle>
+        <CardDescription>{t("projects.createDescription")}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={submit}>
+          <FieldGroup>
+            <Field data-invalid={nameInvalid || undefined}>
+              <FieldLabel htmlFor="project-name">{t("projects.name")}</FieldLabel>
+              <Input
+                id="project-name"
+                name="name"
+                value={name}
+                maxLength={200}
+                pattern=".*\S.*"
+                aria-invalid={nameInvalid || undefined}
+                onChange={(event) => {
+                  const nextName = event.target.value
+                  setName(nextName)
+                  if (!manualKey) setKey(suggestProjectKey(nextName))
+                  createProject.reset()
+                }}
+                required
+              />
+              {nameInvalid && <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>}
+            </Field>
+            <Field data-invalid={keyInvalid || undefined}>
+              <FieldLabel htmlFor="project-key">{t("projects.key")}</FieldLabel>
+              <Input
+                id="project-key"
+                name="key"
+                value={key}
+                maxLength={10}
+                pattern="[A-Z][A-Z0-9]{1,9}"
+                autoCapitalize="characters"
+                aria-invalid={keyInvalid || undefined}
+                onChange={(event) => {
+                  setKey(event.target.value.toUpperCase())
+                  setManualKey(true)
+                  createProject.reset()
+                }}
+                required
+              />
+              <FieldDescription>{t("projects.keyDescription")}</FieldDescription>
+              {keyInvalid && (
+                <FieldError>
+                  {keyTaken ? t("errors.PROJECT_KEY_TAKEN") : t("errors.VALIDATION_FAILED")}
+                </FieldError>
+              )}
+            </Field>
+            {createProject.isError && !hasVisibleFieldErrors && (
+              <ErrorAlert error={createProject.error} />
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" disabled={createProject.isPending}>
+                {createProject.isPending ? t("projects.creating") : t("projects.create")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onCancel}
+                disabled={createProject.isPending}
+              >
+                {t("projects.cancel")}
+              </Button>
+            </div>
+          </FieldGroup>
+        </form>
+      </CardContent>
+    </Card>
+  )
+}
+
+export function ProjectsPage() {
+  const { t } = useTranslation()
+  const { workspace } = useCurrentWorkspace()
+  const [creating, setCreating] = useState(false)
+  const projects = useProjects(workspace?.slug ?? "", !!workspace)
+
+  if (!workspace) return <NotFound />
+
+  if (!projects.data) {
+    if (projects.isError) {
+      if (projects.error instanceof ApiError && projects.error.status === 404) return <NotFound />
+      return (
+        <div className="flex flex-col gap-3">
+          <ErrorAlert error={projects.error} />
+          <Button variant="outline" onClick={() => void projects.refetch()}>
+            {t("common.retry")}
+          </Button>
+        </div>
+      )
+    }
+    return <Skeleton className="h-64 w-full" />
+  }
+
+  const canCreate = workspace.can.create_project
+  const items = projects.data.items
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={t("projects.title")}
+        description={t("projects.description", { workspace: workspace.name })}
+      >
+        {canCreate && !creating && (
+          <Button onClick={() => setCreating(true)}>
+            <FolderPlusIcon data-icon="inline-start" />
+            {t("projects.create")}
+          </Button>
+        )}
+      </PageHeader>
+      {canCreate && creating && (
+        <CreateProjectForm
+          workspaceSlug={workspace.slug}
+          onCreated={() => setCreating(false)}
+          onCancel={() => setCreating(false)}
+        />
+      )}
+      {items.length === 0 ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <FolderPlusIcon />
+            </EmptyMedia>
+            <EmptyTitle>{t("projects.emptyTitle")}</EmptyTitle>
+            <EmptyDescription>
+              {t(canCreate ? "projects.emptyCanCreate" : "projects.emptyNoCreate")}
+            </EmptyDescription>
+          </EmptyHeader>
+          {canCreate && !creating && (
+            <EmptyContent>
+              <Button onClick={() => setCreating(true)}>{t("projects.create")}</Button>
+            </EmptyContent>
+          )}
+        </Empty>
+      ) : (
+        <ul className="grid gap-3 md:grid-cols-2">
+          {items.map((project) => (
+            <li key={project.id}>
+              <Card className="h-full">
+                <CardHeader>
+                  <div className="flex min-w-0 items-start justify-between gap-3">
+                    <CardTitle className="min-w-0 break-words">{project.name}</CardTitle>
+                    <Badge variant="outline">{project.key}</Badge>
+                  </div>
+                  <CardDescription className="break-words">
+                    {project.description || t("projects.noDescription")}
+                  </CardDescription>
+                </CardHeader>
+                {(project.start_date || project.target_date) && (
+                  <CardContent>
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                      {project.start_date && (
+                        <>
+                          <dt className="text-muted-foreground">{t("projects.startDate")}</dt>
+                          <dd>{project.start_date}</dd>
+                        </>
+                      )}
+                      {project.target_date && (
+                        <>
+                          <dt className="text-muted-foreground">{t("projects.targetDate")}</dt>
+                          <dd>{project.target_date}</dd>
+                        </>
+                      )}
+                    </dl>
+                  </CardContent>
+                )}
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
