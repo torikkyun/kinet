@@ -2,9 +2,17 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends
 
+from src.core.db import SessionDep
 from src.core.errors import AppError, ErrorCode
 from src.core.pagination import CursorDep
-from src.modules.access.deps import Authenticated, Can, Godmode, WorkspaceMember
+from src.modules.access.deps import (
+    Authenticated,
+    Can,
+    CurrentUserDep,
+    Godmode,
+    WorkspaceMember,
+)
+from src.modules.workspaces import service
 from src.modules.workspaces.schemas import (
     MemberInvite,
     MemberList,
@@ -34,9 +42,14 @@ _MEMBERS = _WORKSPACE + "/members"
     "/workspaces", response_model=WorkspaceList, dependencies=[Depends(Authenticated)]
 )
 def list_workspaces(
-    pagination: CursorDep, include_archived: bool = False
+    pagination: CursorDep,
+    actor: CurrentUserDep,
+    session: SessionDep,
+    include_archived: bool = False,
 ) -> WorkspaceList:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+    return service.list_workspaces(
+        session, actor, pagination, include_archived=include_archived
+    )
 
 
 @router.post(
@@ -45,8 +58,10 @@ def list_workspaces(
     status_code=201,
     dependencies=[Depends(Godmode)],
 )
-def create_workspace(payload: WorkspaceCreate) -> WorkspaceRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def create_workspace(
+    payload: WorkspaceCreate, actor: CurrentUserDep, session: SessionDep
+) -> WorkspaceRead:
+    return service.create_workspace(session, actor, payload)
 
 
 @router.get(
@@ -54,8 +69,10 @@ def create_workspace(payload: WorkspaceCreate) -> WorkspaceRead:
     response_model=WorkspaceRead,
     dependencies=[Depends(Can("workspace", "read"))],
 )
-def get_workspace(workspace_slug: str) -> WorkspaceRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def get_workspace(
+    workspace_slug: str, actor: CurrentUserDep, session: SessionDep
+) -> WorkspaceRead:
+    return service.get_workspace(session, actor, workspace_slug)
 
 
 @router.patch(
@@ -63,8 +80,13 @@ def get_workspace(workspace_slug: str) -> WorkspaceRead:
     response_model=WorkspaceRead,
     dependencies=[Depends(Can("workspace", "update"))],
 )
-def update_workspace(workspace_slug: str, payload: WorkspaceUpdate) -> WorkspaceRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def update_workspace(
+    workspace_slug: str,
+    payload: WorkspaceUpdate,
+    actor: CurrentUserDep,
+    session: SessionDep,
+) -> WorkspaceRead:
+    return service.update_workspace(session, actor, workspace_slug, payload)
 
 
 @router.post(
@@ -91,9 +113,19 @@ def unarchive_workspace(workspace_slug: str) -> WorkspaceRead:
     dependencies=[Depends(WorkspaceMember)],
 )
 def list_projects(
-    workspace_slug: str, pagination: CursorDep, include_archived: bool = False
+    workspace_slug: str,
+    pagination: CursorDep,
+    actor: CurrentUserDep,
+    session: SessionDep,
+    include_archived: bool = False,
 ) -> ProjectList:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+    return service.list_projects(
+        session,
+        actor,
+        workspace_slug,
+        pagination,
+        include_archived=include_archived,
+    )
 
 
 @router.post(
@@ -102,8 +134,13 @@ def list_projects(
     status_code=201,
     dependencies=[Depends(Can("project", "create"))],
 )
-def create_project(workspace_slug: str, payload: ProjectCreate) -> ProjectRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def create_project(
+    workspace_slug: str,
+    payload: ProjectCreate,
+    actor: CurrentUserDep,
+    session: SessionDep,
+) -> ProjectRead:
+    return service.create_project(session, actor, workspace_slug, payload)
 
 
 @router.get(
@@ -111,8 +148,13 @@ def create_project(workspace_slug: str, payload: ProjectCreate) -> ProjectRead:
     response_model=ProjectRead,
     dependencies=[Depends(Can("project", "read"))],
 )
-def get_project(workspace_slug: str, project_key: str) -> ProjectRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def get_project(
+    workspace_slug: str,
+    project_key: str,
+    actor: CurrentUserDep,
+    session: SessionDep,
+) -> ProjectRead:
+    return service.get_project(session, actor, workspace_slug, project_key)
 
 
 @router.patch(
@@ -121,9 +163,13 @@ def get_project(workspace_slug: str, project_key: str) -> ProjectRead:
     dependencies=[Depends(Can("project", "update"))],
 )
 def update_project(
-    workspace_slug: str, project_key: str, payload: ProjectUpdate
+    workspace_slug: str,
+    project_key: str,
+    payload: ProjectUpdate,
+    actor: CurrentUserDep,
+    session: SessionDep,
 ) -> ProjectRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+    return service.update_project(session, actor, workspace_slug, project_key, payload)
 
 
 @router.post(

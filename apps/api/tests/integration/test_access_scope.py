@@ -5,8 +5,9 @@ from uuid import uuid4
 
 from sqlalchemy import event, select
 
-from src.core.db import engine
+from src.core.db import SessionLocal, engine
 from src.core.time import utcnow
+from src.modules.access import policy
 from src.modules.access.catalog import DEFAULT_ROLE_GRANTS, Grant
 from src.modules.access.filters import (
     visible_audit,
@@ -21,6 +22,8 @@ from src.modules.access.service import (
     can_for_projects,
     can_for_roles,
     can_for_workspaces,
+    lock_workspace_access,
+    workspace_grants,
 )
 from src.modules.audit.models import AuditLog
 from src.modules.identity.models import AppUser
@@ -317,6 +320,31 @@ def test_can_for_workspaces_sees_audit_through_a_project_override(db_session):
     assert can.read_audit is True
     # An override never opens workspace-level rights (spec project 4.2).
     assert can.delete_member is False
+
+
+def test_lock_workspace_access_refreshes_permissions_and_archive_state(db_session):
+    workspace, roles = _workspace(db_session)
+    user = _user(db_session)
+    _member(db_session, user, workspace, roles["Owner"])
+    initial_grants = workspace_grants(db_session, user.id, [workspace.id])[workspace.id]
+    assert policy.is_allowed(initial_grants, "workspace", "update")
+
+    with SessionLocal() as concurrent_session:
+        concurrent_workspace = concurrent_session.get(Workspace, workspace.id)
+        concurrent_role = concurrent_session.get(Role, roles["Owner"].id)
+        update_grant = concurrent_session.get(
+            RoleGrant, (concurrent_role.id, "workspace", "update")
+        )
+        concurrent_session.delete(update_grant)
+        concurrent_workspace.archived_at = utcnow()
+        concurrent_session.commit()
+
+    refreshed_workspace, refreshed_grants = lock_workspace_access(
+        db_session, workspace.id, _actor(user)
+    )
+
+    assert refreshed_workspace.archived_at is not None
+    assert policy.is_allowed(refreshed_grants, "workspace", "update") is False
 
 
 def test_can_for_projects_uses_the_override_role(db_session):

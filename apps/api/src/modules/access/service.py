@@ -12,7 +12,9 @@ from uuid import UUID
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session, aliased
 
+from src.core.errors import AppError, ErrorCode
 from src.modules.access import policy
+from src.modules.access.catalog import DEFAULT_ROLE_GRANTS
 from src.modules.access.models import Role, RoleGrant
 from src.modules.access.schemas import (
     MemberCan,
@@ -21,6 +23,7 @@ from src.modules.access.schemas import (
     RoleCan,
     WorkspaceCan,
 )
+from src.modules.audit import service as audit
 from src.modules.workspaces.models import (
     Project,
     ProjectMembership,
@@ -50,7 +53,11 @@ def role_grants(
     ids = set(role_ids)
     if not ids:
         return {}
-    rows = session.scalars(select(RoleGrant).where(RoleGrant.role_id.in_(ids))).all()
+    rows = session.scalars(
+        select(RoleGrant)
+        .where(RoleGrant.role_id.in_(ids))
+        .execution_options(populate_existing=True)
+    ).all()
     grouped: dict[UUID, list[RoleGrant]] = {role_id: [] for role_id in ids}
     for row in rows:
         grouped[row.role_id].append(row)
@@ -71,6 +78,7 @@ def workspace_grants(
             WorkspaceMembership.user_id == user_id,
             WorkspaceMembership.workspace_id.in_(ids),
         )
+        .execution_options(populate_existing=True)
     ).all()
     return _group_grants(rows, key_index=0)
 
@@ -105,8 +113,82 @@ def project_grants(
             == func.coalesce(ProjectMembership.role_id, WorkspaceMembership.role_id),
         )
         .where(Project.id.in_(ids))
+        .execution_options(populate_existing=True)
     ).all()
     return _group_grants(rows, key_index=0)
+
+
+def lock_workspace_access(
+    session: Session, workspace_id: UUID, actor: Actor
+) -> tuple[Workspace, tuple[RoleGrant, ...]]:
+    """Lock a workspace, then reload its current state and the caller's grants.
+
+    Slice-4 mutations call this before reading or locking project, membership,
+    role, or grant rows. The order is workspace (`FOR NO KEY UPDATE`) before
+    those rows; if identity rows also need locks, take them first in their
+    existing user-to-token/session order. The returned workspace is refreshed
+    (including `archived_at`); callers must reject archived writes except for
+    the contract's allowed operations. Permission queries refresh ORM grants
+    so an earlier Can dependency cannot supply stale rights.
+    """
+    workspace = session.scalars(
+        select(Workspace)
+        .where(Workspace.id == workspace_id)
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
+    ).one_or_none()
+    if workspace is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+    if actor.is_godmode:
+        return workspace, ()
+    grants = workspace_grants(session, actor.id, [workspace_id]).get(workspace_id)
+    if grants is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+    return workspace, grants
+
+
+def seed_workspace_roles(session: Session, workspace_id: UUID) -> list[Role]:
+    """Create the four catalog-based roles and their individual audit records."""
+    roles: list[Role] = []
+    for name, grants in DEFAULT_ROLE_GRANTS.items():
+        role = Role(workspace_id=workspace_id, name=name)
+        session.add(role)
+        session.flush()
+        audit.record(
+            session,
+            "role",
+            role.id,
+            "create",
+            None,
+            {"name": role.name},
+            workspace_id=workspace_id,
+        )
+        for grant in grants:
+            session.add(
+                RoleGrant(
+                    role_id=role.id,
+                    resource=grant.resource,
+                    action=grant.action,
+                    scope=grant.scope,
+                    field_groups=list(grant.field_groups),
+                )
+            )
+            audit.record(
+                session,
+                "role_grant",
+                f"{role.id}:{grant.resource}:{grant.action}",
+                "create",
+                None,
+                {
+                    "resource": grant.resource,
+                    "action": grant.action,
+                    "scope": grant.scope,
+                    "field_groups": list(grant.field_groups),
+                },
+                workspace_id=workspace_id,
+            )
+        roles.append(role)
+    return roles
 
 
 def _group_grants(rows, *, key_index: int) -> dict[UUID, tuple[RoleGrant, ...]]:
