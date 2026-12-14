@@ -1,14 +1,19 @@
 """The real route gates: 401 -> 404 -> 403 -> 409, K5 and leak equality."""
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
+from fastapi.testclient import TestClient
+from sqlalchemy import event, select
 
+from src.core.db import SessionLocal, engine
 from src.core.security import generate_token, hash_token
 from src.core.time import utcnow
+from src.main import app
 from src.modules.access import policy
 from src.modules.access.catalog import DEFAULT_ROLE_GRANTS, Grant
 from src.modules.access.deps import SESSION_COOKIE
@@ -17,7 +22,6 @@ from src.modules.access.service import (
     can_for_members,
     can_for_project_members,
     can_for_projects,
-    can_for_roles,
     can_for_workspaces,
     project_grants,
     workspace_grants,
@@ -32,6 +36,9 @@ from src.modules.workspaces.models import (
 )
 from src.modules.workspaces.schemas import ProjectUpdate
 from src.modules.workspaces.service import update_project
+
+_ORIGIN = "http://localhost:3101"
+_BASE_URL = "https://testserver"
 
 
 def _user(session, *, is_godmode=False) -> AppUser:
@@ -152,6 +159,45 @@ def _body_without_request_id(response) -> dict:
     payload = response.json()
     payload["error"].pop("request_id", None)
     return payload
+
+
+def _request_audit_rows(request_id: str) -> list[AuditLog]:
+    with SessionLocal() as session:
+        return session.scalars(
+            select(AuditLog).where(AuditLog.request_id == request_id)
+        ).all()
+
+
+def _count_queries(call) -> tuple[object, int]:
+    statements: list[str] = []
+
+    def listener(_connection, _cursor, statement, _parameters, _context, _many):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", listener)
+    try:
+        response = call()
+    finally:
+        event.remove(engine, "before_cursor_execute", listener)
+    return response, len(statements)
+
+
+def _parallel_role_create(token: str, workspace_slug: str, name: str):
+    barrier = threading.Barrier(2)
+
+    def request():
+        with TestClient(
+            app, headers={"Origin": _ORIGIN}, base_url=_BASE_URL
+        ) as local_client:
+            local_client.headers["Cookie"] = f"{SESSION_COOKIE}={token}"
+            barrier.wait(timeout=10)
+            response = local_client.post(
+                f"/api/v1/workspaces/{workspace_slug}/roles", json={"name": name}
+            )
+            return response.status_code, response.json()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        return list(executor.map(lambda _: request(), range(2)))
 
 
 def test_no_session_is_401_even_for_a_missing_workspace(client):
@@ -388,10 +434,9 @@ def test_role_edits_are_403_with_role_read_and_404_without(client, db_session):
     client.headers.pop("Cookie")
     god = _user(db_session, is_godmode=True)
     _login(client, db_session, god)
-    assert (
-        client.post("/api/v1/workspaces/acme/roles", json={"name": "New"}).status_code
-        == 501
-    )
+    created = client.post("/api/v1/workspaces/acme/roles", json={"name": "New"})
+    assert created.status_code == 201
+    assert created.json()["name"] == "New"
 
 
 def _role_create(client, slug, role_id):
@@ -425,6 +470,507 @@ ROLE_WRITE_REQUESTS = [
     ("grants", _role_grants),
     ("clone", _role_clone),
 ]
+
+
+@pytest.mark.parametrize("label, call", ROLE_WRITE_REQUESTS)
+def test_role_mutations_return_403_or_404_without_godmode(
+    client, db_session, label, call
+):
+    world = _world(db_session)
+
+    _login(client, db_session, world.member)
+    visible = client.get("/api/v1/workspaces/acme/roles")
+    response = call(client, "acme", world.roles["Viewer"].id)
+    assert visible.status_code == 200
+    assert response.status_code == 403, label
+    assert response.json()["error"]["code"] == "FORBIDDEN"
+
+    client.headers.pop("Cookie")
+    _login(client, db_session, world.empty)
+    hidden = client.get("/api/v1/workspaces/acme/roles")
+    response = call(client, "acme", world.roles["Viewer"].id)
+    assert hidden.status_code == 404
+    assert response.status_code == 404, label
+    assert response.json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_role_routes_create_update_and_delete_with_audit(client, db_session):
+    _world(db_session)
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    created = client.post(
+        "/api/v1/workspaces/acme/roles",
+        json={"name": "Analyst", "description": "First line\n\tSecond line"},
+    )
+    assert created.status_code == 201
+    role = created.json()
+    assert role["name"] == "Analyst"
+    assert role["description"] == "First line\n\tSecond line"
+    assert role["grants"] == []
+    assert role["workspace_member_count"] == 0
+    assert role["override_count"] == 0
+    assert role["can"] == {"update": True, "delete": True, "clone": True}
+    create_rows = _request_audit_rows(created.headers["x-request-id"])
+    assert len(create_rows) == 1
+    assert (create_rows[0].resource_type, create_rows[0].action) == ("role", "create")
+    assert create_rows[0].changes["name"]["after"] == "Analyst"
+
+    roles = client.get("/api/v1/workspaces/acme/roles")
+    assert roles.status_code == 200
+    assert any(item["id"] == role["id"] for item in roles.json()["items"])
+
+    updated = client.patch(
+        f"/api/v1/workspaces/acme/roles/{role['id']}",
+        json={"name": "Analyst v2", "description": "Updated"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["name"] == "Analyst v2"
+    assert updated.json()["description"] == "Updated"
+    update_rows = _request_audit_rows(updated.headers["x-request-id"])
+    assert len(update_rows) == 1
+    assert update_rows[0].action == "update"
+    assert update_rows[0].changes["name"] == {
+        "before": "Analyst",
+        "after": "Analyst v2",
+    }
+
+    unchanged = client.patch(
+        f"/api/v1/workspaces/acme/roles/{role['id']}",
+        json={"name": "Analyst v2"},
+    )
+    assert unchanged.status_code == 200
+    assert _request_audit_rows(unchanged.headers["x-request-id"]) == []
+
+    replaced = client.put(
+        f"/api/v1/workspaces/acme/roles/{role['id']}/grants",
+        json={"grants": [{"resource": "project", "action": "read"}]},
+    )
+    assert replaced.status_code == 200
+    assert replaced.json()["grants"] == [
+        {
+            "resource": "project",
+            "action": "read",
+            "scope": "all",
+            "field_groups": [],
+        }
+    ]
+
+    deleted = client.delete(f"/api/v1/workspaces/acme/roles/{role['id']}")
+    assert deleted.status_code == 204
+    delete_rows = _request_audit_rows(deleted.headers["x-request-id"])
+    assert len(delete_rows) == 2
+    assert {row.resource_type for row in delete_rows} == {"role", "role_grant"}
+    deleted_role = next(row for row in delete_rows if row.resource_type == "role")
+    assert deleted_role.action == "delete"
+    assert deleted_role.changes["name"]["before"] == "Analyst v2"
+    assert (
+        next(row for row in delete_rows if row.resource_type == "role_grant").action
+        == "delete"
+    )
+
+
+def test_role_grants_validate_catalog_pairs_and_audit_each_change(client, db_session):
+    _world(db_session)
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+    role = client.post("/api/v1/workspaces/acme/roles", json={"name": "Grant tester"})
+    assert role.status_code == 201
+    grants_url = f"/api/v1/workspaces/acme/roles/{role.json()['id']}/grants"
+
+    invalid_grants = (
+        [{"resource": "unknown", "action": "read"}],
+        [{"resource": "project", "action": "read", "scope": "own"}],
+        [
+            {
+                "resource": "project",
+                "action": "read",
+                "field_groups": ["content"],
+            }
+        ],
+        [
+            {"resource": "project", "action": "read"},
+            {"resource": "project", "action": "read"},
+        ],
+    )
+    for grants in invalid_grants:
+        response = client.put(grants_url, json={"grants": grants})
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "GRANT_INVALID"
+        assert _request_audit_rows(response.headers["x-request-id"]) == []
+
+    first = client.put(
+        grants_url,
+        json={
+            "grants": [
+                {"resource": "project", "action": "read"},
+                {
+                    "resource": "work_item",
+                    "action": "update",
+                    "field_groups": ["content"],
+                },
+            ]
+        },
+    )
+    assert first.status_code == 200
+    assert len(_request_audit_rows(first.headers["x-request-id"])) == 2
+
+    all_field_groups = [
+        "content",
+        "state",
+        "schedule",
+        "assignment",
+        "classification",
+        "structure",
+    ]
+    second = client.put(
+        grants_url,
+        json={
+            "grants": [
+                {"resource": "project", "action": "read"},
+                {
+                    "resource": "work_item",
+                    "action": "update",
+                    "field_groups": all_field_groups,
+                },
+                {"resource": "project", "action": "update"},
+            ]
+        },
+    )
+    assert second.status_code == 200
+    second_rows = _request_audit_rows(second.headers["x-request-id"])
+    assert len(second_rows) == 2
+    assert {row.action for row in second_rows} == {"create", "update"}
+    updated_grant = next(
+        grant
+        for grant in second.json()["grants"]
+        if (grant["resource"], grant["action"]) == ("work_item", "update")
+    )
+    assert updated_grant["field_groups"] == []
+
+    third = client.put(
+        grants_url,
+        json={
+            "grants": [
+                {
+                    "resource": "work_item",
+                    "action": "update",
+                    "field_groups": ["content"],
+                }
+            ]
+        },
+    )
+    assert third.status_code == 200
+    third_rows = _request_audit_rows(third.headers["x-request-id"])
+    assert len(third_rows) == 3
+    assert {row.action for row in third_rows} == {"delete", "update"}
+    assert all(row.resource_type == "role_grant" for row in third_rows)
+
+
+def test_role_clone_copies_grants_and_audits_each_row(client, db_session):
+    world = _world(db_session)
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    source = next(
+        item
+        for item in client.get("/api/v1/workspaces/acme/roles").json()["items"]
+        if item["id"] == str(world.roles["Viewer"].id)
+    )
+    cloned = client.post(
+        f"/api/v1/workspaces/acme/roles/{world.roles['Viewer'].id}/clone", json={}
+    )
+    assert cloned.status_code == 201
+    assert cloned.json()["name"] == "Viewer (bản sao)"
+    assert cloned.json()["grants"] == source["grants"]
+    clone_rows = _request_audit_rows(cloned.headers["x-request-id"])
+    assert len(clone_rows) == 1 + len(source["grants"])
+    role_row = next(row for row in clone_rows if row.resource_type == "role")
+    assert role_row.action == "create"
+    assert role_row.changes["name"]["after"] == "Viewer (bản sao)"
+    assert sum(row.resource_type == "role_grant" for row in clone_rows) == len(
+        source["grants"]
+    )
+
+    long_name = "x" * 80
+    source_long = client.post("/api/v1/workspaces/acme/roles", json={"name": long_name})
+    assert source_long.status_code == 201
+    short_clone = client.post(
+        f"/api/v1/workspaces/acme/roles/{source_long.json()['id']}/clone", json={}
+    )
+    assert short_clone.status_code == 201
+    assert len(short_clone.json()["name"]) == 80
+    assert short_clone.json()["name"].endswith(" (bản sao)")
+    invalid_name = client.post(
+        f"/api/v1/workspaces/acme/roles/{source_long.json()['id']}/clone",
+        json={"name": "Bad\nname"},
+    )
+    assert invalid_name.status_code == 422
+
+
+def test_role_names_are_nfc_case_insensitive_and_reject_controls(client, db_session):
+    _world(db_session)
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    created = client.post("/api/v1/workspaces/acme/roles", json={"name": "Analyst"})
+    assert created.status_code == 201
+    case_duplicate = client.post(
+        "/api/v1/workspaces/acme/roles", json={"name": "analyst"}
+    )
+    assert case_duplicate.status_code == 409
+    assert case_duplicate.json()["error"]["code"] == "ROLE_NAME_TAKEN"
+
+    composed = client.post("/api/v1/workspaces/acme/roles", json={"name": "Café"})
+    assert composed.status_code == 201
+    assert composed.json()["name"] == "Café"
+    decomposed_duplicate = client.post(
+        "/api/v1/workspaces/acme/roles", json={"name": "Cafe\u0301"}
+    )
+    assert decomposed_duplicate.status_code == 409
+    assert decomposed_duplicate.json()["error"]["code"] == "ROLE_NAME_TAKEN"
+
+    invalid_name = client.post(
+        "/api/v1/workspaces/acme/roles", json={"name": "Bad\nname"}
+    )
+    invalid_description = client.post(
+        "/api/v1/workspaces/acme/roles",
+        json={"name": "Valid", "description": "Bad\u0000description"},
+    )
+    valid_description = client.post(
+        "/api/v1/workspaces/acme/roles",
+        json={"name": "Valid description", "description": "Line one\n\tLine two"},
+    )
+    assert invalid_name.status_code == invalid_description.status_code == 422
+    assert valid_description.status_code == 201
+    assert valid_description.json()["description"] == "Line one\n\tLine two"
+    invalid_update = client.patch(
+        f"/api/v1/workspaces/acme/roles/{valid_description.json()['id']}",
+        json={"description": "Bad\u001bdescription"},
+    )
+    assert invalid_update.status_code == 422
+
+
+def test_delete_role_rejects_workspace_and_project_assignments(client, db_session):
+    world = _world(db_session)
+    membership_role = _role(
+        db_session, world.workspace, "Assigned at workspace", [Grant("project", "read")]
+    )
+    _member(db_session, world.outsider, world.workspace, membership_role)
+    override_role = _role(
+        db_session, world.workspace, "Assigned as override", [Grant("project", "read")]
+    )
+    _override(db_session, world.viewer, world.project, override_role)
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    for role in (membership_role, override_role):
+        response = client.delete(f"/api/v1/workspaces/acme/roles/{role.id}")
+        assert response.status_code == 409
+        assert response.json()["error"]["code"] == "ROLE_IN_USE"
+        assert _request_audit_rows(response.headers["x-request-id"]) == []
+
+
+def test_assignable_roles_follow_workspace_and_project_rules(client, db_session):
+    world = _world(db_session)
+    actor = _user(db_session)
+    workspace_role = _role(
+        db_session,
+        world.workspace,
+        "Workspace setter",
+        [
+            Grant("member", "create"),
+            Grant("member", "update"),
+            Grant("project", "read"),
+            Grant("work_item", "read"),
+            Grant("comment", "create"),
+        ],
+    )
+    _member(db_session, actor, world.workspace, workspace_role)
+    project_role = _role(
+        db_session,
+        world.workspace,
+        "Project setter",
+        [
+            Grant("member", "update"),
+            Grant("project", "read"),
+            Grant("work_item", "read", scope="own"),
+        ],
+    )
+    _override(db_session, actor, world.project, project_role)
+    workspace_only = _role(
+        db_session,
+        world.workspace,
+        "Workspace-only role",
+        [Grant("comment", "create")],
+    )
+    project_subset = _role(
+        db_session,
+        world.workspace,
+        "Project subset role",
+        [Grant("work_item", "read", scope="own")],
+    )
+    project_too_broad = _role(
+        db_session,
+        world.workspace,
+        "Project too broad role",
+        [Grant("work_item", "read")],
+    )
+    member_admin = _role(
+        db_session,
+        world.workspace,
+        "Member admin role",
+        [Grant("member", "update")],
+    )
+    out_of_scope = _role(
+        db_session,
+        world.workspace,
+        "Out of scope role",
+        [Grant("dashboard", "create")],
+    )
+    _login(client, db_session, actor)
+
+    workspace_roles = client.get("/api/v1/workspaces/acme/assignable-roles")
+    assert workspace_roles.status_code == 200
+    workspace_names = {item["name"] for item in workspace_roles.json()["items"]}
+    assert workspace_names == {
+        workspace_only.name,
+        project_subset.name,
+        project_too_broad.name,
+    }
+
+    project_roles = client.get(
+        "/api/v1/workspaces/acme/assignable-roles", params={"project": "KIN"}
+    )
+    assert project_roles.status_code == 200
+    project_names = {item["name"] for item in project_roles.json()["items"]}
+    assert project_names == {project_subset.name}
+    assert member_admin.name not in project_names
+    assert out_of_scope.name not in project_names
+
+    client.headers.pop("Cookie")
+    _login(client, db_session, world.viewer)
+    viewer_roles = client.get("/api/v1/workspaces/acme/assignable-roles")
+    assert viewer_roles.status_code == 200
+    assert viewer_roles.json()["items"] == []
+
+
+def test_assignable_project_filter_hides_missing_foreign_unreadable_and_nul_keys(
+    client, db_session
+):
+    world = _world(db_session)
+    hidden_project = _project(db_session, world.workspace, "HID")
+    hidden_role = _role(
+        db_session,
+        world.workspace,
+        "Hidden project role",
+        [Grant("member", "update")],
+    )
+    _override(db_session, world.owner, hidden_project, hidden_role)
+    other, _ = _workspace(db_session, "other")
+    _project(db_session, other, "OTH")
+    _login(client, db_session, world.owner)
+
+    missing = client.get(
+        "/api/v1/workspaces/acme/assignable-roles", params={"project": "NOPE"}
+    )
+    foreign = client.get(
+        "/api/v1/workspaces/acme/assignable-roles", params={"project": "OTH"}
+    )
+    unreadable = client.get(
+        "/api/v1/workspaces/acme/assignable-roles", params={"project": "HID"}
+    )
+    nul_key = client.get(
+        "/api/v1/workspaces/acme/assignable-roles", params={"project": "\x00"}
+    )
+    for response in (missing, foreign, unreadable, nul_key):
+        assert response.status_code == 404
+        assert _body_without_request_id(response) == _body_without_request_id(missing)
+
+
+def test_role_list_counts_are_batched_and_query_count_is_page_bounded(
+    client, db_session
+):
+    world = _world(db_session)
+    counted_role = _role(
+        db_session,
+        world.workspace,
+        "Counted role",
+        [Grant("project", "read")],
+    )
+    _member(db_session, world.outsider, world.workspace, counted_role)
+    _override(db_session, world.outsider, world.project, counted_role)
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    initial, small_query_count = _count_queries(
+        lambda: client.get("/api/v1/workspaces/acme/roles")
+    )
+    assert initial.status_code == 200
+    counted = next(
+        item for item in initial.json()["items"] if item["id"] == str(counted_role.id)
+    )
+    assert counted["workspace_member_count"] == 1
+    assert counted["override_count"] == 1
+
+    for index in range(8):
+        _role(
+            db_session,
+            world.workspace,
+            f"Extra role {index}",
+            [Grant("project", "read")],
+        )
+    expanded, large_query_count = _count_queries(
+        lambda: client.get("/api/v1/workspaces/acme/roles")
+    )
+    assert expanded.status_code == 200
+    assert large_query_count == small_query_count
+
+
+def test_permission_catalog_is_authenticated_and_cursor_paginated(client, db_session):
+    user = _user(db_session)
+    _login(client, db_session, user)
+
+    first = client.get("/api/v1/permission-catalog", params={"limit": 2})
+    assert first.status_code == 200
+    assert len(first.json()["items"]) == 2
+    assert first.json()["next_cursor"] is not None
+    second = client.get(
+        "/api/v1/permission-catalog",
+        params={"limit": 2, "cursor": first.json()["next_cursor"]},
+    )
+    assert second.status_code == 200
+    assert not {
+        (item["resource"], item["action"]) for item in first.json()["items"]
+    } & {(item["resource"], item["action"]) for item in second.json()["items"]}
+
+    invalid_cursor = client.get(
+        "/api/v1/permission-catalog", params={"cursor": "invalid"}
+    )
+    assert invalid_cursor.status_code == 400
+    assert invalid_cursor.json()["error"]["code"] == "BAD_REQUEST"
+
+
+def test_concurrent_duplicate_role_names_are_conflicts(db_session):
+    world = _world(db_session)
+    god = _user(db_session, is_godmode=True)
+    token = generate_token()
+    now = utcnow()
+    db_session.add(
+        UserSession(
+            user_id=god.id,
+            token_hash=hash_token(token),
+            last_used_at=now,
+            expires_at=now + timedelta(days=30),
+        )
+    )
+    db_session.commit()
+
+    results = _parallel_role_create(token, world.workspace.slug, "Race role")
+
+    assert sorted(status for status, _ in results) == [201, 409]
+    conflict = next(body for status, body in results if status == 409)
+    assert conflict["error"]["code"] == "ROLE_NAME_TAKEN"
 
 
 @pytest.mark.parametrize("label, call", ROLE_WRITE_REQUESTS)
@@ -597,7 +1143,6 @@ def test_workspace_can_matches_the_workspace_route_gates(client, db_session):
                 ]
                 if user == project_creator:
                     assert can.create_project is (not workspace_archived)
-                roles = can_for_roles(actor, world.workspace)
                 member = can_for_members(db_session, actor, world.workspace, [target])[
                     target.user_id
                 ]
@@ -660,11 +1205,22 @@ def test_workspace_can_matches_the_workspace_route_gates(client, db_session):
                     client.delete(f"/api/v1/workspaces/acme/members/{target.user_id}"),
                     member.delete,
                 )
-                _gate(client.get("/api/v1/workspaces/acme/roles"), can.read_roles)
-                _gate(
-                    client.post("/api/v1/workspaces/acme/roles", json={"name": "New"}),
-                    roles.update,
+                role_list = client.get("/api/v1/workspaces/acme/roles")
+                if can.read_roles:
+                    assert role_list.status_code == 200
+                else:
+                    assert role_list.status_code == 404
+
+                role_create = client.post(
+                    "/api/v1/workspaces/acme/roles",
+                    json={"name": f"New-{project_number}"},
                 )
+                if actor.is_godmode:
+                    assert role_create.status_code == (
+                        409 if workspace_archived else 201
+                    )
+                else:
+                    assert role_create.status_code == (403 if can.read_roles else 404)
 
                 client.headers.pop("Cookie")
 
@@ -815,6 +1371,38 @@ def test_a_role_list_is_scoped_to_the_workspace(client, db_session):
     )
 
     assert response.status_code == 404
+
+
+def test_role_routes_hide_foreign_and_unreadable_resources(client, db_session):
+    world = _world(db_session)
+    other, other_roles = _workspace(db_session, "other")
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, world.owner)
+
+    foreign_list = client.get(f"/api/v1/workspaces/{other.slug}/roles")
+    missing_list = client.get("/api/v1/workspaces/ghost/roles")
+    assert _body_without_request_id(foreign_list) == _body_without_request_id(
+        missing_list
+    )
+
+    client.headers.pop("Cookie")
+    _login(client, db_session, god)
+    foreign_role_id = other_roles["Viewer"].id
+    for label, call in ROLE_WRITE_REQUESTS[1:]:
+        foreign = call(client, "acme", foreign_role_id)
+        missing = call(client, "acme", uuid4())
+        assert _body_without_request_id(foreign) == _body_without_request_id(missing), (
+            label
+        )
+
+    client.headers.pop("Cookie")
+    _login(client, db_session, world.empty)
+    for label, call in ROLE_WRITE_REQUESTS:
+        hidden = call(client, "acme", world.roles["Viewer"].id)
+        missing = call(client, "ghost", world.roles["Viewer"].id)
+        assert _body_without_request_id(hidden) == _body_without_request_id(missing), (
+            label
+        )
 
 
 def _patch_project(client, key, user_id, role_id):

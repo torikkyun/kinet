@@ -1,18 +1,42 @@
+import unicodedata
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    StringConstraints,
+    model_validator,
+)
 
-from src.core.schemas import reject_explicit_nulls
+from src.core.schemas import reject_control_characters, reject_explicit_nulls
 
 Scope = Literal["all", "own", "assigned"]
 FieldGroup = Literal[
     "content", "state", "schedule", "assignment", "classification", "structure"
 ]
+
+
+def _normalize_role_name(value: object) -> object:
+    if isinstance(value, str):
+        return unicodedata.normalize("NFC", value)
+    return value
+
+
+def _reject_description_controls(value: str) -> str:
+    reject_control_characters(value.replace("\n", "").replace("\t", ""))
+    return value
+
+
 RoleName = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
+    str,
+    BeforeValidator(_normalize_role_name),
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=80),
+    AfterValidator(reject_control_characters),
 ]
+RoleDescription = Annotated[str, AfterValidator(_reject_description_controls)]
 
 
 class WorkspaceCan(BaseModel):
@@ -73,12 +97,12 @@ class RoleGrantInput(BaseModel):
 
 class RoleCreate(BaseModel):
     name: RoleName
-    description: str | None = None
+    description: RoleDescription | None = None
 
 
 class RoleUpdate(BaseModel):
     name: RoleName | None = None
-    description: str | None = None
+    description: RoleDescription | None = None
 
     @model_validator(mode="after")
     def _no_null_for_required_fields(self) -> "RoleUpdate":
