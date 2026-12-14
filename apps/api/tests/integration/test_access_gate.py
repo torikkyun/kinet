@@ -1,10 +1,11 @@
 """The real route gates: 401 -> 404 -> 403 -> 409, K5 and leak equality."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import select
 
 from src.core.security import generate_token, hash_token
 from src.core.time import utcnow
@@ -21,6 +22,7 @@ from src.modules.access.service import (
     project_grants,
     workspace_grants,
 )
+from src.modules.audit.models import AuditLog
 from src.modules.identity.models import AppUser, UserSession
 from src.modules.workspaces.models import (
     Project,
@@ -28,6 +30,8 @@ from src.modules.workspaces.models import (
     Workspace,
     WorkspaceMembership,
 )
+from src.modules.workspaces.schemas import ProjectUpdate
+from src.modules.workspaces.service import update_project
 
 
 def _user(session, *, is_godmode=False) -> AppUser:
@@ -495,6 +499,34 @@ def _set_archive_state(
 
 def _actor(user):
     return SimpleNamespace(id=user.id, is_godmode=user.is_godmode)
+
+
+def test_project_date_update_keeps_python_date_and_audits_iso_value(db_session):
+    world = _world(db_session)
+    target_date = date(2026, 3, 4)
+
+    update_project(
+        db_session,
+        _actor(world.owner),
+        "acme",
+        "KIN",
+        ProjectUpdate(start_date=target_date),
+    )
+
+    assert world.project.start_date == target_date
+    assert isinstance(world.project.start_date, date)
+    db_session.flush()
+    audit = db_session.scalar(
+        select(AuditLog).where(
+            AuditLog.resource_type == "project",
+            AuditLog.resource_id == str(world.project.id),
+            AuditLog.action == "update",
+        )
+    )
+    assert audit.changes["start_date"] == {
+        "before": None,
+        "after": "2026-03-04",
+    }
 
 
 def test_workspace_can_matches_the_workspace_route_gates(client, db_session):

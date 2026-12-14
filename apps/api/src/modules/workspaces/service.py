@@ -407,11 +407,10 @@ def update_project(
         old_value = getattr(project, field)
         new_value = getattr(payload, field)
         if old_value != new_value:
+            setattr(project, field, new_value)
             before[field] = _audit_value(old_value)
             after[field] = _audit_value(new_value)
     if after:
-        for field, value in after.items():
-            setattr(project, field, value)
         project.updated_at = utcnow()
         audit.record(
             session,
