@@ -1,10 +1,11 @@
-"""Workspace and project reads and mutations."""
+"""Workspace, project, and membership reads and mutations."""
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import date
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -15,12 +16,25 @@ from src.modules.access import policy
 from src.modules.access import service as access
 from src.modules.access.deps import CurrentUser
 from src.modules.access.filters import visible_projects, visible_workspaces
-from src.modules.access.models import RoleGrant
+from src.modules.access.models import Role, RoleGrant
 from src.modules.audit import service as audit
-from src.modules.workspaces.models import Project, Workspace
+from src.modules.identity.models import AppUser
+from src.modules.workspaces.models import (
+    Project,
+    ProjectMembership,
+    Workspace,
+    WorkspaceMembership,
+)
 from src.modules.workspaces.schemas import (
+    MemberList,
+    MemberProjectRead,
+    MemberRead,
+    MemberUpdate,
+    OverridePut,
     ProjectCreate,
     ProjectList,
+    ProjectMemberList,
+    ProjectMemberRead,
     ProjectRead,
     ProjectUpdate,
     WorkspaceCreate,
@@ -423,3 +437,566 @@ def update_project(
             project_id=project.id,
         )
     return _project_read(session, actor, workspace, project)
+
+
+@dataclass(frozen=True)
+class _Member:
+    membership: WorkspaceMembership
+    user: AppUser
+
+    @property
+    def user_id(self) -> UUID:
+        return self.user.id
+
+    @property
+    def status(self) -> str:
+        return self.user.status
+
+
+def _member_query(workspace_id: UUID):
+    return (
+        select(WorkspaceMembership, AppUser)
+        .join(AppUser, AppUser.id == WorkspaceMembership.user_id)
+        .where(WorkspaceMembership.workspace_id == workspace_id)
+        .execution_options(populate_existing=True)
+    )
+
+
+def _member_by_id(session: Session, workspace_id: UUID, user_id: UUID) -> _Member:
+    row = session.execute(
+        _member_query(workspace_id).where(WorkspaceMembership.user_id == user_id)
+    ).one_or_none()
+    if row is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+    return _Member(*row)
+
+
+def _role_by_id(
+    session: Session, workspace_id: UUID, role_id: UUID | None
+) -> Role | None:
+    if role_id is None:
+        return None
+    role = session.scalars(
+        select(Role)
+        .where(Role.id == role_id, Role.workspace_id == workspace_id)
+        .execution_options(populate_existing=True)
+    ).one_or_none()
+    if role is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+    return role
+
+
+def _check_change(
+    actor: CurrentUser,
+    target_id: UUID,
+    workspace_grants: Iterable[RoleGrant],
+    *,
+    workspace_change: policy.RoleChange | None = None,
+    project_changes: Iterable[tuple[Iterable[RoleGrant], policy.RoleChange]] = (),
+) -> None:
+    if not actor.is_godmode and actor.id == target_id:
+        raise AppError(ErrorCode.SELF_MODIFY_FORBIDDEN)
+    if not policy.can_change_member(
+        is_self=actor.id == target_id,
+        workspace_grants=workspace_grants,
+        workspace_change=workspace_change,
+        project_changes=project_changes,
+        godmode=actor.is_godmode,
+    ):
+        raise AppError(ErrorCode.ESCALATION_FORBIDDEN)
+
+
+def _member_reads(
+    session: Session, actor: CurrentUser, workspace: Workspace, members: list[_Member]
+) -> list[MemberRead]:
+    if not members:
+        return []
+    user_ids = [member.user_id for member in members]
+    projects = list(
+        session.scalars(
+            select(Project)
+            .where(
+                Project.workspace_id == workspace.id,
+                Project.archived_at.is_(None),
+                visible_projects(actor, workspace.id),
+            )
+            .order_by(Project.key)
+        ).all()
+    )
+    overrides = {
+        (override.user_id, override.project_id): override
+        for override in session.scalars(
+            select(ProjectMembership).where(
+                ProjectMembership.workspace_id == workspace.id,
+                ProjectMembership.user_id.in_(user_ids),
+                ProjectMembership.project_id.in_([project.id for project in projects]),
+            )
+        ).all()
+    }
+    role_ids = {
+        member.membership.role_id
+        for member in members
+        if member.membership.role_id is not None
+    }
+    role_ids.update(override.role_id for override in overrides.values())
+    roles = {
+        role.id: role
+        for role in session.scalars(select(Role).where(Role.id.in_(role_ids))).all()
+    }
+    role_grants = access.role_grants(session, role_ids)
+    actor_projects = (
+        {}
+        if actor.is_godmode
+        else access.project_grants(
+            session, actor.id, [project.id for project in projects]
+        )
+    )
+    actor_workspace = (
+        ()
+        if actor.is_godmode
+        else access.workspace_grants(session, actor.id, [workspace.id]).get(
+            workspace.id, ()
+        )
+    )
+    can = access.can_for_members(session, actor, workspace, members)
+    result = []
+    for member in members:
+        workspace_role = roles.get(member.membership.role_id)
+        workspace_role_grants = role_grants.get(member.membership.role_id, ())
+        project_rows = []
+        for project in projects:
+            override = overrides.get((member.user_id, project.id))
+            role = roles.get(override.role_id) if override else workspace_role
+            effective = role_grants.get(role.id, ()) if role else ()
+            has_access = policy.is_allowed(effective, "project", "read")
+            project_can = policy.project_member_can(
+                actor_project_grants=actor_projects.get(project.id, ()),
+                member_effective_grants=effective,
+                member_workspace_grants=workspace_role_grants,
+                member_override_grants=effective if override else None,
+                is_self=member.user_id == actor.id,
+                workspace_archived=workspace.archived_at is not None,
+                godmode=actor.is_godmode,
+            )
+            if (
+                not actor.is_godmode
+                and not policy.is_allowed(actor_workspace, "member", "read")
+                and override is None
+                and not has_access
+            ):
+                project_can.update = False
+            project_rows.append(
+                MemberProjectRead(
+                    project_key=project.key,
+                    project_name=project.name,
+                    role_id=role.id if role else None,
+                    role_name=role.name if role else None,
+                    is_override=override is not None,
+                    has_access=has_access,
+                    can=project_can,
+                )
+            )
+        result.append(
+            MemberRead(
+                user_id=member.user_id,
+                email=member.user.email,
+                name=member.user.name,
+                status=member.user.status,
+                role_id=workspace_role.id if workspace_role else None,
+                role_name=workspace_role.name if workspace_role else None,
+                invite=None,
+                projects=project_rows,
+                can=can[member.user_id],
+            )
+        )
+    return result
+
+
+def list_members(
+    session: Session, actor: CurrentUser, workspace_slug: str, pagination: CursorParams
+) -> MemberList:
+    workspace = _workspace_by_slug(session, workspace_slug)
+    statement = _member_query(workspace.id)
+    if pagination.cursor:
+        statement = statement.where(
+            WorkspaceMembership.user_id < _cursor_id(pagination.cursor)
+        )
+    rows = session.execute(
+        statement.order_by(WorkspaceMembership.user_id.desc()).limit(
+            pagination.limit + 1
+        )
+    ).all()
+    members = [_Member(*row) for row in rows[: pagination.limit]]
+    return MemberList(
+        items=_member_reads(session, actor, workspace, members),
+        next_cursor=str(members[-1].user_id) if len(rows) > pagination.limit else None,
+    )
+
+
+def update_member(
+    session: Session,
+    actor: CurrentUser,
+    workspace_slug: str,
+    user_id: UUID,
+    payload: MemberUpdate,
+) -> MemberRead:
+    candidate = _workspace_by_slug(session, workspace_slug)
+    workspace, grants = access.lock_workspace_access(session, candidate.id, actor)
+    _require_permission(
+        grants,
+        actor,
+        resource="member",
+        action="update",
+        read_resource="member",
+        read_required=False,
+    )
+    if workspace.archived_at is not None:
+        raise AppError(ErrorCode.ARCHIVED)
+    member = _member_by_id(session, workspace.id, user_id)
+    role = _role_by_id(session, workspace.id, payload.role_id)
+    role_ids = {
+        role_id for role_id in (member.membership.role_id, payload.role_id) if role_id
+    }
+    by_role = access.role_grants(session, role_ids)
+    _check_change(
+        actor,
+        user_id,
+        grants,
+        workspace_change=policy.RoleChange(
+            before=by_role.get(member.membership.role_id, ()),
+            after=by_role.get(role.id, ()) if role else (),
+        ),
+    )
+    previous = member.membership.role_id
+    if previous != payload.role_id:
+        member.membership.role_id = payload.role_id
+        audit.record(
+            session,
+            "workspace_membership",
+            user_id,
+            "update",
+            {"role_id": str(previous) if previous else None},
+            {"role_id": str(payload.role_id) if payload.role_id else None},
+            workspace_id=workspace.id,
+        )
+        session.flush()
+    return _member_reads(session, actor, workspace, [member])[0]
+
+
+def remove_member(
+    session: Session, actor: CurrentUser, workspace_slug: str, user_id: UUID
+) -> None:
+    candidate = _workspace_by_slug(session, workspace_slug)
+    workspace, grants = access.lock_workspace_access(session, candidate.id, actor)
+    _require_permission(
+        grants,
+        actor,
+        resource="member",
+        action="delete",
+        read_resource="member",
+        read_required=False,
+    )
+    member = _member_by_id(session, workspace.id, user_id)
+    overrides = list(
+        session.scalars(
+            select(ProjectMembership)
+            .where(
+                ProjectMembership.workspace_id == workspace.id,
+                ProjectMembership.user_id == user_id,
+            )
+            .execution_options(populate_existing=True)
+        ).all()
+    )
+    role_ids = {override.role_id for override in overrides}
+    if member.membership.role_id is not None:
+        role_ids.add(member.membership.role_id)
+    by_role = access.role_grants(session, role_ids)
+    actor_projects = (
+        {}
+        if actor.is_godmode
+        else access.project_grants(
+            session, actor.id, [override.project_id for override in overrides]
+        )
+    )
+    _check_change(
+        actor,
+        user_id,
+        grants,
+        workspace_change=policy.RoleChange(
+            before=by_role.get(member.membership.role_id, ()),
+        ),
+        project_changes=[
+            (
+                actor_projects.get(override.project_id, ()),
+                policy.RoleChange(before=by_role.get(override.role_id, ())),
+            )
+            for override in overrides
+        ],
+    )
+    for override in overrides:
+        audit.record(
+            session,
+            "project_membership",
+            user_id,
+            "delete",
+            {"role_id": str(override.role_id)},
+            None,
+            workspace_id=workspace.id,
+            project_id=override.project_id,
+        )
+    audit.record(
+        session,
+        "workspace_membership",
+        user_id,
+        "delete",
+        {
+            "role_id": str(member.membership.role_id)
+            if member.membership.role_id
+            else None
+        },
+        None,
+        workspace_id=workspace.id,
+    )
+    session.delete(member.membership)
+    session.flush()
+
+
+def _project_member_rows(session: Session, workspace: Workspace, project: Project):
+    effective_role = func.coalesce(
+        ProjectMembership.role_id, WorkspaceMembership.role_id
+    )
+    has_read = exists().where(
+        RoleGrant.role_id == effective_role,
+        RoleGrant.resource == "project",
+        RoleGrant.action == "read",
+        RoleGrant.scope == "all",
+    )
+    return (
+        select(WorkspaceMembership, AppUser, ProjectMembership, Role)
+        .join(AppUser, AppUser.id == WorkspaceMembership.user_id)
+        .outerjoin(
+            ProjectMembership,
+            and_(
+                ProjectMembership.user_id == WorkspaceMembership.user_id,
+                ProjectMembership.project_id == project.id,
+            ),
+        )
+        .join(Role, Role.id == effective_role)
+        .where(
+            WorkspaceMembership.workspace_id == workspace.id,
+            or_(ProjectMembership.user_id.is_not(None), has_read),
+        )
+        .execution_options(populate_existing=True)
+    )
+
+
+def _project_member_reads(
+    session: Session, actor: CurrentUser, workspace: Workspace, project: Project, rows
+) -> list[ProjectMemberRead]:
+    members = [_Member(membership, user) for membership, user, _, _ in rows]
+    can = access.can_for_project_members(
+        session,
+        actor,
+        project,
+        members,
+        workspace_archived=workspace.archived_at is not None,
+    )
+    return [
+        ProjectMemberRead(
+            user_id=user.id,
+            email=user.email,
+            name=user.name,
+            status=user.status,
+            project_key=project.key,
+            role_id=role.id,
+            role_name=role.name,
+            is_override=override is not None,
+            can=can[user.id],
+        )
+        for _, user, override, role in rows
+    ]
+
+
+def list_project_members(
+    session: Session,
+    actor: CurrentUser,
+    workspace_slug: str,
+    project_key: str,
+    pagination: CursorParams,
+) -> ProjectMemberList:
+    workspace = _workspace_by_slug(session, workspace_slug)
+    project = _visible_project(session, actor, workspace, project_key)
+    statement = _project_member_rows(session, workspace, project)
+    if pagination.cursor:
+        statement = statement.where(
+            WorkspaceMembership.user_id < _cursor_id(pagination.cursor)
+        )
+    rows = session.execute(
+        statement.order_by(WorkspaceMembership.user_id.desc()).limit(
+            pagination.limit + 1
+        )
+    ).all()
+    page = rows[: pagination.limit]
+    return ProjectMemberList(
+        items=_project_member_reads(session, actor, workspace, project, page),
+        next_cursor=str(page[-1][1].id) if len(rows) > pagination.limit else None,
+    )
+
+
+def _locked_project_member_access(
+    session: Session,
+    actor: CurrentUser,
+    workspace_slug: str,
+    project_key: str,
+    action: str,
+) -> tuple[Workspace, Project, tuple[RoleGrant, ...], tuple[RoleGrant, ...]]:
+    candidate = _workspace_by_slug(session, workspace_slug)
+    workspace, workspace_grants = access.lock_workspace_access(
+        session, candidate.id, actor
+    )
+    project = _visible_project(session, actor, workspace, project_key)
+    grants = (
+        ()
+        if actor.is_godmode
+        else access.project_grants(session, actor.id, [project.id]).get(project.id, ())
+    )
+    _require_permission(
+        grants,
+        actor,
+        resource="member",
+        action=action,
+        read_resource="member",
+        read_required=False,
+    )
+    if workspace.archived_at is not None or project.archived_at is not None:
+        raise AppError(ErrorCode.ARCHIVED)
+    return workspace, project, workspace_grants, grants
+
+
+def put_project_member(
+    session: Session,
+    actor: CurrentUser,
+    workspace_slug: str,
+    project_key: str,
+    user_id: UUID,
+    payload: OverridePut,
+) -> ProjectMemberRead:
+    workspace, project, workspace_grants, project_grants = (
+        _locked_project_member_access(
+            session, actor, workspace_slug, project_key, "update"
+        )
+    )
+    member = _member_by_id(session, workspace.id, user_id)
+    override = session.get(
+        ProjectMembership, (user_id, project.id), populate_existing=True
+    )
+    if not actor.is_godmode and not policy.is_allowed(
+        workspace_grants, "member", "read"
+    ):
+        visible = session.execute(
+            _project_member_rows(session, workspace, project).where(
+                WorkspaceMembership.user_id == user_id
+            )
+        ).one_or_none()
+        if visible is None:
+            raise AppError(ErrorCode.NOT_FOUND)
+    role = _role_by_id(session, workspace.id, payload.role_id)
+    assert role is not None
+    current_role_id = override.role_id if override else member.membership.role_id
+    by_role = access.role_grants(
+        session, [role_id for role_id in (current_role_id, role.id) if role_id]
+    )
+    _check_change(
+        actor,
+        user_id,
+        workspace_grants,
+        project_changes=[
+            (
+                project_grants,
+                policy.RoleChange(
+                    before=by_role.get(current_role_id, ()),
+                    after=by_role.get(role.id, ()),
+                ),
+            )
+        ],
+    )
+    previous = override.role_id if override else None
+    if override is None:
+        override = ProjectMembership(
+            user_id=user_id,
+            project_id=project.id,
+            workspace_id=workspace.id,
+            role_id=role.id,
+        )
+        session.add(override)
+    elif override.role_id != role.id:
+        override.role_id = role.id
+    if previous != role.id:
+        audit.record(
+            session,
+            "project_membership",
+            user_id,
+            "create" if previous is None else "update",
+            {"role_id": str(previous)} if previous else None,
+            {"role_id": str(role.id)},
+            workspace_id=workspace.id,
+            project_id=project.id,
+        )
+        session.flush()
+    return _project_member_reads(
+        session,
+        actor,
+        workspace,
+        project,
+        [(member.membership, member.user, override, role)],
+    )[0]
+
+
+def delete_project_member(
+    session: Session,
+    actor: CurrentUser,
+    workspace_slug: str,
+    project_key: str,
+    user_id: UUID,
+) -> None:
+    workspace, project, workspace_grants, project_grants = (
+        _locked_project_member_access(
+            session, actor, workspace_slug, project_key, "delete"
+        )
+    )
+    member = _member_by_id(session, workspace.id, user_id)
+    override = session.get(
+        ProjectMembership, (user_id, project.id), populate_existing=True
+    )
+    if override is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+    role_ids = [override.role_id]
+    if member.membership.role_id is not None:
+        role_ids.append(member.membership.role_id)
+    by_role = access.role_grants(session, role_ids)
+    _check_change(
+        actor,
+        user_id,
+        workspace_grants,
+        project_changes=[
+            (
+                project_grants,
+                policy.RoleChange(
+                    before=by_role.get(override.role_id, ()),
+                    after=by_role.get(member.membership.role_id, ()),
+                ),
+            )
+        ],
+    )
+    audit.record(
+        session,
+        "project_membership",
+        user_id,
+        "delete",
+        {"role_id": str(override.role_id)},
+        None,
+        workspace_id=workspace.id,
+        project_id=project.id,
+    )
+    session.delete(override)
+    session.flush()

@@ -195,8 +195,13 @@ def unarchive_project(workspace_slug: str, project_key: str) -> ProjectRead:
     response_model=MemberList,
     dependencies=[Depends(Can("member", "read"))],
 )
-def list_members(workspace_slug: str, pagination: CursorDep) -> MemberList:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def list_members(
+    workspace_slug: str,
+    pagination: CursorDep,
+    actor: CurrentUserDep,
+    session: SessionDep,
+) -> MemberList:
+    return service.list_members(session, actor, workspace_slug, pagination)
 
 
 @router.post(
@@ -215,9 +220,13 @@ def invite_member(workspace_slug: str, payload: MemberInvite) -> MemberRead:
     dependencies=[Depends(Can("member", "update"))],
 )
 def update_member(
-    workspace_slug: str, user_id: UUID, payload: MemberUpdate
+    workspace_slug: str,
+    user_id: UUID,
+    payload: MemberUpdate,
+    actor: CurrentUserDep,
+    session: SessionDep,
 ) -> MemberRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+    return service.update_member(session, actor, workspace_slug, user_id, payload)
 
 
 @router.delete(
@@ -225,8 +234,10 @@ def update_member(
     status_code=204,
     dependencies=[Depends(Can("member", "delete", allow_archived=True))],
 )
-def remove_member(workspace_slug: str, user_id: UUID) -> None:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def remove_member(
+    workspace_slug: str, user_id: UUID, actor: CurrentUserDep, session: SessionDep
+) -> None:
+    service.remove_member(session, actor, workspace_slug, user_id)
 
 
 @router.post(
@@ -245,9 +256,15 @@ def resend_member_invite(workspace_slug: str, user_id: UUID) -> MemberRead:
     dependencies=[Depends(Can("member", "read"))],
 )
 def list_project_members(
-    workspace_slug: str, project_key: str, pagination: CursorDep
+    workspace_slug: str,
+    project_key: str,
+    pagination: CursorDep,
+    actor: CurrentUserDep,
+    session: SessionDep,
 ) -> ProjectMemberList:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+    return service.list_project_members(
+        session, actor, workspace_slug, project_key, pagination
+    )
 
 
 @router.put(
@@ -256,9 +273,16 @@ def list_project_members(
     dependencies=[Depends(Can("member", "update"))],
 )
 def put_project_member(
-    workspace_slug: str, project_key: str, user_id: UUID, payload: OverridePut
+    workspace_slug: str,
+    project_key: str,
+    user_id: UUID,
+    payload: OverridePut,
+    actor: CurrentUserDep,
+    session: SessionDep,
 ) -> ProjectMemberRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+    return service.put_project_member(
+        session, actor, workspace_slug, project_key, user_id, payload
+    )
 
 
 @router.delete(
@@ -266,5 +290,11 @@ def put_project_member(
     status_code=204,
     dependencies=[Depends(Can("member", "delete"))],
 )
-def delete_project_member(workspace_slug: str, project_key: str, user_id: UUID) -> None:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def delete_project_member(
+    workspace_slug: str,
+    project_key: str,
+    user_id: UUID,
+    actor: CurrentUserDep,
+    session: SessionDep,
+) -> None:
+    service.delete_project_member(session, actor, workspace_slug, project_key, user_id)

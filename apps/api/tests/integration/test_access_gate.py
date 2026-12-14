@@ -17,7 +17,7 @@ from src.main import app
 from src.modules.access import policy
 from src.modules.access.catalog import DEFAULT_ROLE_GRANTS, Grant
 from src.modules.access.deps import SESSION_COOKIE
-from src.modules.access.models import Role, RoleGrant
+from src.modules.access.models import PermissionCatalog, Role, RoleGrant
 from src.modules.access.service import (
     can_for_members,
     can_for_project_members,
@@ -29,6 +29,7 @@ from src.modules.access.service import (
 from src.modules.audit.models import AuditLog
 from src.modules.identity.models import AppUser, UserSession
 from src.modules.workspaces.models import (
+    Invitation,
     Project,
     ProjectMembership,
     Workspace,
@@ -329,7 +330,7 @@ def test_revoking_a_membership_skips_the_archive_step(client, db_session):
 
     response = client.delete(f"/api/v1/workspaces/acme/members/{world.viewer.id}")
 
-    assert response.status_code == 501
+    assert response.status_code == 204
 
 
 def test_project_create_uses_the_workspace_role_not_a_project_override(
@@ -398,7 +399,7 @@ def test_godmode_reaches_project_gates_without_membership(client, db_session):
 
     assert project.status_code == 200
     assert project.json()["name"] == "Renamed"
-    assert revoke.status_code == 501
+    assert revoke.status_code == 204
 
 
 def test_godmode_still_gets_archived_on_a_write(client, db_session):
@@ -1183,9 +1184,9 @@ def test_workspace_can_matches_the_workspace_route_gates(client, db_session):
                     archived=workspace_archived,
                     success_status=201,
                 ), f"{user.email=}, {workspace_archived=}, {project_create.json()=}"
-                _gate(
-                    client.get("/api/v1/workspaces/acme/members"),
-                    can.read_members,
+                members_response = client.get("/api/v1/workspaces/acme/members")
+                assert members_response.status_code == (
+                    200 if can.read_members else 404
                 )
                 _gate(
                     client.post(
@@ -1194,17 +1195,34 @@ def test_workspace_can_matches_the_workspace_route_gates(client, db_session):
                     ),
                     can.create_member,
                 )
-                _gate(
-                    client.patch(
-                        f"/api/v1/workspaces/acme/members/{target.user_id}",
-                        json={"role_id": None},
-                    ),
-                    member.update,
+                updated_member = client.patch(
+                    f"/api/v1/workspaces/acme/members/{target.user_id}",
+                    json={"role_id": None},
                 )
-                _gate(
-                    client.delete(f"/api/v1/workspaces/acme/members/{target.user_id}"),
-                    member.delete,
+                assert updated_member.status_code == _expected_access_status(
+                    actor,
+                    workspace_access,
+                    resource="member",
+                    action="update",
+                    read_resource="member",
+                    archived=workspace_archived,
                 )
+                assert (updated_member.status_code == 200) is member.update
+                deleted_member = client.delete(
+                    f"/api/v1/workspaces/acme/members/{target.user_id}"
+                )
+                assert deleted_member.status_code == _expected_access_status(
+                    actor,
+                    workspace_access,
+                    resource="member",
+                    action="delete",
+                    read_resource="member",
+                    archived=False,
+                    success_status=204,
+                )
+                assert (deleted_member.status_code == 204) is member.delete
+                if deleted_member.status_code == 204:
+                    _member(db_session, world.empty, world.workspace)
                 role_list = client.get("/api/v1/workspaces/acme/roles")
                 if can.read_roles:
                     assert role_list.status_code == 200
@@ -1325,25 +1343,42 @@ def test_project_can_matches_the_project_route_gates(client, db_session):
                     ),
                     can.archive,
                 )
-                _gate(
-                    client.get("/api/v1/workspaces/acme/projects/KIN/members"),
-                    can.read_members,
+                members_response = client.get(
+                    "/api/v1/workspaces/acme/projects/KIN/members"
                 )
-                _gate(
-                    client.put(
-                        "/api/v1/workspaces/acme/projects/KIN/members/"
-                        f"{with_override.id}",
-                        json={"role_id": str(world.roles["Viewer"].id)},
-                    ),
-                    can.update_members,
+                assert members_response.status_code == (
+                    200 if can.read_members else 404
                 )
-                _gate(
-                    client.delete(
-                        "/api/v1/workspaces/acme/projects/KIN/members/"
-                        f"{with_override.id}"
-                    ),
-                    override_can.delete,
+                updated_override = client.put(
+                    f"/api/v1/workspaces/acme/projects/KIN/members/{with_override.id}",
+                    json={"role_id": str(world.roles["Viewer"].id)},
                 )
+                assert updated_override.status_code == _expected_access_status(
+                    actor,
+                    project_access,
+                    resource="member",
+                    action="update",
+                    read_resource="project",
+                    archived=workspace_archived or project_archived,
+                )
+                assert (updated_override.status_code == 200) is override_can.update
+                deleted_override = client.delete(
+                    f"/api/v1/workspaces/acme/projects/KIN/members/{with_override.id}"
+                )
+                assert deleted_override.status_code == _expected_access_status(
+                    actor,
+                    project_access,
+                    resource="member",
+                    action="delete",
+                    read_resource="project",
+                    archived=workspace_archived or project_archived,
+                    success_status=204,
+                )
+                assert (deleted_override.status_code == 204) is override_can.delete
+                if deleted_override.status_code == 204:
+                    _override(
+                        db_session, with_override, world.project, world.roles["Viewer"]
+                    )
 
                 client.headers.pop("Cookie")
 
@@ -1551,3 +1586,600 @@ def test_a_nul_in_a_path_parameter_is_not_found(client, db_session):
 
         assert response.status_code == 404, path
         assert response.json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_member_lists_filter_projects_and_project_members(client, db_session):
+    world = _world(db_session)
+    hidden = _project(db_session, world.workspace, "HID")
+    archived = _project(db_session, world.workspace, "ARC")
+    archived.archived_at = utcnow()
+    hidden_role = _role(db_session, world.workspace, "No project read", [])
+    _override(db_session, world.owner, hidden, hidden_role)
+    _override(db_session, world.empty, world.project, hidden_role)
+    db_session.commit()
+    _login(client, db_session, world.owner)
+
+    response = client.get("/api/v1/workspaces/acme/members")
+    assert response.status_code == 200
+    members = {item["user_id"]: item for item in response.json()["items"]}
+    assert set(members) == {
+        str(user.id) for user in (world.owner, world.member, world.viewer, world.empty)
+    }
+    for member in members.values():
+        assert [project["project_key"] for project in member["projects"]] == ["KIN"]
+        assert member["invite"] is None
+    empty = members[str(world.empty.id)]["projects"][0]
+    assert empty["is_override"] is True
+    assert empty["has_access"] is False
+    viewer = members[str(world.viewer.id)]["projects"][0]
+    assert viewer["is_override"] is False
+    assert viewer["has_access"] is True
+    assert viewer["can"]["delete"] is False
+
+    project_members = client.get("/api/v1/workspaces/acme/projects/KIN/members")
+    assert project_members.status_code == 200
+    assert {item["user_id"] for item in project_members.json()["items"]} == set(members)
+    assert next(
+        item
+        for item in project_members.json()["items"]
+        if item["user_id"] == str(world.empty.id)
+    )["is_override"]
+
+
+def test_member_mutations_enforce_k9_and_audit_cascade(client, db_session):
+    world = _world(db_session)
+    manager = _user(db_session)
+    manager_role = _role(
+        db_session,
+        world.workspace,
+        "Manager",
+        [
+            Grant("project", "read"),
+            Grant("member", "read"),
+            Grant("member", "update"),
+            Grant("member", "delete"),
+            Grant("work_item", "read"),
+        ],
+    )
+    low = _role(db_session, world.workspace, "Low", [Grant("project", "read")])
+    high = _role(
+        db_session,
+        world.workspace,
+        "High",
+        [Grant("project", "read"), Grant("dashboard", "read")],
+    )
+    _member(db_session, manager, world.workspace, manager_role)
+    membership = db_session.get(
+        WorkspaceMembership, (world.viewer.id, world.workspace.id)
+    )
+    membership.role_id = high.id
+    db_session.commit()
+    _login(client, db_session, manager)
+    url = f"/api/v1/workspaces/acme/projects/KIN/members/{world.viewer.id}"
+    blocked_first_override = client.put(url, json={"role_id": str(low.id)})
+    assert blocked_first_override.status_code == 403
+    assert blocked_first_override.json()["error"]["code"] == "ESCALATION_FORBIDDEN"
+    _override(db_session, world.viewer, world.project, low)
+
+    listed = client.get("/api/v1/workspaces/acme/members").json()["items"]
+    viewer = next(item for item in listed if item["user_id"] == str(world.viewer.id))
+    assert viewer["projects"][0]["can"]["delete"] is False
+    blocked = client.delete(url)
+    assert blocked.status_code == 403
+    assert blocked.json()["error"]["code"] == "ESCALATION_FORBIDDEN"
+    assert _request_audit_rows(blocked.headers["x-request-id"]) == []
+
+    membership.role_id = None
+    db_session.commit()
+    removable = client.get("/api/v1/workspaces/acme/members").json()["items"]
+    viewer = next(item for item in removable if item["user_id"] == str(world.viewer.id))
+    assert viewer["projects"][0]["can"]["delete"] is True
+    removed = client.delete(url)
+    assert removed.status_code == 204
+    assert len(_request_audit_rows(removed.headers["x-request-id"])) == 1
+
+    _override(db_session, world.viewer, world.project, world.roles["Owner"])
+    listed = client.get("/api/v1/workspaces/acme/members").json()["items"]
+    viewer = next(item for item in listed if item["user_id"] == str(world.viewer.id))
+    assert viewer["can"]["delete"] is False
+    revoke = client.delete(f"/api/v1/workspaces/acme/members/{world.viewer.id}")
+    assert revoke.status_code == 403
+    assert revoke.json()["error"]["code"] == "ESCALATION_FORBIDDEN"
+    assert revoke.json()["error"]["params"] == {}
+    assert _request_audit_rows(revoke.headers["x-request-id"]) == []
+
+    client.headers.pop("Cookie")
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+    second = _project(db_session, world.workspace, "TWO")
+    _override(db_session, world.viewer, second, low)
+    db_session.add(
+        Invitation(
+            user_id=world.viewer.id,
+            workspace_id=world.workspace.id,
+            invited_by_id=god.id,
+        )
+    )
+    world.workspace.archived_at = utcnow()
+    db_session.commit()
+    revoke = client.delete(f"/api/v1/workspaces/acme/members/{world.viewer.id}")
+    assert revoke.status_code == 204
+    rows = _request_audit_rows(revoke.headers["x-request-id"])
+    assert len(rows) == 3
+    assert {row.resource_type for row in rows} == {
+        "workspace_membership",
+        "project_membership",
+    }
+    assert {
+        row.project_id for row in rows if row.resource_type == "project_membership"
+    } == {world.project.id, second.id}
+    with SessionLocal() as session:
+        assert (
+            session.get(WorkspaceMembership, (world.viewer.id, world.workspace.id))
+            is None
+        )
+        assert (
+            session.get(ProjectMembership, (world.viewer.id, world.project.id)) is None
+        )
+        assert session.get(ProjectMembership, (world.viewer.id, second.id)) is None
+        assert session.get(Invitation, (world.viewer.id, world.workspace.id)) is None
+
+
+def test_member_changes_godmode_self_and_assignment_results(client, db_session):
+    world = _world(db_session)
+    god = _user(db_session, is_godmode=True)
+    _member(db_session, god, world.workspace, world.roles["Viewer"])
+    _login(client, db_session, god)
+    member_url = f"/api/v1/workspaces/acme/members/{god.id}"
+    project_url = f"/api/v1/workspaces/acme/projects/KIN/members/{god.id}"
+    updated = client.patch(member_url, json={"role_id": str(world.roles["Member"].id)})
+    assert updated.status_code == 200
+    assert updated.json()["can"]["update"] is True
+    put = client.put(project_url, json={"role_id": str(world.roles["Viewer"].id)})
+    assert put.status_code == 200
+    assert put.json()["can"] == {"update": True, "delete": True}
+    repeat = client.put(project_url, json={"role_id": str(world.roles["Viewer"].id)})
+    assert repeat.status_code == 200
+    assert _request_audit_rows(repeat.headers["x-request-id"]) == []
+    assert client.delete(project_url).status_code == 204
+    assert client.delete(member_url).status_code == 204
+
+    client.headers.pop("Cookie")
+    _login(client, db_session, world.owner)
+    self_member = f"/api/v1/workspaces/acme/members/{world.owner.id}"
+    self_project = f"/api/v1/workspaces/acme/projects/KIN/members/{world.owner.id}"
+    for response in (
+        client.patch(self_member, json={"role_id": None}),
+        client.delete(self_member),
+        client.put(self_project, json={"role_id": str(world.roles["Viewer"].id)}),
+    ):
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "SELF_MODIFY_FORBIDDEN"
+    _override(db_session, world.owner, world.project, world.roles["Owner"])
+    response = client.delete(self_project)
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "SELF_MODIFY_FORBIDDEN"
+
+
+def test_assignable_roles_match_mutations_and_cross_workspace_roles_are_hidden(
+    client, db_session
+):
+    world = _world(db_session)
+    other, foreign_roles = _workspace(db_session, "other")
+    _login(client, db_session, world.owner)
+    member_url = f"/api/v1/workspaces/acme/members/{world.empty.id}"
+    project_url = f"/api/v1/workspaces/acme/projects/KIN/members/{world.empty.id}"
+    workspace_roles = client.get("/api/v1/workspaces/acme/assignable-roles").json()[
+        "items"
+    ]
+    project_roles = client.get(
+        "/api/v1/workspaces/acme/assignable-roles", params={"project": "KIN"}
+    ).json()["items"]
+    for role in workspace_roles:
+        response = client.patch(member_url, json={"role_id": role["id"]})
+        assert response.status_code == 200
+    assert client.patch(member_url, json={"role_id": None}).status_code == 200
+    for role in project_roles:
+        response = client.put(project_url, json={"role_id": role["id"]})
+        assert response.status_code == 200
+    assert client.delete(project_url).status_code == 204
+    for url, method in ((member_url, client.patch), (project_url, client.put)):
+        foreign = method(url, json={"role_id": str(foreign_roles["Viewer"].id)})
+        missing = method(url, json={"role_id": str(uuid4())})
+        assert foreign.status_code == missing.status_code == 404
+        assert _body_without_request_id(foreign) == _body_without_request_id(missing)
+    assert other.id != world.workspace.id
+
+
+def test_override_put_hides_nonproject_member_without_workspace_member_read(
+    client, db_session
+):
+    world = _world(db_session)
+    manager = _user(db_session)
+    project_manager = _role(
+        db_session,
+        world.workspace,
+        "Project manager only",
+        [
+            Grant("project", "read"),
+            Grant("member", "update"),
+            Grant("member", "delete"),
+        ],
+    )
+    _member(db_session, manager, world.workspace, None)
+    _override(db_session, manager, world.project, project_manager)
+    _login(client, db_session, manager)
+    missing = client.put(
+        f"/api/v1/workspaces/acme/projects/KIN/members/{uuid4()}",
+        json={"role_id": str(world.roles["Viewer"].id)},
+    )
+    hidden = client.put(
+        f"/api/v1/workspaces/acme/projects/KIN/members/{world.empty.id}",
+        json={"role_id": str(world.roles["Viewer"].id)},
+    )
+    assert hidden.status_code == missing.status_code == 404
+    assert _body_without_request_id(hidden) == _body_without_request_id(missing)
+    low = _role(
+        db_session, world.workspace, "Project reader", [Grant("project", "read")]
+    )
+    _override(db_session, world.empty, world.project, low)
+    url = f"/api/v1/workspaces/acme/projects/KIN/members/{world.empty.id}"
+    visible = client.put(url, json={"role_id": str(low.id)})
+    assert visible.status_code == 200
+    assert visible.json()["can"] == {"update": True, "delete": True}
+    assert client.delete(url).status_code == 204
+
+
+def test_member_response_can_hides_put_for_a_member_outside_project_list(
+    client, db_session
+):
+    world = _world(db_session)
+    manager = _user(db_session)
+    role = _role(
+        db_session,
+        world.workspace,
+        "Manager without member read",
+        [Grant("project", "read"), Grant("member", "update")],
+    )
+    _member(db_session, manager, world.workspace, role)
+    _login(client, db_session, manager)
+
+    updated = client.patch(
+        f"/api/v1/workspaces/acme/members/{world.empty.id}", json={"role_id": None}
+    )
+    assert updated.status_code == 200
+    assert updated.json()["projects"][0]["can"]["update"] is False
+    put = client.put(
+        f"/api/v1/workspaces/acme/projects/KIN/members/{world.empty.id}",
+        json={"role_id": str(world.roles["Viewer"].id)},
+    )
+    assert put.status_code == 404
+
+
+def test_member_lists_have_bounded_queries_and_cursor(client, db_session):
+    world = _world(db_session)
+    _login(client, db_session, world.owner)
+    workspace_url = "/api/v1/workspaces/acme/members"
+    project_url = "/api/v1/workspaces/acme/projects/KIN/members"
+    initial_workspace, small_workspace = _count_queries(
+        lambda: client.get(workspace_url)
+    )
+    initial_project, small_project = _count_queries(lambda: client.get(project_url))
+    assert initial_workspace.status_code == initial_project.status_code == 200
+    for _ in range(8):
+        user = _user(db_session)
+        _member(db_session, user, world.workspace, world.roles["Viewer"])
+    expanded_workspace, large_workspace = _count_queries(
+        lambda: client.get(workspace_url)
+    )
+    expanded_project, large_project = _count_queries(lambda: client.get(project_url))
+    assert expanded_workspace.status_code == expanded_project.status_code == 200
+    assert (small_workspace, small_project) == (large_workspace, large_project)
+    for url in (workspace_url, project_url):
+        first = client.get(url, params={"limit": 2})
+        second = client.get(
+            url, params={"limit": 2, "cursor": first.json()["next_cursor"]}
+        )
+        assert first.status_code == second.status_code == 200
+        assert not {item["user_id"] for item in first.json()["items"]} & {
+            item["user_id"] for item in second.json()["items"]
+        }
+        assert (
+            client.get(url, params={"cursor": "invalid"}).json()["error"]["code"]
+            == "BAD_REQUEST"
+        )
+
+
+def test_member_routes_hide_foreign_workspaces_and_unreadable_projects(
+    client, db_session
+):
+    world = _world(db_session)
+    _login(client, db_session, world.outsider)
+    target_id = world.viewer.id
+    role_id = str(world.roles["Viewer"].id)
+    requests = [
+        ("GET", "", None),
+        ("PATCH", "", {"name": "Hidden"}),
+        ("GET", "/projects", None),
+        ("POST", "/projects", {"key": "NEW", "name": "Hidden"}),
+        ("GET", "/projects/KIN", None),
+        ("PATCH", "/projects/KIN", {"name": "Hidden"}),
+        ("GET", "/members", None),
+        ("PATCH", f"/members/{target_id}", {"role_id": role_id}),
+        ("DELETE", f"/members/{target_id}", None),
+        ("GET", "/projects/KIN/members", None),
+        ("PUT", f"/projects/KIN/members/{target_id}", {"role_id": role_id}),
+        ("DELETE", f"/projects/KIN/members/{target_id}", None),
+        ("GET", "/roles", None),
+        ("POST", "/roles", {"name": "Hidden"}),
+        ("PATCH", f"/roles/{role_id}", {"name": "Hidden"}),
+        ("DELETE", f"/roles/{role_id}", None),
+        ("PUT", f"/roles/{role_id}/grants", {"grants": []}),
+        ("POST", f"/roles/{role_id}/clone", {}),
+        ("GET", "/assignable-roles", None),
+        ("GET", "/assignable-roles?project=KIN", None),
+    ]
+    for method, suffix, payload in requests:
+        foreign = client.request(
+            method, f"/api/v1/workspaces/acme{suffix}", json=payload
+        )
+        missing = client.request(
+            method, f"/api/v1/workspaces/ghost{suffix}", json=payload
+        )
+        assert foreign.status_code == missing.status_code == 404
+        assert _body_without_request_id(foreign) == _body_without_request_id(missing)
+
+
+def _interleave_before_workspace_lock(first_request, second_request):
+    attempted = threading.Event()
+    resume = threading.Event()
+    responses = []
+
+    def pause(_connection, _cursor, statement, _parameters, _context, _many):
+        if "FOR NO KEY UPDATE" in statement.upper() and not attempted.is_set():
+            attempted.set()
+            assert resume.wait(timeout=15)
+
+    def run_first():
+        with TestClient(app, headers={"Origin": _ORIGIN}, base_url=_BASE_URL) as client:
+            responses.append(first_request(client))
+
+    event.listen(engine, "before_cursor_execute", pause)
+    thread = threading.Thread(target=run_first)
+    thread.start()
+    try:
+        assert attempted.wait(timeout=15)
+        second = second_request()
+    finally:
+        resume.set()
+        thread.join(timeout=15)
+        event.remove(engine, "before_cursor_execute", pause)
+    assert not thread.is_alive()
+    assert len(responses) == 1
+    return responses[0], second
+
+
+def _token_for(session, user):
+    token = generate_token()
+    session.add(
+        UserSession(
+            user_id=user.id,
+            token_hash=hash_token(token),
+            last_used_at=utcnow(),
+            expires_at=utcnow() + timedelta(days=30),
+        )
+    )
+    session.commit()
+    return token
+
+
+def test_member_update_rechecks_actor_role_after_workspace_lock(client, db_session):
+    world = _world(db_session)
+    manager = _user(db_session)
+    manager_role = _role(
+        db_session,
+        world.workspace,
+        "Race manager",
+        [Grant("member", "read"), Grant("member", "update"), Grant("project", "read")],
+    )
+    low = _role(db_session, world.workspace, "Race low", [Grant("project", "read")])
+    _member(db_session, manager, world.workspace, manager_role)
+    manager_token = _token_for(db_session, manager)
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    def first(local):
+        local.headers["Cookie"] = f"{SESSION_COOKIE}={manager_token}"
+        return local.patch(
+            f"/api/v1/workspaces/acme/members/{world.empty.id}",
+            json={"role_id": str(low.id)},
+        )
+
+    pending, demotion = _interleave_before_workspace_lock(
+        first,
+        lambda: client.patch(
+            f"/api/v1/workspaces/acme/members/{manager.id}", json={"role_id": None}
+        ),
+    )
+    assert demotion.status_code == 200
+    assert pending.status_code == 404
+    assert _request_audit_rows(pending.headers["x-request-id"]) == []
+    with SessionLocal() as session:
+        assert (
+            session.get(
+                WorkspaceMembership, (world.empty.id, world.workspace.id)
+            ).role_id
+            is None
+        )
+
+
+def test_revoke_rechecks_new_override_after_workspace_lock(client, db_session):
+    world = _world(db_session)
+    manager = _user(db_session)
+    manager_role = _role(
+        db_session,
+        world.workspace,
+        "Race revoker",
+        [Grant("member", "read"), Grant("member", "delete"), Grant("project", "read")],
+    )
+    _member(db_session, manager, world.workspace, manager_role)
+    manager_token = _token_for(db_session, manager)
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    def first(local):
+        local.headers["Cookie"] = f"{SESSION_COOKIE}={manager_token}"
+        return local.delete(f"/api/v1/workspaces/acme/members/{world.empty.id}")
+
+    pending, override = _interleave_before_workspace_lock(
+        first,
+        lambda: client.put(
+            f"/api/v1/workspaces/acme/projects/KIN/members/{world.empty.id}",
+            json={"role_id": str(world.roles["Owner"].id)},
+        ),
+    )
+    assert override.status_code == 200
+    assert len(_request_audit_rows(override.headers["x-request-id"])) == 1
+    assert pending.status_code == 403
+    assert pending.json()["error"]["code"] == "ESCALATION_FORBIDDEN"
+    assert _request_audit_rows(pending.headers["x-request-id"]) == []
+    with SessionLocal() as session:
+        assert (
+            session.get(WorkspaceMembership, (world.empty.id, world.workspace.id))
+            is not None
+        )
+        assert (
+            session.get(ProjectMembership, (world.empty.id, world.project.id))
+            is not None
+        )
+
+
+def test_member_update_rechecks_changed_grants_after_workspace_lock(client, db_session):
+    world = _world(db_session)
+    manager = _user(db_session)
+    manager_role = _role(
+        db_session,
+        world.workspace,
+        "Race grants",
+        [Grant("member", "read"), Grant("member", "update"), Grant("project", "read")],
+    )
+    _member(db_session, manager, world.workspace, manager_role)
+    manager_token = _token_for(db_session, manager)
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    def first(local):
+        local.headers["Cookie"] = f"{SESSION_COOKIE}={manager_token}"
+        return local.patch(
+            f"/api/v1/workspaces/acme/members/{world.empty.id}", json={"role_id": None}
+        )
+
+    pending, grants = _interleave_before_workspace_lock(
+        first,
+        lambda: client.put(
+            f"/api/v1/workspaces/acme/roles/{manager_role.id}/grants",
+            json={"grants": [{"resource": "member", "action": "read"}]},
+        ),
+    )
+    assert grants.status_code == 200
+    assert len(_request_audit_rows(grants.headers["x-request-id"])) == 2
+    assert pending.status_code == 403
+    assert pending.json()["error"]["code"] == "FORBIDDEN"
+    assert _request_audit_rows(pending.headers["x-request-id"]) == []
+
+
+def test_override_rechecks_project_archive_after_workspace_lock(client, db_session):
+    world = _world(db_session)
+    god = _user(db_session, is_godmode=True)
+    token = _token_for(db_session, god)
+
+    def first(local):
+        local.headers["Cookie"] = f"{SESSION_COOKIE}={token}"
+        return local.put(
+            f"/api/v1/workspaces/acme/projects/KIN/members/{world.empty.id}",
+            json={"role_id": str(world.roles["Viewer"].id)},
+        )
+
+    def archive_project():
+        with SessionLocal() as session:
+            session.scalars(
+                select(Workspace)
+                .where(Workspace.id == world.workspace.id)
+                .with_for_update(key_share=True)
+            ).one()
+            project = session.get(Project, world.project.id)
+            project.archived_at = utcnow()
+            session.commit()
+
+    pending, _ = _interleave_before_workspace_lock(first, archive_project)
+    assert pending.status_code == 409
+    assert pending.json()["error"]["code"] == "ARCHIVED"
+    assert _request_audit_rows(pending.headers["x-request-id"]) == []
+    with SessionLocal() as session:
+        assert (
+            session.get(ProjectMembership, (world.empty.id, world.project.id)) is None
+        )
+
+
+def test_catalog_matrix_has_a_real_route_or_explicitly_future_resource(
+    client, db_session
+):
+    world = _world(db_session)
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+    workspace = "/api/v1/workspaces/acme"
+    project = f"{workspace}/projects/KIN"
+    member = f"{workspace}/members/{world.empty.id}"
+    override = f"{project}/members/{world.empty.id}"
+    cases = [
+        ("workspace", "read", "GET", workspace, None, 200),
+        ("workspace", "update", "PATCH", workspace, {"name": "ACME"}, 200),
+        (
+            "project",
+            "create",
+            "POST",
+            f"{workspace}/projects",
+            {"key": "NEW", "name": "New"},
+            201,
+        ),
+        ("project", "read", "GET", project, None, 200),
+        ("project", "update", "PATCH", project, {"name": "Kinet"}, 200),
+        ("member", "read", "GET", f"{workspace}/members", None, 200),
+        ("member", "update", "PATCH", member, {"role_id": None}, 200),
+        ("member", "read", "GET", f"{project}/members", None, 200),
+        (
+            "member",
+            "update",
+            "PUT",
+            override,
+            {"role_id": str(world.roles["Viewer"].id)},
+            200,
+        ),
+        ("member", "delete", "DELETE", override, None, 204),
+        ("role", "read", "GET", f"{workspace}/roles", None, 200),
+        ("member", "delete", "DELETE", member, None, 204),
+    ]
+    later_m1 = {("project", "delete"), ("member", "create"), ("audit_log", "read")}
+    later_resources = {
+        "work_item",
+        "comment",
+        "state",
+        "label",
+        "dashboard",
+        "timeline",
+    }
+    catalog = {
+        (entry.resource, entry.action)
+        for entry in db_session.scalars(select(PermissionCatalog))
+    }
+    assert later_resources <= {resource for resource, _ in catalog}
+    covered = {(resource, action) for resource, action, *_ in cases}
+    pending = {
+        (resource, action)
+        for resource, action in catalog
+        if resource in later_resources
+    }
+    assert catalog == covered | later_m1 | pending
+    for resource, action, method, url, payload, status in cases:
+        response = client.request(method, url, json=payload)
+        assert response.status_code == status, (resource, action, response.text)
