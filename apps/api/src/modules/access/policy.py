@@ -233,7 +233,11 @@ def project_can(
         and (archived or not workspace_archived),
         read_members=godmode or _permits(grants, "member", "read"),
         update_members=writable and (godmode or _permits(grants, "member", "update")),
-        read_audit=godmode or _permits(grants, "audit_log", "read"),
+        read_audit=godmode
+        or (
+            _permits(grants, "audit_log", "read")
+            and _permits(grants, "project", "read")
+        ),
     )
 
 

@@ -174,10 +174,24 @@ def test_audit_filter_follows_the_scope_rules(db_session):
     project = _project(db_session, workspace)
     owner = _user(db_session)
     viewer = _user(db_session)
+    workspace_auditor = _user(db_session)
+    override_auditor = _user(db_session)
     _member(db_session, owner, workspace, roles["Owner"])
     _member(db_session, viewer, workspace, roles["Viewer"])
+    workspace_audit_only = _role(
+        db_session, workspace, "Workspace Auditor", [Grant("audit_log", "read")]
+    )
+    _member(db_session, workspace_auditor, workspace, workspace_audit_only)
+    override_audit_only = _role(
+        db_session, workspace, "Override Auditor", [Grant("audit_log", "read")]
+    )
+    _member(db_session, override_auditor, workspace, roles["Viewer"])
+    _override(db_session, override_auditor, project, override_audit_only)
     auditor = _role(
-        db_session, workspace, "Auditor Override", [Grant("audit_log", "read")]
+        db_session,
+        workspace,
+        "Auditor Override",
+        [Grant("audit_log", "read"), Grant("project", "read")],
     )
     auditor_user = _user(db_session)
     _member(db_session, auditor_user, workspace, roles["Viewer"])
@@ -204,8 +218,31 @@ def test_audit_filter_follows_the_scope_rules(db_session):
     # Instance-level rows have no workspace and are godmode-only.
     assert session_audit_ids(db_session, owner) == set()
     assert _visible_audit_ids(db_session, viewer, workspace) == set()
-    # The override has audit_log:read, so the project row is visible.
+    assert _visible_audit_ids(db_session, workspace_auditor, workspace) == {
+        workspace_row.id
+    }
+    assert _visible_audit_ids(db_session, override_auditor, workspace) == set()
+    # Project audit requires both project:read and audit_log:read.
     assert _visible_audit_ids(db_session, auditor_user, workspace) == {project_row.id}
+    workspace_can = can_for_workspaces(
+        db_session, _actor(workspace_auditor), [workspace]
+    )[workspace.id]
+    project_can = can_for_projects(
+        db_session, _actor(workspace_auditor), [project], workspace_archived=False
+    )[project.id]
+    override_workspace_can = can_for_workspaces(
+        db_session, _actor(override_auditor), [workspace]
+    )[workspace.id]
+    override_project_can = can_for_projects(
+        db_session, _actor(override_auditor), [project], workspace_archived=False
+    )[project.id]
+
+    # Workspace-level audit permission does not imply project visibility.
+    assert workspace_can.read_audit is True
+    assert project_can.read_audit is False
+    # An audit-only project override neither exposes project audit nor workspace audit.
+    assert override_workspace_can.read_audit is False
+    assert override_project_can.read_audit is False
 
 
 def test_godmode_sees_every_workspace_and_audit_row(db_session):

@@ -119,6 +119,9 @@ commit contract.
 `Can` xử lý theo thứ tự: chưa đăng nhập → 401; không đọc được tài nguyên → 404; đọc được nhưng thiếu
 quyền → 403; đã archive mà ghi → 409 `ARCHIVED`.
 
+Audit cấp project yêu cầu role hiệu lực đồng thời có `audit_log:read` và `project:read`.
+Audit cấp workspace chỉ yêu cầu `audit_log:read` trên role workspace.
+
 ## Phân trang và lọc
 
 - `GET /workspaces` và `GET /workspaces/{ws}/projects` nhận `include_archived` (mặc định `false`).

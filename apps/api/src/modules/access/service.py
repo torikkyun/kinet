@@ -10,7 +10,7 @@ from typing import Protocol
 from uuid import UUID
 
 from sqlalchemy import and_, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from src.modules.access import policy
 from src.modules.access.models import Role, RoleGrant
@@ -162,22 +162,43 @@ def _override_grants(
 def _audit_through_project(
     session: Session, user_id: UUID, workspace_ids: Iterable[UUID]
 ) -> set[UUID]:
-    """Workspaces where a project override alone grants audit_log:read."""
+    """Workspaces where a readable project grants access to project audit rows."""
     ids = set(workspace_ids)
     if not ids:
         return set()
+    audit_grant = aliased(RoleGrant)
+    project_grant = aliased(RoleGrant)
+    effective_role_id = func.coalesce(
+        ProjectMembership.role_id, WorkspaceMembership.role_id
+    )
     rows = session.scalars(
         select(Project.workspace_id)
         .distinct()
-        .select_from(ProjectMembership)
-        .join(Project, Project.id == ProjectMembership.project_id)
-        .join(RoleGrant, RoleGrant.role_id == ProjectMembership.role_id)
+        .select_from(Project)
+        .join(
+            WorkspaceMembership,
+            and_(
+                WorkspaceMembership.workspace_id == Project.workspace_id,
+                WorkspaceMembership.user_id == user_id,
+            ),
+        )
+        .outerjoin(
+            ProjectMembership,
+            and_(
+                ProjectMembership.project_id == Project.id,
+                ProjectMembership.user_id == user_id,
+            ),
+        )
+        .join(audit_grant, audit_grant.role_id == effective_role_id)
+        .join(project_grant, project_grant.role_id == effective_role_id)
         .where(
-            ProjectMembership.user_id == user_id,
             Project.workspace_id.in_(ids),
-            RoleGrant.resource == "audit_log",
-            RoleGrant.action == "read",
-            RoleGrant.scope == "all",
+            audit_grant.resource == "audit_log",
+            audit_grant.action == "read",
+            audit_grant.scope == "all",
+            project_grant.resource == "project",
+            project_grant.action == "read",
+            project_grant.scope == "all",
         )
     ).all()
     return set(rows)

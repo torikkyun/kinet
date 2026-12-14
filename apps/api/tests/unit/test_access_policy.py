@@ -484,6 +484,17 @@ def test_workspace_read_audit_can_come_from_a_project_override():
     assert workspace_can(MEMBER).read_audit is False
 
 
+def test_project_read_audit_requires_both_project_and_audit_grants():
+    audit_only = grants(("audit_log", "read"))
+
+    assert project_can(audit_only).read_audit is False
+    assert workspace_can(audit_only).read_audit is True
+    assert (
+        project_can(grants(("audit_log", "read"), ("project", "read"))).read_audit
+        is True
+    )
+
+
 def test_project_can_hides_writes_when_the_workspace_or_project_is_archived():
     live = project_can(OWNER)
     project_archived = project_can(OWNER, archived=True)
