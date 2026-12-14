@@ -267,10 +267,14 @@ def Can(resource: str, action: str, *, allow_archived: bool = False):
         if grants is None:
             raise AppError(ErrorCode.NOT_FOUND)
 
-        # Spec 4.3/4.4 step 9: a project (or workspace) the caller cannot read
-        # is hidden before any action grant is considered. This covers every
-        # project-level resource, including work_item/state/label in M2/M3.
-        hidden = level == "project" or resource == "workspace"
+        # A readable workspace is required for project creation before checking
+        # its action or archive state; other project-level resources require a
+        # readable project.
+        hidden = (
+            level == "project"
+            or resource == "workspace"
+            or (resource == "project" and action == "create")
+        )
         if (
             hidden
             and not user.is_godmode

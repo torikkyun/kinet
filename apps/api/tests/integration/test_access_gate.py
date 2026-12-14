@@ -8,6 +8,7 @@ import pytest
 
 from src.core.security import generate_token, hash_token
 from src.core.time import utcnow
+from src.modules.access import policy
 from src.modules.access.catalog import DEFAULT_ROLE_GRANTS, Grant
 from src.modules.access.deps import SESSION_COOKIE
 from src.modules.access.models import Role, RoleGrant
@@ -17,6 +18,8 @@ from src.modules.access.service import (
     can_for_projects,
     can_for_roles,
     can_for_workspaces,
+    project_grants,
+    workspace_grants,
 )
 from src.modules.identity.models import AppUser, UserSession
 from src.modules.workspaces.models import (
@@ -220,7 +223,9 @@ def test_an_archived_workspace_allows_reads_but_not_writes(client, db_session):
     db_session.commit()
     _login(client, db_session, world.owner)
 
-    assert client.get("/api/v1/workspaces/acme").status_code == 501
+    workspace = client.get("/api/v1/workspaces/acme")
+    assert workspace.status_code == 200
+    assert workspace.json()["archived_at"] is not None
     response = client.patch("/api/v1/workspaces/acme", json={"name": "Renamed"})
 
     assert response.status_code == 409
@@ -234,7 +239,9 @@ def test_an_archived_project_blocks_writes_but_not_unarchive(client, db_session)
     db_session.commit()
     _login(client, db_session, world.owner)
 
-    assert client.get("/api/v1/workspaces/acme/projects/KIN").status_code == 501
+    project = client.get("/api/v1/workspaces/acme/projects/KIN")
+    assert project.status_code == 200
+    assert project.json()["archived_at"] is not None
     blocked = client.patch(
         "/api/v1/workspaces/acme/projects/KIN", json={"name": "Renamed"}
     )
@@ -248,7 +255,9 @@ def test_an_archived_project_blocks_writes_but_not_unarchive(client, db_session)
 def test_revoking_a_membership_takes_effect_on_the_next_request(client, db_session):
     world = _world(db_session)
     _login(client, db_session, world.viewer)
-    assert client.get("/api/v1/workspaces/acme/projects").status_code == 501
+    projects = client.get("/api/v1/workspaces/acme/projects")
+    assert projects.status_code == 200
+    assert [item["key"] for item in projects.json()["items"]] == ["KIN"]
 
     membership = db_session.get(
         WorkspaceMembership, (world.viewer.id, world.workspace.id)
@@ -308,7 +317,9 @@ def test_workspace_member_gate_lets_an_empty_role_member_through(client, db_sess
     world = _world(db_session)
     _login(client, db_session, world.empty)
 
-    assert client.get("/api/v1/workspaces/acme/projects").status_code == 501
+    response = client.get("/api/v1/workspaces/acme/projects")
+    assert response.status_code == 200
+    assert response.json()["items"] == []
 
     client.headers.pop("Cookie")
     _login(client, db_session, world.outsider)
@@ -320,7 +331,9 @@ def test_godmode_reaches_a_workspace_without_membership(client, db_session):
     god = _user(db_session, is_godmode=True)
     _login(client, db_session, god)
 
-    assert client.get("/api/v1/workspaces/acme/projects").status_code == 501
+    response = client.get("/api/v1/workspaces/acme/projects")
+    assert response.status_code == 200
+    assert [item["key"] for item in response.json()["items"]] == ["KIN"]
 
 
 def test_godmode_reaches_project_gates_without_membership(client, db_session):
@@ -333,7 +346,8 @@ def test_godmode_reaches_project_gates_without_membership(client, db_session):
     )
     revoke = client.delete(f"/api/v1/workspaces/acme/members/{world.viewer.id}")
 
-    assert project.status_code == 501
+    assert project.status_code == 200
+    assert project.json()["name"] == "Renamed"
     assert revoke.status_code == 501
 
 
@@ -445,6 +459,25 @@ def _gate(response, allowed: bool) -> None:
         assert response.status_code in (403, 404, 409), response.json()
 
 
+def _expected_access_status(
+    actor,
+    grants,
+    *,
+    resource: str,
+    action: str,
+    read_resource: str,
+    archived: bool,
+    success_status: int = 200,
+) -> int:
+    if actor.is_godmode:
+        return 409 if archived else success_status
+    if not policy.is_allowed(grants, read_resource, "read"):
+        return 404
+    if not policy.is_allowed(grants, resource, action):
+        return 403
+    return 409 if archived else success_status
+
+
 def _set_archive_state(
     session, workspace, project, *, workspace_archived: bool, project_archived: bool
 ) -> None:
@@ -485,9 +518,9 @@ def test_workspace_can_matches_the_workspace_route_gates(client, db_session):
         world.viewer,
         world.empty,
     )
-    # A target with no role keeps law 4.5 out of this comparison: the endpoint
-    # body still a 501 stub applies it, while `can` applies it here.
+    # A target with no role keeps law 4.5 out of this comparison.
     target = SimpleNamespace(user_id=world.empty.id, status="active")
+    project_number = 0
 
     for workspace_archived in (False, True):
         for project_archived in (False, True):
@@ -501,6 +534,13 @@ def test_workspace_can_matches_the_workspace_route_gates(client, db_session):
             for user in users:
                 _login(client, db_session, user)
                 actor = _actor(user)
+                workspace_access = (
+                    ()
+                    if actor.is_godmode
+                    else workspace_grants(
+                        db_session, user.id, [world.workspace.id]
+                    ).get(world.workspace.id, ())
+                )
                 can = can_for_workspaces(db_session, actor, [world.workspace])[
                     world.workspace.id
                 ]
@@ -509,18 +549,42 @@ def test_workspace_can_matches_the_workspace_route_gates(client, db_session):
                     target.user_id
                 ]
 
-                _gate(client.get("/api/v1/workspaces/acme"), can.read)
-                _gate(
-                    client.patch("/api/v1/workspaces/acme", json={"name": "Renamed"}),
-                    can.update,
+                workspace_read = client.get("/api/v1/workspaces/acme")
+                assert workspace_read.status_code == (200 if can.read else 404)
+                if workspace_read.status_code == 200:
+                    assert workspace_read.json()["can"]["read"] is can.read
+
+                workspace_update = client.patch(
+                    "/api/v1/workspaces/acme", json={"name": "Renamed"}
                 )
-                _gate(
-                    client.post(
-                        "/api/v1/workspaces/acme/projects",
-                        json={"key": "NEW", "name": "New"},
-                    ),
-                    can.create_project,
+                assert workspace_update.status_code == _expected_access_status(
+                    actor,
+                    workspace_access,
+                    resource="workspace",
+                    action="update",
+                    read_resource="workspace",
+                    archived=workspace_archived,
                 )
+                if workspace_update.status_code == 200:
+                    assert workspace_update.json()["can"]["update"] is can.update
+
+                project_number += 1
+                project_create = client.post(
+                    "/api/v1/workspaces/acme/projects",
+                    json={
+                        "key": f"N{project_number:02d}",
+                        "name": "New",
+                    },
+                )
+                assert project_create.status_code == _expected_access_status(
+                    actor,
+                    workspace_access,
+                    resource="project",
+                    action="create",
+                    read_resource="workspace",
+                    archived=workspace_archived,
+                    success_status=201,
+                ), f"{user.email=}, {workspace_archived=}, {project_create.json()=}"
                 _gate(
                     client.get("/api/v1/workspaces/acme/members"),
                     can.read_members,
@@ -573,6 +637,13 @@ def test_project_can_matches_the_project_route_gates(client, db_session):
             for user in users:
                 _login(client, db_session, user)
                 actor = _actor(user)
+                project_access = (
+                    ()
+                    if actor.is_godmode
+                    else project_grants(db_session, user.id, [world.project.id]).get(
+                        world.project.id, ()
+                    )
+                )
                 can = can_for_projects(
                     db_session,
                     actor,
@@ -587,13 +658,20 @@ def test_project_can_matches_the_project_route_gates(client, db_session):
                     workspace_archived=workspace_archived,
                 )[with_override.id]
 
-                _gate(
-                    client.patch(
-                        "/api/v1/workspaces/acme/projects/KIN",
-                        json={"name": "Renamed"},
-                    ),
-                    can.update,
+                project_update = client.patch(
+                    "/api/v1/workspaces/acme/projects/KIN",
+                    json={"name": "Renamed"},
                 )
+                assert project_update.status_code == _expected_access_status(
+                    actor,
+                    project_access,
+                    resource="project",
+                    action="update",
+                    read_resource="project",
+                    archived=workspace_archived or project_archived,
+                )
+                if project_update.status_code == 200:
+                    assert project_update.json()["can"]["update"] is can.update
                 archive_route = "unarchive" if project_archived else "archive"
                 _gate(
                     client.post(
