@@ -80,7 +80,7 @@ Ví dụ workspace: `{"read": true, "update": false, "archive": false, "create_p
 | 403 | `FORBIDDEN` | Đọc được nhưng không được thao tác |
 | 403 | `ORIGIN_FORBIDDEN` | Mutation từ origin không cho phép |
 | 403 | `SETUP_TOKEN_INVALID` | `/setup` có `SETUP_TOKEN` nhưng token gửi lên sai |
-| 403 | `SELF_MODIFY_FORBIDDEN` | Tự đổi role, tự thu hồi membership, tự disable hoặc tự thu cờ godmode |
+| 403 | `SELF_MODIFY_FORBIDDEN` | Người không phải godmode tự đổi role hoặc rời workspace; mọi người dùng bị cấm tự disable hoặc tự đổi cờ godmode |
 | 403 | `ESCALATION_FORBIDDEN` | Gán/đổi/thu hồi role vượt quyền người thao tác (spec dự án 4.5) |
 | 404 | `NOT_FOUND` | Không tồn tại hoặc không có quyền read |
 | 405 | `METHOD_NOT_ALLOWED` | Sai method; có header `Allow` |
@@ -135,6 +135,8 @@ Audit cấp workspace chỉ yêu cầu `audit_log:read` trên role workspace.
   `assignment`, `classification`, `structure`) được lưu thành `[]`; gửi rỗng cũng là mọi nhóm. FE
   không cho lưu khi người dùng chưa chọn nhóm nào.
 - Clone nhận `name`; bỏ trống thì server đặt `"<tên gốc> (bản sao)"`, người tạo sửa lại được.
+- Người không phải godmode không được tự đổi role hoặc tự thu hồi membership. Godmode được tự đổi
+  role, đặt/gỡ override của mình và tự rời workspace.
 
 ## Member và override
 

@@ -142,14 +142,16 @@ def can_change_member(
     workspace_grants: Iterable[GrantLike],
     workspace_change: RoleChange | None = None,
     project_changes: Iterable[tuple[Iterable[GrantLike], RoleChange]] = (),
+    godmode: bool = False,
 ) -> bool:
     """Spec 4.5 laws 1-6 in one place (K9).
 
     `workspace_grants` is the actor's workspace role. Each project change pairs
     the actor's effective grants in that project with the before/after role
-    there. Godmode callers never reach this function: it decides for everyone
-    else.
+    there. Godmode bypasses both the role-subset and self-modification checks.
     """
+    if godmode:
+        return True
     if is_self:
         return False
     if workspace_change is not None and not _scope_change_allowed(
