@@ -471,10 +471,16 @@ def _expected_access_status(
 ) -> int:
     if actor.is_godmode:
         return 409 if archived else success_status
-    if not policy.is_allowed(grants, read_resource, "read"):
-        return 404
-    if not policy.is_allowed(grants, resource, action):
-        return 403
+    can_read = policy.is_allowed(grants, read_resource, "read")
+    can_act = policy.is_allowed(grants, resource, action)
+    if resource == "project" and action == "create":
+        if not can_act:
+            return 403 if can_read else 404
+    else:
+        if not can_read:
+            return 404
+        if not can_act:
+            return 403
     return 409 if archived else success_status
 
 
@@ -510,12 +516,25 @@ def test_workspace_can_matches_the_workspace_route_gates(client, db_session):
             ],
         ),
     )
+    project_creator = _user(db_session)
+    _member(
+        db_session,
+        project_creator,
+        world.workspace,
+        _role(
+            db_session,
+            world.workspace,
+            "Project creator without workspace:read",
+            [Grant("project", "create")],
+        ),
+    )
     users = (
         god,
         world.owner,
         owner_without_read,
         world.member,
         world.viewer,
+        project_creator,
         world.empty,
     )
     # A target with no role keeps law 4.5 out of this comparison.
@@ -544,6 +563,8 @@ def test_workspace_can_matches_the_workspace_route_gates(client, db_session):
                 can = can_for_workspaces(db_session, actor, [world.workspace])[
                     world.workspace.id
                 ]
+                if user == project_creator:
+                    assert can.create_project is (not workspace_archived)
                 roles = can_for_roles(actor, world.workspace)
                 member = can_for_members(db_session, actor, world.workspace, [target])[
                     target.user_id
@@ -614,6 +635,43 @@ def test_workspace_can_matches_the_workspace_route_gates(client, db_session):
                 )
 
                 client.headers.pop("Cookie")
+
+
+def test_project_create_only_role_can_create_without_workspace_read(client, db_session):
+    world = _world(db_session)
+    project_creator = _user(db_session)
+    role = _role(
+        db_session,
+        world.workspace,
+        "Project creator without workspace:read",
+        [Grant("project", "create")],
+    )
+    _member(db_session, project_creator, world.workspace, role)
+    _login(client, db_session, project_creator)
+
+    workspace_list = client.get("/api/v1/workspaces")
+    assert workspace_list.status_code == 200
+    listed_workspace = next(
+        item
+        for item in workspace_list.json()["items"]
+        if item["id"] == str(world.workspace.id)
+    )
+    assert listed_workspace["can"]["create_project"] is True
+
+    created = client.post(
+        "/api/v1/workspaces/acme/projects",
+        json={"key": "NEW", "name": "New project"},
+    )
+    assert created.status_code == 201
+
+    world.workspace.archived_at = utcnow()
+    db_session.commit()
+    archived = client.post(
+        "/api/v1/workspaces/acme/projects",
+        json={"key": "ARC", "name": "Archived workspace project"},
+    )
+    assert archived.status_code == 409
+    assert archived.json()["error"]["code"] == "ARCHIVED"
 
 
 def test_project_can_matches_the_project_route_gates(client, db_session):

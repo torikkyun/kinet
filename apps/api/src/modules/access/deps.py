@@ -267,14 +267,9 @@ def Can(resource: str, action: str, *, allow_archived: bool = False):
         if grants is None:
             raise AppError(ErrorCode.NOT_FOUND)
 
-        # A readable workspace is required for project creation before checking
-        # its action or archive state; other project-level resources require a
-        # readable project.
-        hidden = (
-            level == "project"
-            or resource == "workspace"
-            or (resource == "project" and action == "create")
-        )
+        # A project-create grant is checked at workspace level and does not
+        # require workspace:read; project-level resources still require read.
+        hidden = level == "project" or resource == "workspace"
         if (
             hidden
             and not user.is_godmode

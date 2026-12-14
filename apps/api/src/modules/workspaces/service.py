@@ -115,13 +115,15 @@ def _require_permission(
     action: str,
     read_resource: str,
     read_action: str = "read",
+    read_required: bool = True,
 ) -> None:
     if actor.is_godmode:
         return
-    if not policy.is_allowed(grants, read_resource, read_action):
+    can_read = policy.is_allowed(grants, read_resource, read_action)
+    if read_required and not can_read:
         raise AppError(ErrorCode.NOT_FOUND)
     if not policy.is_allowed(grants, resource, action):
-        raise AppError(ErrorCode.FORBIDDEN)
+        raise AppError(ErrorCode.FORBIDDEN if can_read else ErrorCode.NOT_FOUND)
 
 
 def _constraint_name(exc: IntegrityError) -> str | None:
@@ -322,6 +324,7 @@ def create_project(
         resource="project",
         action="create",
         read_resource="workspace",
+        read_required=False,
     )
     if workspace.archived_at is not None:
         raise AppError(ErrorCode.ARCHIVED)
