@@ -22,6 +22,7 @@
   },
   "userMenu": {
     "language": "Language",
+    "theme": "Appearance",
     "logout": "Sign out",
     "profile": "Profile",
     "godmode": "Godmode",
@@ -30,6 +31,11 @@
   "language": {
     "vi": "Tiếng Việt",
     "en": "English"
+  },
+  "theme": {
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
   },
   "common": {
     "retry": "Try again"
@@ -184,6 +190,7 @@
     "NOT_IMPLEMENTED": "This feature is not available in this build.",
     "SMTP_SEND_FAILED": "The email could not be sent. Check the SMTP settings and try again.",
     "INTERNAL_ERROR": "The server ran into an error. Please try again.",
-    "UNKNOWN": "An unknown error occurred."
+    "UNKNOWN": "An unknown error occurred.",
+    "NETWORK": "Could not connect to the server. Check your connection and try again."
   }
 }

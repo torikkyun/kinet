@@ -31,7 +31,11 @@ export function ForgotPage() {
       <AuthCard
         title={t("forgot.sentTitle")}
         description={t("forgot.sentDescription")}
-        footer={<Link to="/login">{t("auth.backToLogin")}</Link>}
+        footer={
+          <Button variant="link" size="sm" nativeButton={false} render={<Link to="/login" />}>
+            {t("auth.backToLogin")}
+          </Button>
+        }
       >
         <Alert>
           <MailCheckIcon />
@@ -48,7 +52,11 @@ export function ForgotPage() {
     <AuthCard
       title={t("forgot.title")}
       description={t("forgot.description")}
-      footer={<Link to="/login">{t("auth.backToLogin")}</Link>}
+      footer={
+        <Button variant="link" size="sm" nativeButton={false} render={<Link to="/login" />}>
+          {t("auth.backToLogin")}
+        </Button>
+      }
     >
       <form onSubmit={handleSubmit}>
         <FieldGroup>

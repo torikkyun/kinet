@@ -22,6 +22,7 @@
   },
   "userMenu": {
     "language": "Ngôn ngữ",
+    "theme": "Giao diện",
     "logout": "Đăng xuất",
     "profile": "Hồ sơ",
     "godmode": "Godmode",
@@ -30,6 +31,11 @@
   "language": {
     "vi": "Tiếng Việt",
     "en": "English"
+  },
+  "theme": {
+    "system": "Hệ thống",
+    "light": "Sáng",
+    "dark": "Tối"
   },
   "common": {
     "retry": "Thử lại"
@@ -184,6 +190,7 @@
     "NOT_IMPLEMENTED": "Chức năng này chưa có trong bản này.",
     "SMTP_SEND_FAILED": "Không gửi được email. Kiểm tra cấu hình SMTP rồi thử lại.",
     "INTERNAL_ERROR": "Máy chủ gặp lỗi. Vui lòng thử lại.",
-    "UNKNOWN": "Đã xảy ra lỗi không xác định."
+    "UNKNOWN": "Đã xảy ra lỗi không xác định.",
+    "NETWORK": "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại."
   }
 }

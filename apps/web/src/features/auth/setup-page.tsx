@@ -4,9 +4,10 @@ import { useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import { ApiError } from "@/api/client"
+import { getApiFieldErrors } from "@/api/field-errors"
 import { queryKeys } from "@/api/query-keys"
 import { Button } from "@/components/ui/button"
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { LocaleSelect } from "@/components/locale-select"
 import { useSetupStatus } from "@/hooks/use-setup-status"
@@ -38,7 +39,10 @@ export function SetupPage() {
     if (createSetup.error instanceof ApiError && createSetup.error.code === "SETUP_CLOSED") {
       // S9: cache cũ nói instance còn mở sẽ đẩy ngược về /setup; đánh dấu đã đóng
       // để effect phía trên chuyển sang /login.
-      queryClient.setQueryData(queryKeys.setup, { closed: true, requires_token: false })
+      queryClient.setQueryData(queryKeys.setup, {
+        closed: true,
+        requires_token: false
+      })
     }
   }, [createSetup.error, queryClient])
 
@@ -58,6 +62,15 @@ export function SetupPage() {
   if (setupStatus.data.closed) return <AuthLoading />
 
   const requiresToken = setupStatus.data.requires_token
+  const fieldErrors = getApiFieldErrors(createSetup.error)
+  const hasFieldError = (name: string) => fieldErrors.has(name)
+  const hasVisibleFieldErrors = [
+    "name",
+    "email",
+    "password",
+    "locale",
+    ...(requiresToken ? ["token"] : [])
+  ].some(hasFieldError)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -70,7 +83,7 @@ export function SetupPage() {
         email,
         password,
         locale,
-        token: token.trim() || null,
+        token: token.trim() || null
       })
       await navigate({ to: "/" })
     } catch (error) {
@@ -95,61 +108,84 @@ export function SetupPage() {
     <AuthCard title={t("setup.title")} description={t("setup.description")}>
       <form onSubmit={handleSubmit}>
         <FieldGroup>
-          <Field>
+          <Field data-invalid={hasFieldError("name") || undefined}>
             <FieldLabel htmlFor="name">{t("setup.name")}</FieldLabel>
             <Input
               id="name"
+              name="name"
               autoComplete="name"
               pattern=".*\S.*"
               value={name}
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => {
+                setName(event.target.value)
+                createSetup.reset()
+              }}
+              aria-invalid={hasFieldError("name") || undefined}
               required
             />
+            {hasFieldError("name") && <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>}
           </Field>
-          <Field>
+          <Field data-invalid={hasFieldError("email") || undefined}>
             <FieldLabel htmlFor="email">{t("setup.email")}</FieldLabel>
             <Input
               id="email"
+              name="email"
               type="email"
               autoComplete="email"
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => {
+                setEmail(event.target.value)
+                createSetup.reset()
+              }}
+              aria-invalid={hasFieldError("email") || undefined}
               required
             />
+            {hasFieldError("email") && <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>}
           </Field>
-          <Field>
+          <Field data-invalid={hasFieldError("password") || undefined}>
             <FieldLabel htmlFor="password">{t("setup.password")}</FieldLabel>
             <Input
               id="password"
+              name="password"
               type="password"
               autoComplete="new-password"
               minLength={PASSWORD_MIN_LENGTH}
               maxLength={PASSWORD_MAX_LENGTH}
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              onChange={(event) => {
+                setPassword(event.target.value)
+                createSetup.reset()
+              }}
+              aria-invalid={hasFieldError("password") || undefined}
               required
             />
             <FieldDescription>{t("auth.passwordHint")}</FieldDescription>
+            {hasFieldError("password") && <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>}
           </Field>
-          <Field>
+          <Field data-invalid={hasFieldError("locale") || undefined}>
             <FieldLabel htmlFor="locale">{t("setup.locale")}</FieldLabel>
             <LocaleSelect
               id="locale"
               value={locale}
+              ariaInvalid={hasFieldError("locale")}
               onValueChange={(next) => {
                 setLocale(next)
                 setLanguage(next)
+                createSetup.reset()
               }}
             />
+            {hasFieldError("locale") && <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>}
           </Field>
           {requiresToken && (
-            <Field>
+            <Field data-invalid={hasFieldError("token") || undefined}>
               <FieldLabel htmlFor="token">{t("setup.token")}</FieldLabel>
               <Input
                 id="token"
+                name="token"
                 ref={tokenRef}
                 autoComplete="off"
                 value={token}
+                aria-invalid={hasFieldError("token") || undefined}
                 onChange={(event) => {
                   setToken(event.target.value)
                   createSetup.reset()
@@ -157,9 +193,12 @@ export function SetupPage() {
                 required
               />
               <FieldDescription>{t("setup.tokenHint")}</FieldDescription>
+              {hasFieldError("token") && <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>}
             </Field>
           )}
-          {createSetup.isError && <ErrorAlert error={createSetup.error} hint={tokenHint} />}
+          {createSetup.isError && !hasVisibleFieldErrors && (
+            <ErrorAlert error={createSetup.error} hint={tokenHint} />
+          )}
           <Button type="submit" disabled={createSetup.isPending}>
             {createSetup.isPending ? t("setup.submitting") : t("setup.submit")}
           </Button>

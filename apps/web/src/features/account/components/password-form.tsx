@@ -5,20 +5,14 @@ import { useTranslation } from "react-i18next"
 import { ApiError } from "@/api/client"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password"
 import { ErrorAlert } from "@/components/error-alert"
 import { useChangePassword } from "@/features/account/hooks/use-change-password"
 
-export function PasswordForm() {
+export function PasswordForm({ email }: { email: string }) {
   const { t } = useTranslation()
   const changePassword = useChangePassword()
   const [currentPassword, setCurrentPassword] = useState("")
@@ -29,8 +23,7 @@ export function PasswordForm() {
   const confirmRef = useRef<HTMLInputElement>(null)
 
   const invalidCurrentPassword =
-    changePassword.error instanceof ApiError &&
-    changePassword.error.code === "INVALID_CREDENTIALS"
+    changePassword.error instanceof ApiError && changePassword.error.code === "INVALID_CREDENTIALS"
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -47,7 +40,7 @@ export function PasswordForm() {
     try {
       await changePassword.mutateAsync({
         current_password: currentPassword,
-        new_password: newPassword,
+        new_password: newPassword
       })
       setCurrentPassword("")
       setNewPassword("")
@@ -73,6 +66,7 @@ export function PasswordForm() {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit}>
+          <Input type="hidden" name="username" autoComplete="username" value={email} readOnly />
           <FieldGroup>
             <Field data-invalid={invalidCurrentPassword || undefined}>
               <FieldLabel htmlFor="current-password">{t("account.currentPassword")}</FieldLabel>
@@ -87,9 +81,7 @@ export function PasswordForm() {
                   changePassword.reset()
                 }}
                 aria-invalid={invalidCurrentPassword || undefined}
-                aria-describedby={
-                  invalidCurrentPassword ? "current-password-error" : undefined
-                }
+                aria-describedby={invalidCurrentPassword ? "current-password-error" : undefined}
                 required
               />
             </Field>
@@ -148,7 +140,9 @@ export function PasswordForm() {
               </div>
             )}
             <Button type="submit" disabled={changePassword.isPending}>
-              {changePassword.isPending ? t("account.changingPassword") : t("account.changePassword")}
+              {changePassword.isPending
+                ? t("account.changingPassword")
+                : t("account.changePassword")}
             </Button>
           </FieldGroup>
         </form>
