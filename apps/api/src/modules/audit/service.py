@@ -114,6 +114,12 @@ def _visible_workspace(session: Session, actor: Actor, slug: str) -> Workspace:
     return workspace
 
 
+def _workspace_ids(slug: str):
+    return select(Workspace.id).where(
+        Workspace.slug == slug if "\x00" not in slug else false()
+    )
+
+
 def _filtered_logs(actor: Actor, filters: AuditFilters, workspace_id: UUID | None):
     conditions = [visible_audit(actor, workspace_id)]
     if filters.actor_id is not None:
@@ -137,15 +143,7 @@ def _filtered_logs(actor: Actor, filters: AuditFilters, workspace_id: UUID | Non
             (AuditLog.workspace_id.is_(None), AuditLog.project_id.is_(None))
         )
     if filters.workspace is not None:
-        conditions.append(
-            AuditLog.workspace_id.in_(
-                select(Workspace.id).where(
-                    Workspace.slug == filters.workspace
-                    if "\x00" not in filters.workspace
-                    else false()
-                )
-            )
-        )
+        conditions.append(AuditLog.workspace_id.in_(_workspace_ids(filters.workspace)))
     if filters.project is not None:
         project_conditions = [
             Project.key == filters.project if "\x00" not in filters.project else false()
@@ -155,13 +153,7 @@ def _filtered_logs(actor: Actor, filters: AuditFilters, workspace_id: UUID | Non
             project_conditions.append(visible_projects(actor, workspace_id))
         elif filters.workspace is not None:
             project_conditions.append(
-                Project.workspace_id.in_(
-                    select(Workspace.id).where(
-                        Workspace.slug == filters.workspace
-                        if "\x00" not in filters.workspace
-                        else false()
-                    )
-                )
+                Project.workspace_id.in_(_workspace_ids(filters.workspace))
             )
         conditions.append(
             AuditLog.project_id.in_(select(Project.id).where(*project_conditions))
@@ -461,15 +453,7 @@ def _list_actors(
 ) -> AuditActorList:
     conditions = [visible_audit(actor, workspace_id)]
     if workspace_slug is not None:
-        conditions.append(
-            AuditLog.workspace_id.in_(
-                select(Workspace.id).where(
-                    Workspace.slug == workspace_slug
-                    if "\x00" not in workspace_slug
-                    else false()
-                )
-            )
-        )
+        conditions.append(AuditLog.workspace_id.in_(_workspace_ids(workspace_slug)))
     actors = (
         select(AuditLog.actor_type, AuditLog.actor_id)
         .where(*conditions)
