@@ -2393,6 +2393,64 @@ def test_member_update_rechecks_changed_grants_after_workspace_lock(client, db_s
     assert _request_audit_rows(pending.headers["x-request-id"]) == []
 
 
+@pytest.mark.parametrize("operation", ["patch", "put"])
+def test_narrowed_scope_is_rechecked_after_workspace_lock(
+    client, db_session, operation
+):
+    world = _world(db_session)
+    manager = _user(db_session)
+    base = [
+        Grant("member", "read"),
+        Grant("member", "update"),
+        Grant("project", "read"),
+    ]
+    manager_role = _role(
+        db_session,
+        world.workspace,
+        "Race scope",
+        [*base, Grant("work_item", "update")],
+    )
+    editor = _role(
+        db_session,
+        world.workspace,
+        "Race editor",
+        [Grant("project", "read"), Grant("work_item", "update")],
+    )
+    _member(db_session, manager, world.workspace, manager_role)
+    manager_token = _token_for(db_session, manager)
+    _login(client, db_session, _user(db_session, is_godmode=True))
+
+    def first(local):
+        local.headers["Cookie"] = f"{SESSION_COOKIE}={manager_token}"
+        if operation == "patch":
+            return local.patch(
+                f"/api/v1/workspaces/acme/members/{world.empty.id}",
+                json={"role_id": str(editor.id)},
+            )
+        return local.put(
+            f"/api/v1/workspaces/acme/projects/KIN/members/{world.empty.id}",
+            json={"role_id": str(editor.id)},
+        )
+
+    narrowed = [
+        {"resource": grant.resource, "action": grant.action} for grant in base
+    ] + [
+        {"resource": "work_item", "action": "update", "scope": "own"},
+    ]
+    pending, grants = _interleave_before_workspace_lock(
+        first,
+        lambda: client.put(
+            f"/api/v1/workspaces/acme/roles/{manager_role.id}/grants",
+            json={"grants": narrowed},
+        ),
+    )
+
+    assert grants.status_code == 200
+    assert pending.status_code == 403
+    assert pending.json()["error"]["code"] == "ESCALATION_FORBIDDEN"
+    assert _request_audit_rows(pending.headers["x-request-id"]) == []
+
+
 @pytest.mark.parametrize(
     "operation",
     [
