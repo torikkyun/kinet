@@ -2171,6 +2171,34 @@ def _token_for(session, user):
     return token
 
 
+@pytest.mark.parametrize("change", [{"is_godmode": False}, {"disabled": True}])
+def test_godmode_revoked_while_waiting_for_workspace_lock(client, db_session, change):
+    world = _world(db_session)
+    former = _user(db_session, is_godmode=True)
+    token = _token_for(db_session, former)
+    _login(client, db_session, _user(db_session, is_godmode=True))
+
+    def first(local):
+        local.headers["Cookie"] = f"{SESSION_COOKIE}={token}"
+        return local.patch(
+            f"/api/v1/workspaces/acme/members/{world.viewer.id}",
+            json={"role_id": str(world.roles["Owner"].id)},
+        )
+
+    pending, revoked = _interleave_before_workspace_lock(
+        first, lambda: client.patch(f"/api/v1/users/{former.id}", json=change)
+    )
+
+    assert revoked.status_code == 200
+    assert pending.status_code in (401, 404)
+    assert _request_audit_rows(pending.headers["x-request-id"]) == []
+    with SessionLocal() as session:
+        membership = session.get(
+            WorkspaceMembership, (world.viewer.id, world.workspace.id)
+        )
+        assert membership.role_id == world.roles["Viewer"].id
+
+
 def test_member_update_rechecks_actor_role_after_workspace_lock(client, db_session):
     world = _world(db_session)
     manager = _user(db_session)

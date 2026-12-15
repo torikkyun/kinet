@@ -39,6 +39,7 @@ from src.modules.access.schemas import (
     WorkspaceCan,
 )
 from src.modules.audit import service as audit
+from src.modules.identity.models import AppUser
 from src.modules.workspaces.models import (
     Project,
     ProjectMembership,
@@ -153,6 +154,13 @@ def lock_workspace_access(
         .execution_options(populate_existing=True)
     ).one_or_none()
     if workspace is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+    status, is_godmode = session.execute(
+        select(AppUser.status, AppUser.is_godmode).where(AppUser.id == actor.id)
+    ).one()
+    if status != "active":
+        raise AppError(ErrorCode.UNAUTHENTICATED)
+    if actor.is_godmode and not is_godmode:
         raise AppError(ErrorCode.NOT_FOUND)
     if actor.is_godmode:
         return workspace, ()
