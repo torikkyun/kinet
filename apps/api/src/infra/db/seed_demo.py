@@ -175,7 +175,7 @@ def main() -> None:
                 projects[(slug, key)] = project
 
             acme_roles = roles_by_workspace["acme"]
-            for prefix, role_name in (
+            for prefix, seed_role in (
                 ("owner", "Owner"),
                 ("member", "Member"),
                 ("viewer", "Viewer"),
@@ -188,7 +188,7 @@ def main() -> None:
                     WorkspaceMembership(
                         user_id=users[prefix].id,
                         workspace_id=workspaces["acme"].id,
-                        role_id=acme_roles[role_name].id,
+                        role_id=acme_roles[seed_role].id,
                     )
                 )
             session.add(
