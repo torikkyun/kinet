@@ -38,7 +38,9 @@
     "dark": "Dark"
   },
   "common": {
-    "retry": "Try again"
+    "retry": "Try again",
+    "saving": "Saving…",
+    "removing": "Removing…"
   },
   "auth": {
     "passwordHint": "Passwords are 10 to 128 characters.",
@@ -159,32 +161,11 @@
     "generalDescription": "The project key cannot be changed after creation.",
     "descriptionLabel": "Description",
     "save": "Save changes",
-    "saving": "Saving…",
     "members": "Project members",
     "membersDescription": "A project override replaces the member's workspace role in this project.",
-    "workspaceRole": "Workspace role",
-    "projectOverride": "Project override",
-    "setOverride": "Set override",
-    "changeOverride": "Change override",
-    "removeOverride": "Remove override",
-    "removeOverrideTitle": "Remove {{name}}'s override from {{project}}?",
-    "removeOverrideDescription": "Current override: {{role}}. The member's workspace role will apply to this project after removal.",
-    "removing": "Removing…",
-    "saveOverride": "Save override",
-    "roleFor": "Role for {{name}}",
-    "chooseRole": "Choose a role",
-    "overrideDescription": "A project override replaces the workspace role in {{project}}; it does not add permissions.",
-    "currentRole": "Current role: {{role}} ({{source}}).",
-    "afterOverride": "After saving: {{role}} (project override).",
-    "noAssignableRoles": "There are no assignable roles for this project.",
     "permissionBlocked": "This role exceeds your authority.",
     "emptyMembersTitle": "No project members",
-    "emptyMembersDescription": "Members with project access or an override will appear here.",
-    "status": {
-      "active": "Active",
-      "invited": "Invited",
-      "disabled": "Disabled"
-    }
+    "emptyMembersDescription": "Members with project access or an override will appear here."
   },
   "members": {
     "title": "Members",
@@ -235,9 +216,9 @@
     "smtpMemberHint": "SMTP is not configured. Ask a godmode to configure email, then try again.",
     "inviteNotImplemented": "The invitation API is not implemented yet. Your entries are preserved; try again later.",
     "inviting": "Inviting…",
-    "saving": "Saving…",
-    "removing": "Removing…",
     "revoking": "Revoking…",
+    "chooseRole": "Choose a role",
+    "noAssignableRoles": "There are no assignable roles for this project.",
     "roleFor": "Role for {{name}} in {{project}}",
     "setOverride": "Set override in {{project}}",
     "changeOverride": "Change override in {{project}}",
@@ -246,9 +227,11 @@
     "removeOverrideShort": "Remove override in {{project}}",
     "overrideDescription": "A project override replaces the workspace role in {{project}}; it does not add permissions.",
     "currentProjectRole": "Current role: {{role}} ({{source}}).",
+    "afterOverride": "After saving: {{role}} (project override).",
     "projectOverride": "Project override",
-    "removeOverrideTitle": "Remove the project override in {{project}}?",
+    "removeOverrideTitle": "Remove {{name}}'s project override in {{project}}?",
     "removeOverrideDescription": "Current role: {{role}}. After removal, the workspace role will apply: {{fallback}}.",
+    "removeOverrideDescriptionWithoutFallback": "Current override: {{role}}. Removing it restores the workspace role in this project.",
     "removeOverride": "Remove override",
     "saveOverride": "Save override",
     "detailDescription": "Roles and access in {{workspace}}.",

@@ -4,17 +4,9 @@ import { useTranslation } from "react-i18next"
 import { ApiError } from "@/api/client"
 import type { WorkspaceMember } from "@/api/endpoints/members"
 import { ErrorAlert } from "@/components/error-alert"
+import { statusVariants } from "@/components/member-status-variants"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-
-const statusVariants: Record<
-  WorkspaceMember["status"],
-  "secondary" | "outline" | "destructive"
-> = {
-  active: "secondary",
-  invited: "outline",
-  disabled: "destructive",
-}
 
 export function formatLocalDate(value: string | null | undefined): string | null {
   if (!value) return null

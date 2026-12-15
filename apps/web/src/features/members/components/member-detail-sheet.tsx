@@ -1,35 +1,23 @@
-import { useState, type FormEvent } from "react"
+import { useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
-import { ApiError } from "@/api/client"
 import type { MemberProjectRead, WorkspaceMember } from "@/api/endpoints/members"
 import type { AssignableRole, Project } from "@/api/endpoints/projects"
 import type { components } from "@/api/schema.gen"
 import { queryKeys } from "@/api/query-keys"
-import { getApiFieldErrors } from "@/api/field-errors"
 import { ErrorAlert } from "@/components/error-alert"
-import { NotFound } from "@/components/not-found"
+import { OverrideDialog, RemoveOverrideDialog } from "@/components/override-dialogs"
 import { RoleSelect } from "@/components/role-select"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import {
   Field,
   FieldDescription,
-  FieldError,
-  FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
 import { Separator } from "@/components/ui/separator"
@@ -42,7 +30,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
-import { useAssignableRoles, useRemoveProjectOverride, useUpdateProjectMember } from "@/hooks/use-projects"
 import { useMe } from "@/hooks/use-me"
 
 import { useRemoveMember, useUpdateMember } from "../hooks/use-members"
@@ -62,198 +49,6 @@ function projectRoleLabel(
     <Badge>{memberProject.role_name}</Badge>
   ) : (
     <span>{memberProject.role_name}</span>
-  )
-}
-
-type ProjectMemberWithIdentity = MemberProjectRead &
-  Pick<WorkspaceMember, "user_id" | "name" | "email">
-
-function OverrideRoleDialog({
-  workspaceSlug,
-  project,
-  member,
-  onClose,
-}: {
-  workspaceSlug: string
-  project: Project
-  member: ProjectMemberWithIdentity
-  onClose: () => void
-}) {
-  const { t } = useTranslation()
-  const roles = useAssignableRoles(workspaceSlug, project.key)
-  const update = useUpdateProjectMember(workspaceSlug, project.key)
-  const [roleId, setRoleId] = useState<string | null>(null)
-  const fieldErrors = getApiFieldErrors(update.error)
-  const options = roles.data?.items.filter(
-    (role) => !member.is_override || role.id !== member.role_id,
-  ) ?? []
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!roleId || update.isPending) return
-    try {
-      const updated = await update.mutateAsync({ userId: member.user_id, roleId })
-      toast.success(
-        t("members.toast.projectRoleUpdated", {
-          name: updated.name || updated.email,
-          role: updated.role_name,
-          project: project.key,
-        }),
-      )
-      onClose()
-    } catch {
-      // Keep the selected role and mutation error visible.
-    }
-  }
-
-  if (roles.error instanceof ApiError && roles.error.status === 404) {
-    return <NotFound />
-  }
-
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !update.isPending) onClose()
-      }}
-    >
-      <DialogContent>
-        <form onSubmit={submit} className="contents">
-          <DialogHeader>
-            <DialogTitle>
-              {t(member.is_override ? "members.changeOverride" : "members.setOverride", {
-                project: project.key,
-              })}
-            </DialogTitle>
-            <DialogDescription>
-              {t("members.overrideDescription", { project: project.name })}
-            </DialogDescription>
-          </DialogHeader>
-          <FieldGroup>
-            <Field data-invalid={fieldErrors.has("role_id") || undefined}>
-              <FieldLabel htmlFor="member-override-role">
-                {t("members.roleFor", { name: member.name || member.email, project: project.name })}
-              </FieldLabel>
-              {roles.isLoading ? (
-                <Skeleton className="h-10 w-full" />
-              ) : (
-                <RoleSelect
-                  id="member-override-role"
-                  roles={options}
-                  value={roleId}
-                  onValueChange={(value) => {
-                    setRoleId(value)
-                    update.reset()
-                  }}
-                  placeholder={t("projectSettings.chooseRole")}
-                  disabled={roles.isError || roles.isFetching || update.isPending || options.length === 0}
-                  ariaInvalid={fieldErrors.has("role_id")}
-                />
-              )}
-              <FieldDescription role="status">
-                {t("members.currentProjectRole", {
-                  role: member.role_name ?? t("members.noRole"),
-                  source: t(
-                    member.is_override ? "members.projectOverride" : "members.workspaceRole",
-                  ),
-                })}
-              </FieldDescription>
-              {fieldErrors.has("role_id") && (
-                <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
-              )}
-              {!roles.isLoading && !roles.isError && options.length === 0 && (
-                <FieldDescription>{t("projectSettings.noAssignableRoles")}</FieldDescription>
-              )}
-            </Field>
-            {roles.isError && (
-              <div className="flex flex-col gap-2">
-                <ErrorAlert error={roles.error} />
-                <Button type="button" variant="outline" onClick={() => void roles.refetch()}>
-                  {t("common.retry")}
-                </Button>
-              </div>
-            )}
-            {update.isError && !fieldErrors.has("role_id") && <ErrorAlert error={update.error} />}
-          </FieldGroup>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={update.isPending}>
-              {t("projects.cancel")}
-            </Button>
-            <Button type="submit" disabled={!roleId || roles.isLoading || roles.isError || update.isPending}>
-              {update.isPending ? t("members.saving") : t("members.saveOverride")}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function RemoveOverrideDialog({
-  workspaceSlug,
-  project,
-  member,
-  workspaceRoleName,
-  onClose,
-}: {
-  workspaceSlug: string
-  project: Project
-  member: ProjectMemberWithIdentity
-  workspaceRoleName: string | null
-  onClose: () => void
-}) {
-  const { t } = useTranslation()
-  const remove = useRemoveProjectOverride(workspaceSlug, project.key)
-
-  async function confirm() {
-    if (remove.isPending) return
-    try {
-      await remove.mutateAsync(member.user_id)
-      toast.success(
-        t("members.toast.overrideRemoved", {
-          name: member.name || member.email,
-          project: project.key,
-        }),
-      )
-      onClose()
-    } catch {
-      // Keep the confirmation open so the API error is visible.
-    }
-  }
-
-  return (
-    <AlertDialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !remove.isPending) onClose()
-      }}
-    >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>
-            {t("members.removeOverrideTitle", { project: project.key })}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {t("members.removeOverrideDescription", {
-              role: member.role_name,
-              fallback: workspaceRoleName ?? t("members.noRole"),
-            })}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {remove.isError && <ErrorAlert error={remove.error} />}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={remove.isPending}>{t("projects.cancel")}</AlertDialogCancel>
-          <Button
-            type="button"
-            variant="destructive"
-            onClick={() => void confirm()}
-            disabled={remove.isPending}
-          >
-            {remove.isPending ? t("members.removing") : t("members.removeOverride")}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   )
 }
 
@@ -492,7 +287,7 @@ export function MemberDetailSheet({
                         !!rolesError
                       }
                     >
-                      {updateMember.isPending ? t("members.saving") : t("members.changeRole")}
+                      {updateMember.isPending ? t("common.saving") : t("members.changeRole")}
                     </Button>
                   </div>
                 )}
@@ -659,7 +454,7 @@ export function MemberDetailSheet({
         </AlertDialog>
       )}
       {roleDialogProject && roleDialogProjectData && selectedProjectMemberWithIdentity && (
-        <OverrideRoleDialog
+        <OverrideDialog
           workspaceSlug={workspaceSlug}
           project={roleDialogProjectData}
           member={selectedProjectMemberWithIdentity}

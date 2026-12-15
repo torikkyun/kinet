@@ -38,7 +38,9 @@
     "dark": "Tối"
   },
   "common": {
-    "retry": "Thử lại"
+    "retry": "Thử lại",
+    "saving": "Đang lưu…",
+    "removing": "Đang gỡ…"
   },
   "auth": {
     "passwordHint": "Mật khẩu từ 10 đến 128 ký tự.",
@@ -159,32 +161,11 @@
     "generalDescription": "Không thể đổi key project sau khi tạo.",
     "descriptionLabel": "Mô tả",
     "save": "Lưu thay đổi",
-    "saving": "Đang lưu…",
     "members": "Member của project",
     "membersDescription": "Role riêng thay thế role workspace của member trong project này.",
-    "workspaceRole": "Theo role workspace",
-    "projectOverride": "Role riêng của project",
-    "setOverride": "Đặt role riêng",
-    "changeOverride": "Đổi role riêng",
-    "removeOverride": "Gỡ role riêng",
-    "removeOverrideTitle": "Gỡ role riêng của {{name}} ở {{project}}?",
-    "removeOverrideDescription": "Role riêng hiện tại: {{role}}. Sau khi gỡ, role workspace của member sẽ có hiệu lực trong project này.",
-    "removing": "Đang gỡ…",
-    "saveOverride": "Lưu role riêng",
-    "roleFor": "Role của {{name}}",
-    "chooseRole": "Chọn role",
-    "overrideDescription": "Role riêng thay thế role workspace ở {{project}}, không cộng thêm quyền.",
-    "currentRole": "Role hiện tại: {{role}} ({{source}}).",
-    "afterOverride": "Sau khi lưu: {{role}} (role riêng của project).",
-    "noAssignableRoles": "Không có role nào bạn được phép gán trong project này.",
     "permissionBlocked": "Role này vượt quá quyền của bạn.",
     "emptyMembersTitle": "Chưa có member trong project",
-    "emptyMembersDescription": "Member có quyền vào project hoặc có role riêng sẽ xuất hiện ở đây.",
-    "status": {
-      "active": "Đang hoạt động",
-      "invited": "Đã mời",
-      "disabled": "Đã vô hiệu"
-    }
+    "emptyMembersDescription": "Member có quyền vào project hoặc có role riêng sẽ xuất hiện ở đây."
   },
   "members": {
     "title": "Member",
@@ -235,9 +216,9 @@
     "smtpMemberHint": "SMTP chưa được cấu hình. Nhờ Godmode cấu hình email rồi thử lại.",
     "inviteNotImplemented": "API gửi lời mời chưa được triển khai. Thông tin đã nhập được giữ lại; hãy thử lại sau.",
     "inviting": "Đang mời…",
-    "saving": "Đang lưu…",
-    "removing": "Đang gỡ…",
     "revoking": "Đang thu hồi…",
+    "chooseRole": "Chọn role",
+    "noAssignableRoles": "Không có role nào bạn được phép gán trong project này.",
     "roleFor": "Role của {{name}} trong {{project}}",
     "setOverride": "Đặt role riêng ở {{project}}",
     "changeOverride": "Đổi role riêng ở {{project}}",
@@ -246,9 +227,11 @@
     "removeOverrideShort": "Gỡ role riêng ở {{project}}",
     "overrideDescription": "Role riêng thay thế role workspace ở {{project}}, không cộng thêm quyền.",
     "currentProjectRole": "Role hiện tại: {{role}} ({{source}}).",
+    "afterOverride": "Sau khi lưu: {{role}} (role riêng của project).",
     "projectOverride": "Role riêng của project",
-    "removeOverrideTitle": "Gỡ role riêng ở {{project}}?",
+    "removeOverrideTitle": "Gỡ role riêng của {{name}} ở {{project}}?",
     "removeOverrideDescription": "Role hiện tại: {{role}}. Sau khi gỡ, role workspace có hiệu lực: {{fallback}}.",
+    "removeOverrideDescriptionWithoutFallback": "Role riêng hiện tại: {{role}}. Gỡ role này sẽ dùng role workspace trong project.",
     "removeOverride": "Gỡ role riêng",
     "saveOverride": "Lưu role riêng",
     "detailDescription": "Role và quyền truy cập trong {{workspace}}.",

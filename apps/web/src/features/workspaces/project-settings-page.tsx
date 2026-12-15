@@ -195,7 +195,7 @@ export function ProjectSettingsPage({
                 <div className="flex flex-wrap gap-2">
                   <Button type="submit" disabled={!hasChanges || updateProject.isPending}>
                     {updateProject.isPending
-                      ? t("projectSettings.saving")
+                      ? t("common.saving")
                       : t("projectSettings.save")}
                   </Button>
                 </div>
