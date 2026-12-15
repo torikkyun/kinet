@@ -1,8 +1,9 @@
 """Workspace, project, and membership reads and mutations."""
 
+import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from uuid import UUID
 
 from sqlalchemy import and_, exists, func, or_, select
@@ -19,13 +20,19 @@ from src.modules.access.filters import visible_projects, visible_workspaces
 from src.modules.access.models import Role, RoleGrant
 from src.modules.audit import service as audit
 from src.modules.identity.models import AppUser
+from src.modules.instance.service import smtp_is_configured
+from src.modules.outbox import service as outbox
+from src.modules.outbox.models import Outbox
 from src.modules.workspaces.models import (
+    Invitation,
     Project,
     ProjectMembership,
     Workspace,
     WorkspaceMembership,
 )
 from src.modules.workspaces.schemas import (
+    MemberInvite,
+    MemberInviteStatus,
     MemberList,
     MemberProjectRead,
     MemberRead,
@@ -558,9 +565,57 @@ def _member_reads(
             workspace.id, ()
         )
     )
+    invitations = {}
+    if actor.is_godmode or policy.is_allowed(actor_workspace, "member", "create"):
+        invitations = {
+            invitation.user_id: invitation
+            for invitation in session.scalars(
+                select(Invitation).where(
+                    Invitation.workspace_id == workspace.id,
+                    Invitation.user_id.in_(user_ids),
+                    Invitation.used_at.is_(None),
+                )
+            ).all()
+        }
+    jobs = {}
+    if invitations:
+        invitation_ids = [str(invitation.id) for invitation in invitations.values()]
+        jobs = {
+            job.payload["invitation_id"]: job
+            for job in session.scalars(
+                select(Outbox).where(
+                    Outbox.kind == "invite",
+                    Outbox.payload["invitation_id"].astext.in_(invitation_ids),
+                )
+            ).all()
+        }
     can = access.can_for_members(session, actor, workspace, members)
+    if any(item.resend_invite for item in can.values()) and not smtp_is_configured(
+        session
+    ):
+        for item in can.values():
+            item.resend_invite = False
     result = []
     for member in members:
+        invite = None
+        invitation = invitations.get(member.user_id)
+        if member.status == "invited" and invitation is not None:
+            job = jobs.get(str(invitation.id))
+            status = None
+            if job is not None and job.status == "pending":
+                status = "sending"
+            elif job is not None and job.status == "failed":
+                status = "failed"
+            elif invitation.token_hash is not None:
+                status = "sent"
+            if status is not None:
+                invite = MemberInviteStatus(
+                    status=status,
+                    sent_at=invitation.expires_at - timedelta(days=7)
+                    if invitation.expires_at
+                    else None,
+                    expires_at=invitation.expires_at,
+                )
         workspace_role = roles.get(member.membership.role_id)
         workspace_role_grants = role_grants.get(member.membership.role_id, ())
         project_rows = []
@@ -604,12 +659,223 @@ def _member_reads(
                 status=member.user.status,
                 role_id=workspace_role.id if workspace_role else None,
                 role_name=workspace_role.name if workspace_role else None,
-                invite=None,
+                invite=invite,
                 projects=project_rows,
                 can=can[member.user_id],
             )
         )
     return result
+
+
+def _lock_user_by_email(session: Session, email: str) -> AppUser | None:
+    return session.scalar(
+        select(AppUser)
+        .where(AppUser.email == email)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+
+
+def _enqueue_invitation(session: Session, invitation: Invitation) -> None:
+    outbox.enqueue(
+        session,
+        "invite",
+        {"invitation_id": str(invitation.id), "user_id": str(invitation.user_id)},
+    )
+
+
+def invite_member(
+    session: Session, actor: CurrentUser, workspace_slug: str, payload: MemberInvite
+) -> MemberRead:
+    email = payload.email
+    user = _lock_user_by_email(session, email)
+    candidate = _workspace_by_slug(session, workspace_slug)
+    workspace, grants = access.lock_workspace_access(session, candidate.id, actor)
+    _require_permission(
+        grants,
+        actor,
+        resource="member",
+        action="create",
+        read_resource="member",
+        read_required=False,
+    )
+    if workspace.archived_at is not None:
+        raise AppError(ErrorCode.ARCHIVED)
+    if user is not None and session.get(WorkspaceMembership, (user.id, workspace.id)):
+        raise AppError(ErrorCode.ALREADY_MEMBER)
+
+    role = _role_by_id(session, workspace.id, payload.role_id)
+    projects = []
+    seen = set()
+    for override in payload.overrides:
+        if override.project_key in seen:
+            raise AppError(ErrorCode.BAD_REQUEST)
+        seen.add(override.project_key)
+        project = _visible_project(session, actor, workspace, override.project_key)
+        if project.archived_at is not None:
+            raise AppError(ErrorCode.ARCHIVED)
+        project_role = _role_by_id(session, workspace.id, override.role_id)
+        project_grants = (
+            ()
+            if actor.is_godmode
+            else access.project_grants(session, actor.id, [project.id]).get(
+                project.id, ()
+            )
+        )
+        _require_permission(
+            project_grants,
+            actor,
+            resource="member",
+            action="update",
+            read_resource="member",
+            read_required=False,
+        )
+        projects.append((project, project_role, project_grants))
+
+    role_ids = [r.id for r in [role, *(item[1] for item in projects)] if r]
+    by_role = access.role_grants(session, role_ids)
+    target_id = user.id if user is not None else uuid.uuid7()
+    _check_change(
+        actor,
+        target_id,
+        grants,
+        workspace_change=policy.RoleChange(after=by_role.get(payload.role_id, ())),
+        project_changes=[
+            (
+                project_grants,
+                policy.RoleChange(
+                    after=by_role.get(project_role.id, ()),
+                ),
+            )
+            for _, project_role, project_grants in projects
+        ],
+    )
+    needs_email = user is None or user.status == "invited"
+    if needs_email and not smtp_is_configured(session):
+        raise AppError(ErrorCode.SMTP_NOT_CONFIGURED)
+    actor_user = session.get(AppUser, actor.id)
+    assert actor_user is not None
+    locale = payload.locale or actor_user.locale
+    if user is None:
+        user = AppUser(
+            id=target_id, email=email, name=payload.name or "", locale=locale
+        )
+        session.add(user)
+        try:
+            session.flush()
+        except IntegrityError as exc:
+            if _constraint_name(exc) == "uq_app_user_email":
+                raise AppError(ErrorCode.EMAIL_TAKEN) from exc
+            raise
+        audit.record(
+            session,
+            "user",
+            user.id,
+            "create",
+            None,
+            {"email": user.email, "name": user.name, "status": user.status},
+        )
+    membership = WorkspaceMembership(
+        user_id=user.id, workspace_id=workspace.id, role_id=payload.role_id
+    )
+    session.add(membership)
+    session.flush()
+    audit.record(
+        session,
+        "workspace_membership",
+        user.id,
+        "invite" if needs_email else "create",
+        None,
+        {"role_id": str(payload.role_id) if payload.role_id else None},
+        workspace_id=workspace.id,
+    )
+    for project, project_role, _ in projects:
+        session.add(
+            ProjectMembership(
+                user_id=user.id,
+                workspace_id=workspace.id,
+                project_id=project.id,
+                role_id=project_role.id,
+            )
+        )
+        audit.record(
+            session,
+            "project_membership",
+            user.id,
+            "create",
+            None,
+            {"role_id": str(project_role.id)},
+            workspace_id=workspace.id,
+            project_id=project.id,
+        )
+    if needs_email:
+        invitation = Invitation(
+            user_id=user.id,
+            workspace_id=workspace.id,
+            invited_by_id=actor.id,
+            locale=locale,
+        )
+        session.add(invitation)
+        _enqueue_invitation(session, invitation)
+    session.flush()
+    return _member_reads(session, actor, workspace, [_Member(membership, user)])[0]
+
+
+def resend_member_invite(
+    session: Session, actor: CurrentUser, workspace_slug: str, user_id: UUID
+) -> MemberRead:
+    user = session.scalar(
+        select(AppUser)
+        .where(AppUser.id == user_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    candidate = _workspace_by_slug(session, workspace_slug)
+    workspace, grants = access.lock_workspace_access(session, candidate.id, actor)
+    _require_permission(
+        grants,
+        actor,
+        resource="member",
+        action="create",
+        read_resource="member",
+        read_required=False,
+    )
+    if workspace.archived_at is not None:
+        raise AppError(ErrorCode.ARCHIVED)
+    member = _member_by_id(session, workspace.id, user_id)
+    if user is None or user.status != "invited":
+        raise AppError(ErrorCode.CONFLICT)
+    if not smtp_is_configured(session):
+        raise AppError(ErrorCode.SMTP_NOT_CONFIGURED)
+    invitation = session.get(Invitation, (user_id, workspace.id))
+    if invitation is None:
+        actor_user = session.get(AppUser, actor.id)
+        assert actor_user is not None
+        invitation = Invitation(
+            user_id=user_id,
+            workspace_id=workspace.id,
+            invited_by_id=actor.id,
+            locale=actor_user.locale,
+        )
+        session.add(invitation)
+    else:
+        invitation.id = uuid.uuid7()
+        invitation.invited_by_id = actor.id
+        invitation.token_hash = None
+        invitation.expires_at = None
+        invitation.used_at = None
+    _enqueue_invitation(session, invitation)
+    audit.record(
+        session,
+        "workspace_membership",
+        user_id,
+        "invite_resend",
+        None,
+        None,
+        workspace_id=workspace.id,
+    )
+    session.flush()
+    return _member_reads(session, actor, workspace, [member])[0]
 
 
 def list_members(

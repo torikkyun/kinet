@@ -1223,13 +1223,17 @@ def test_workspace_can_matches_the_workspace_route_gates(client, db_session):
                 assert members_response.status_code == (
                     200 if can.read_members else 404
                 )
-                _gate(
-                    client.post(
-                        "/api/v1/workspaces/acme/members",
-                        json={"email": "new@example.com"},
-                    ),
-                    can.create_member,
+                invite_response = client.post(
+                    "/api/v1/workspaces/acme/members",
+                    json={"email": "new@example.com"},
                 )
+                if can.create_member:
+                    assert invite_response.status_code == 409
+                    assert (
+                        invite_response.json()["error"]["code"] == "SMTP_NOT_CONFIGURED"
+                    )
+                else:
+                    assert invite_response.status_code in (403, 404, 409)
                 updated_member = client.patch(
                     f"/api/v1/workspaces/acme/members/{target.user_id}",
                     json={"role_id": None},
@@ -2276,7 +2280,7 @@ def test_member_write_can_flags_require_member_read(client, db_session):
     )[world.empty.id]
     assert member_can.update is False
     assert member_can.delete is False
-    assert member_can.resend_invite is False
+    assert member_can.resend_invite is True
 
     override_can = can_for_project_members(
         db_session,

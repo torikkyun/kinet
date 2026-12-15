@@ -13,6 +13,7 @@ from src.modules.identity.models import LoginThrottle, UserSession
 from src.modules.identity.rules import THROTTLE_WINDOW
 from src.modules.outbox.models import Outbox
 from src.modules.outbox.service import handlers
+from src.modules.workspaces import email as workspaces_email  # noqa: F401
 
 logger = logging.getLogger(__name__)
 

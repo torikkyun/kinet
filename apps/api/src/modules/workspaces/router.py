@@ -210,8 +210,13 @@ def list_members(
     status_code=201,
     dependencies=[Depends(Can("member", "create"))],
 )
-def invite_member(workspace_slug: str, payload: MemberInvite) -> MemberRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def invite_member(
+    workspace_slug: str,
+    payload: MemberInvite,
+    actor: CurrentUserDep,
+    session: SessionDep,
+) -> MemberRead:
+    return service.invite_member(session, actor, workspace_slug, payload)
 
 
 @router.patch(
@@ -246,8 +251,10 @@ def remove_member(
     status_code=202,
     dependencies=[Depends(Can("member", "create"))],
 )
-def resend_member_invite(workspace_slug: str, user_id: UUID) -> MemberRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def resend_member_invite(
+    workspace_slug: str, user_id: UUID, actor: CurrentUserDep, session: SessionDep
+) -> MemberRead:
+    return service.resend_member_invite(session, actor, workspace_slug, user_id)
 
 
 @router.get(
