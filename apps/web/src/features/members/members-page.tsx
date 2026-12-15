@@ -96,6 +96,10 @@ function MemberRow({
           aria-hidden
           className="absolute inset-0 -z-10 transition-colors group-hover:bg-muted/50"
         />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 w-px border-r border-border"
+        />
         <div className="flex min-w-0 items-center gap-2">
           <Avatar>
             <AvatarFallback>{initials(displayName)}</AvatarFallback>
@@ -184,7 +188,7 @@ function MobileMemberCard({
       <Button
         type="button"
         variant="ghost"
-        className="h-auto w-full min-w-0 justify-start gap-2 rounded-md p-0 text-left whitespace-normal"
+        className="h-auto w-full min-w-0 justify-start gap-2 p-0 text-left whitespace-normal"
         aria-label={t("members.openDetails", { name: displayName })}
         onClick={onOpen}
       >
@@ -395,6 +399,10 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
                 <TableRow>
                   <TableHead className="sticky left-0 z-20 w-80 min-w-64 max-w-80 whitespace-normal bg-background">
                     {t("members.person")}
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-y-0 right-0 w-px border-r border-border"
+                    />
                   </TableHead>
                   <TableHead className="w-48 min-w-48 max-w-48 whitespace-normal">
                     {t("members.statusLabel")}
