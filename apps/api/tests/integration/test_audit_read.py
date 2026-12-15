@@ -218,7 +218,9 @@ def test_workspace_audit_uses_effective_project_permissions(client, db_session):
         f"/api/v1/workspaces/{slug}/audit-logs", params={"request_id": "scope"}
     )
     assert response.status_code == 200
-    assert {item["id"] for item in response.json()["items"]} == {str(workspace_row.id)}
+    workspace_items = response.json()["items"]
+    assert {item["id"] for item in workspace_items} == {str(workspace_row.id)}
+    assert {item["request_count"] for item in workspace_items} == {1}
     assert "Other" not in response.json()["names"].values()
 
     client.cookies.set("kinet_session", _session_for(db_session, override_user))
@@ -237,7 +239,9 @@ def test_workspace_audit_uses_effective_project_permissions(client, db_session):
         f"/api/v1/workspaces/{slug}/audit-logs", params={"request_id": "scope"}
     )
     assert response.status_code == 200
-    assert {item["id"] for item in response.json()["items"]} == {str(project_row.id)}
+    readable_items = response.json()["items"]
+    assert {item["id"] for item in readable_items} == {str(project_row.id)}
+    assert {item["request_count"] for item in readable_items} == {1}
 
     # A project key the caller cannot read is an empty result, not a 404 oracle.
     response = client.get(
