@@ -37,7 +37,7 @@ const FALLBACK_CODES: Record<number, string> = {
   403: "FORBIDDEN",
   404: "NOT_FOUND",
   409: "CONFLICT",
-  422: "VALIDATION_FAILED"
+  422: "VALIDATION_FAILED",
 }
 
 function fallbackCode(status: number): string {
@@ -91,7 +91,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${apiBase()}${path}`, {
     ...init,
     credentials: "include",
-    headers
+    headers,
   })
 
   if (response.status === 204) return undefined as T

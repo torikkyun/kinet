@@ -7,7 +7,13 @@ import { ApiError } from "@/api/client"
 import { getApiFieldErrors } from "@/api/field-errors"
 import { queryKeys } from "@/api/query-keys"
 import { Button } from "@/components/ui/button"
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { LocaleSelect } from "@/components/locale-select"
 import { useSetupStatus } from "@/hooks/use-setup-status"
@@ -41,7 +47,7 @@ export function SetupPage() {
       // để effect phía trên chuyển sang /login.
       queryClient.setQueryData(queryKeys.setup, {
         closed: true,
-        requires_token: false
+        requires_token: false,
       })
     }
   }, [createSetup.error, queryClient])
@@ -69,7 +75,7 @@ export function SetupPage() {
     "email",
     "password",
     "locale",
-    ...(requiresToken ? ["token"] : [])
+    ...(requiresToken ? ["token"] : []),
   ].some(hasFieldError)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -83,7 +89,7 @@ export function SetupPage() {
         email,
         password,
         locale,
-        token: token.trim() || null
+        token: token.trim() || null,
       })
       await navigate({ to: "/" })
     } catch (error) {

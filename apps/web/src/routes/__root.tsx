@@ -17,12 +17,12 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: i18n.t("app.title") }
+      { title: i18n.t("app.title") },
     ],
-    links: [{ rel: "stylesheet", href: appCss }]
+    links: [{ rel: "stylesheet", href: appCss }],
   }),
   component: RootComponent,
-  notFoundComponent: RootNotFound
+  notFoundComponent: RootNotFound,
 })
 
 function RootNotFound() {

@@ -5,7 +5,7 @@ import { ApiError, UNAUTHORIZED_EVENT, WORKSPACE_ACCESS_ERROR_EVENT, api } from 
 function jsonResponse(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json" }
+    headers: { "content-type": "application/json" },
   })
 }
 
@@ -72,7 +72,7 @@ describe("api client", () => {
     await api("/upload", { method: "POST", body: form })
     await api("/upload", {
       method: "POST",
-      body: new Blob(['{"a":1}'], { type: "application/json" })
+      body: new Blob(['{"a":1}'], { type: "application/json" }),
     })
     await api("/raw", { method: "POST", body: "not-json" })
 
@@ -88,8 +88,8 @@ describe("api client", () => {
         error: {
           code: "VALIDATION_FAILED",
           params: { errors: [{ loc: ["body", "email"], type: "missing" }] },
-          request_id: "req-1"
-        }
+          request_id: "req-1",
+        },
       })
     )
     vi.stubGlobal("fetch", fetchMock)
@@ -104,7 +104,7 @@ describe("api client", () => {
       status: 422,
       code: "VALIDATION_FAILED",
       requestId: "req-1",
-      params: { errors: [{ loc: ["body", "email"], type: "missing" }] }
+      params: { errors: [{ loc: ["body", "email"], type: "missing" }] },
     })
   })
 
@@ -116,7 +116,7 @@ describe("api client", () => {
       status: 404,
       code: "NOT_FOUND",
       params: null,
-      requestId: null
+      requestId: null,
     })
   })
 
@@ -129,7 +129,7 @@ describe("api client", () => {
 
     await expect(api("/auth/me")).rejects.toMatchObject({
       status: 401,
-      code: "UNAUTHENTICATED"
+      code: "UNAUTHENTICATED",
     })
 
     expect(listener).toHaveBeenCalledTimes(1)
@@ -184,7 +184,7 @@ describe("api client", () => {
 
   it.each([
     { status: 403, code: "FORBIDDEN" },
-    { status: 422, code: "VALIDATION_FAILED" }
+    { status: 422, code: "VALIDATION_FAILED" },
   ])("không phát sự kiện unauthorized khi $status", async ({ status, code }) => {
     const unauthorized = vi.fn()
     window.addEventListener(UNAUTHORIZED_EVENT, unauthorized)

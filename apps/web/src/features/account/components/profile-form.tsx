@@ -6,13 +6,19 @@ import { getApiFieldErrors } from "@/api/field-errors"
 import type { Me } from "@/api/endpoints/auth"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { ErrorAlert } from "@/components/error-alert"
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import { Field, FieldGroup, FieldLabel, FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { LocaleSelect } from "@/components/locale-select"
 import { useUpdateProfile } from "@/hooks/use-update-profile"
 import type { Language } from "@/lib/i18n"
+import { ErrorAlert } from "@/components/error-alert"
 
 export function ProfileForm({ me }: { me: Me }) {
   const { t } = useTranslation()

@@ -11,7 +11,7 @@ const navigate = vi.hoisted(() => vi.fn())
 
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
-  useNavigate: () => navigate
+  useNavigate: () => navigate,
 }))
 
 function renderListener(queryClient: QueryClient) {
@@ -42,23 +42,19 @@ describe("SessionListener (R1, R2)", () => {
   it("giữ cache setup và xóa các cache khác khi hết phiên (R1)", async () => {
     navigate.mockResolvedValue(undefined)
     const queryClient = new QueryClient()
-    queryClient.setQueryData(queryKeys.setup, {
-      closed: false,
-      requires_token: false
-    })
+    queryClient.setQueryData(queryKeys.setup, { closed: false, requires_token: false })
     queryClient.setQueryData(queryKeys.me, { id: "u-1" })
-    queryClient.setQueryData(queryKeys.workspaces, {
-      items: [],
-      next_cursor: null
-    })
+    queryClient.setQueryData(queryKeys.workspaces, { items: [], next_cursor: null })
 
     const { unmount } = renderListener(queryClient)
     window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT))
 
-    await waitFor(() => expect(queryClient.getQueryData(queryKeys.workspaces)).toBeUndefined())
+    await waitFor(() =>
+      expect(queryClient.getQueryData(queryKeys.workspaces)).toBeUndefined()
+    )
     expect(queryClient.getQueryData(queryKeys.setup)).toEqual({
       closed: false,
-      requires_token: false
+      requires_token: false,
     })
     unmount()
   })

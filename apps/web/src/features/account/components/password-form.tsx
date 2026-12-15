@@ -5,7 +5,13 @@ import { useTranslation } from "react-i18next"
 import { ApiError } from "@/api/client"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password"
@@ -23,7 +29,8 @@ export function PasswordForm({ email }: { email: string }) {
   const confirmRef = useRef<HTMLInputElement>(null)
 
   const invalidCurrentPassword =
-    changePassword.error instanceof ApiError && changePassword.error.code === "INVALID_CREDENTIALS"
+    changePassword.error instanceof ApiError &&
+    changePassword.error.code === "INVALID_CREDENTIALS"
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -40,7 +47,7 @@ export function PasswordForm({ email }: { email: string }) {
     try {
       await changePassword.mutateAsync({
         current_password: currentPassword,
-        new_password: newPassword
+        new_password: newPassword,
       })
       setCurrentPassword("")
       setNewPassword("")
@@ -81,7 +88,9 @@ export function PasswordForm({ email }: { email: string }) {
                   changePassword.reset()
                 }}
                 aria-invalid={invalidCurrentPassword || undefined}
-                aria-describedby={invalidCurrentPassword ? "current-password-error" : undefined}
+                aria-describedby={
+                  invalidCurrentPassword ? "current-password-error" : undefined
+                }
                 required
               />
             </Field>
@@ -140,9 +149,7 @@ export function PasswordForm({ email }: { email: string }) {
               </div>
             )}
             <Button type="submit" disabled={changePassword.isPending}>
-              {changePassword.isPending
-                ? t("account.changingPassword")
-                : t("account.changePassword")}
+              {changePassword.isPending ? t("account.changingPassword") : t("account.changePassword")}
             </Button>
           </FieldGroup>
         </form>

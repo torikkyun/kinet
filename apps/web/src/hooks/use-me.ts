@@ -15,7 +15,7 @@ export function useMe() {
   const query = useQuery({
     queryKey: queryKeys.me,
     queryFn: getMe,
-    retry: (failureCount, error) => !isUnauthenticated(error) && failureCount < 1
+    retry: (failureCount, error) => !isUnauthenticated(error) && failureCount < 1,
   })
 
   const previousUserId = useRef<string | undefined>(undefined)
@@ -25,7 +25,7 @@ export function useMe() {
     if (previousUserId.current && previousUserId.current !== userId) {
       queryClient.removeQueries({
         predicate: (cached) =>
-          cached.queryKey[0] !== queryKeys.me[0] && cached.queryKey[0] !== queryKeys.setup[0]
+          cached.queryKey[0] !== queryKeys.me[0] && cached.queryKey[0] !== queryKeys.setup[0],
       })
     }
     previousUserId.current = userId

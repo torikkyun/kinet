@@ -6,7 +6,7 @@ import {
   SelectGroup,
   SelectItem,
   SelectTrigger,
-  SelectValue
+  SelectValue,
 } from "@/components/ui/select"
 import { isLanguage, LANGUAGES, type Language } from "@/lib/i18n"
 
@@ -14,7 +14,7 @@ export function LocaleSelect({
   id,
   value,
   onValueChange,
-  ariaInvalid
+  ariaInvalid,
 }: {
   id: string
   value: Language
@@ -24,7 +24,7 @@ export function LocaleSelect({
   const { t } = useTranslation()
   const items = LANGUAGES.map((language) => ({
     value: language,
-    label: t(`language.${language}`)
+    label: t(`language.${language}`),
   }))
 
   return (

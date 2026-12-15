@@ -23,11 +23,11 @@ export function SessionListener() {
       void navigate({
         to: "/login",
         search: { redirect: window.location.pathname + window.location.search },
-        replace: true
+        replace: true,
       }).then(() =>
         // R1: giữ `setup` vì nó không thuộc người dùng nào; xóa phần còn lại.
         queryClient.removeQueries({
-          predicate: (query) => query.queryKey[0] !== queryKeys.setup[0]
+          predicate: (query) => query.queryKey[0] !== queryKeys.setup[0],
         })
       )
     }

@@ -13,7 +13,7 @@ const createSetupState = vi.hoisted(() => ({ error: undefined as unknown }))
 
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
-  useNavigate: () => navigate
+  useNavigate: () => navigate,
 }))
 
 vi.mock("@/components/locale-select", () => ({ LocaleSelect: () => null }))
@@ -22,8 +22,8 @@ vi.mock("@/hooks/use-setup-status", () => ({
   useSetupStatus: () => ({
     data: { closed: false, requires_token: false },
     isPending: false,
-    isError: false
-  })
+    isError: false,
+  }),
 }))
 
 vi.mock("@/features/auth/hooks/use-auth-actions", () => ({
@@ -34,8 +34,8 @@ vi.mock("@/features/auth/hooks/use-auth-actions", () => ({
     reset: vi.fn(),
     isError: true,
     isPending: false,
-    mutateAsync: vi.fn()
-  })
+    mutateAsync: vi.fn(),
+  }),
 }))
 
 function wrapperFor(queryClient: QueryClient) {
@@ -54,7 +54,7 @@ describe("SetupPage (S9)", () => {
     const queryClient = new QueryClient()
     queryClient.setQueryData(queryKeys.setup, {
       closed: false,
-      requires_token: false
+      requires_token: false,
     })
     createSetupState.error = new ApiError(409, "SETUP_CLOSED")
 
@@ -65,7 +65,7 @@ describe("SetupPage (S9)", () => {
     await waitFor(() =>
       expect(queryClient.getQueryData(queryKeys.setup)).toEqual({
         closed: true,
-        requires_token: false
+        requires_token: false,
       })
     )
     expect(navigate).not.toHaveBeenCalled()

@@ -8,9 +8,9 @@ import vi from "@/locales/vi.json"
 // Đọc thẳng bảng lỗi trong docs/api-contract.md để code mới không thể lọt.
 const contract = readFileSync(resolve(process.cwd(), "../../docs/api-contract.md"), "utf8")
 
-const CONTRACT_ERROR_CODES = [...contract.matchAll(/^\|\s*\d{3}\s*\|\s*`([A-Z_]+)`\s*\|/gm)].map(
-  (match) => match[1]
-)
+const CONTRACT_ERROR_CODES = [
+  ...contract.matchAll(/^\|\s*\d{3}\s*\|\s*`([A-Z_]+)`\s*\|/gm),
+].map((match) => match[1])
 
 function flattenKeys(value: unknown, prefix = ""): string[] {
   if (!value || typeof value !== "object") return [prefix]
