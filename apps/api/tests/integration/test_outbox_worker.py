@@ -1,14 +1,24 @@
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import select
+
 from src.core.db import SessionLocal
+from src.core.security import hash_password
+from src.core.time import utcnow
+from src.modules.identity.models import (
+    AppUser,
+    LoginThrottle,
+    PasswordResetToken,
+    UserSession,
+)
 from src.modules.outbox.models import Outbox
 from src.modules.outbox.service import enqueue, handlers, register_handler
-from src.worker import MAX_ATTEMPTS, process_once
+from src.worker import MAX_ATTEMPTS, _backoff, cleanup_expired_rows, process_once
 
 
 def test_worker_uses_the_registry_from_the_outbox_service():
     @register_handler("test.shared-registry")
-    def handler(payload):
+    def handler(session, payload):
         return None
 
     assert handlers()["test.shared-registry"] is handler
@@ -18,7 +28,7 @@ def test_worker_processes_a_due_job_once():
     handled = []
 
     @register_handler("test.roundtrip")
-    def handler(payload):
+    def handler(session, payload):
         handled.append(payload)
 
     with SessionLocal() as session:
@@ -39,11 +49,11 @@ def test_worker_processes_a_due_job_once():
 
 def test_worker_commits_each_job_when_a_later_job_fails():
     @register_handler("test.batch-first")
-    def first(payload):
+    def first(session, payload):
         return None
 
     @register_handler("test.batch-second")
-    def second(payload):
+    def second(session, payload):
         raise RuntimeError("second job failed")
 
     now = datetime.now(UTC)
@@ -68,39 +78,81 @@ def test_worker_commits_each_job_when_a_later_job_fails():
         assert "second job failed" in second_row.last_error
 
 
-def test_worker_marks_a_job_failed_after_max_attempts():
+def test_handler_failure_rolls_back_partial_rows_but_persists_retry_state():
+    with SessionLocal() as session:
+        user = AppUser(
+            email="partial@example.com",
+            name="Person",
+            password_hash=hash_password("correct horse battery"),
+            status="active",
+        )
+        session.add(user)
+        session.commit()
+        user_id = user.id
+
+    @register_handler("test.partial-write")
+    def handler(session, payload):
+        session.add(PasswordResetToken(user_id=user_id))
+        session.flush()
+        raise RuntimeError("handler failed after inserting a row")
+
+    with SessionLocal() as session:
+        job = enqueue(session, "test.partial-write", {})
+        session.commit()
+        job_id = job.id
+        now = job.next_attempt_at
+
+    with SessionLocal() as session:
+        assert process_once(session, now=now) == 1
+
+    with SessionLocal() as session:
+        assert session.scalars(select(PasswordResetToken)).all() == []
+        job = session.get(Outbox, job_id)
+        assert job.status == "pending"
+        assert job.attempts == 1
+        assert job.next_attempt_at == now + timedelta(minutes=1)
+        assert "handler failed after inserting a row" in job.last_error
+
+
+def test_worker_marks_a_job_failed_after_ten_attempts_with_exponential_backoff():
     @register_handler("test.never-succeeds")
-    def handler(payload):
+    def handler(session, payload):
         raise RuntimeError("never succeeds")
 
     with SessionLocal() as session:
         job = enqueue(session, "test.never-succeeds", {})
         session.commit()
         job_id = job.id
+        now = job.next_attempt_at
 
-    base = datetime.now(UTC)
-    for attempt in range(MAX_ATTEMPTS):
+    for attempt in range(1, MAX_ATTEMPTS + 1):
         with SessionLocal() as session:
-            assert process_once(session, now=base + timedelta(hours=attempt + 1)) == 1
-
-    with SessionLocal() as session:
-        row = session.get(Outbox, job_id)
-        assert row.status == "failed"
-        assert row.attempts == MAX_ATTEMPTS
-        assert "never succeeds" in row.last_error
+            assert process_once(session, now=now) == 1
+        with SessionLocal() as session:
+            row = session.get(Outbox, job_id)
+            assert row.attempts == attempt
+            assert "never succeeds" in row.last_error
+            if attempt < MAX_ATTEMPTS:
+                delay = _backoff(attempt)
+                assert delay == timedelta(minutes=min(2 ** (attempt - 1), 60))
+                assert row.status == "pending"
+                assert row.next_attempt_at == now + delay
+                now = row.next_attempt_at
+            else:
+                assert row.status == "failed"
 
 
 def test_worker_retries_a_failed_job_with_backoff():
     @register_handler("test.always-fails")
-    def handler(payload):
+    def handler(session, payload):
         raise RuntimeError("smtp is down")
 
     with SessionLocal() as session:
         job = enqueue(session, "test.always-fails", {})
         session.commit()
         job_id = job.id
+        now = job.next_attempt_at
 
-    now = datetime.now(UTC)
     with SessionLocal() as session:
         assert process_once(session, now=now) == 1
 
@@ -109,8 +161,79 @@ def test_worker_retries_a_failed_job_with_backoff():
         assert row.status == "pending"
         assert row.attempts == 1
         assert "smtp is down" in row.last_error
-        assert row.next_attempt_at > now
+        assert row.next_attempt_at == now + timedelta(minutes=1)
 
-    # The backoff means the same instant does not pick it up again.
     with SessionLocal() as session:
         assert process_once(session, now=now) == 0
+
+
+def test_worker_cleanup_removes_expired_throttles_and_sessions():
+    now = utcnow()
+    with SessionLocal() as session:
+        user = AppUser(
+            email="cleanup@example.com",
+            name="Person",
+            status="active",
+            password_hash=hash_password("correct horse battery"),
+        )
+        session.add(user)
+        session.flush()
+        expired_session = UserSession(
+            user_id=user.id,
+            token_hash="expired",
+            created_at=now - timedelta(days=31),
+            last_used_at=now - timedelta(days=31),
+            expires_at=now - timedelta(seconds=1),
+        )
+        live_session = UserSession(
+            user_id=user.id,
+            token_hash="live",
+            created_at=now,
+            last_used_at=now,
+            expires_at=now + timedelta(days=1),
+        )
+        expired_throttle = LoginThrottle(
+            email="old@example.com",
+            ip="192.0.2.1",
+            failed_count=1,
+            window_started_at=now - timedelta(minutes=16),
+        )
+        locked_throttle = LoginThrottle(
+            email="locked@example.com",
+            ip="192.0.2.1",
+            failed_count=5,
+            window_started_at=now - timedelta(minutes=16),
+            locked_until=now + timedelta(minutes=1),
+        )
+        recent_reset = PasswordResetToken(
+            user_id=user.id,
+            token_hash="still-valid",
+            created_at=now,
+            expires_at=now + timedelta(hours=1),
+        )
+        session.add_all(
+            [
+                expired_session,
+                live_session,
+                expired_throttle,
+                locked_throttle,
+                recent_reset,
+            ]
+        )
+        session.commit()
+        expired_session_id = expired_session.id
+        live_session_id = live_session.id
+        reset_id = recent_reset.id
+
+    with SessionLocal() as session:
+        cleanup_expired_rows(session, now=now)
+        session.commit()
+
+    with SessionLocal() as session:
+        assert session.get(UserSession, expired_session_id) is None
+        assert session.get(UserSession, live_session_id) is not None
+        assert session.get(PasswordResetToken, reset_id) is not None
+        assert session.get(LoginThrottle, ("old@example.com", "192.0.2.1")) is None
+        assert (
+            session.get(LoginThrottle, ("locked@example.com", "192.0.2.1")) is not None
+        )

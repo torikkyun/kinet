@@ -1,20 +1,30 @@
+import json
 import logging
+import os
+import re
+import subprocess
+import sys
 import threading
 import time
+import urllib.request
 import uuid
 from datetime import timedelta
+from pathlib import Path
 
 from fastapi.testclient import TestClient
-from sqlalchemy import select, update
+from sqlalchemy import event, select
 
-from src.core.db import SessionLocal
+from src.core.db import SessionLocal, engine
 from src.core.security import generate_token, hash_password, hash_token, verify_password
 from src.core.time import utcnow
 from src.main import app
 from src.modules.audit.models import AuditLog
+from src.modules.identity import email as identity_email
 from src.modules.identity.models import AppUser, PasswordResetToken, UserSession
+from src.modules.instance.models import SmtpSettings
 from src.modules.outbox import service as outbox
 from src.modules.outbox.models import Outbox
+from src.worker import process_once
 
 PASSWORD = "correct horse battery"
 NEW_PASSWORD = "another correct horse"
@@ -22,7 +32,11 @@ _ORIGIN = {"Origin": "http://localhost:3101"}
 
 
 def _create_user(
-    email: str, password: str | None = PASSWORD, *, status: str = "active"
+    email: str,
+    password: str | None = PASSWORD,
+    *,
+    status: str = "active",
+    locale: str = "vi",
 ) -> uuid.UUID:
     with SessionLocal() as session:
         now = utcnow()
@@ -31,7 +45,7 @@ def _create_user(
             name="Person",
             password_hash=hash_password(password) if password is not None else None,
             status=status,
-            locale="vi",
+            locale=locale,
             created_at=now,
             updated_at=now,
         )
@@ -89,7 +103,29 @@ def _rows(model):
         return list(session.scalars(select(model)).all())
 
 
-def test_forgot_password_answers_204_for_unknown_invited_disabled_and_active(client):
+def _configure_smtp(host: str = "mailpit-test") -> None:
+    with SessionLocal() as session:
+        session.add(
+            SmtpSettings(
+                id=1,
+                host=host,
+                port=1025,
+                from_address="kinet@example.com",
+                from_name="Kinet",
+                use_tls=False,
+            )
+        )
+        session.commit()
+
+
+def _mailpit_messages() -> list[dict]:
+    with urllib.request.urlopen(
+        "http://mailpit-test:8025/api/v1/messages", timeout=5
+    ) as response:
+        return json.load(response)["messages"]
+
+
+def test_forgot_password_always_queues_one_normalized_email_job(client):
     _create_user("active@example.com")
     _create_user("invited@example.com", password=None, status="invited")
     _create_user("disabled@example.com", status="disabled")
@@ -98,56 +134,244 @@ def test_forgot_password_answers_204_for_unknown_invited_disabled_and_active(cli
         "missing@example.com",
         "invited@example.com",
         "disabled@example.com",
-        "active@example.com",
+        " ACTIVE@example.com ",
     ):
         response = client.post("/api/v1/auth/forgot-password", json={"email": email})
         assert response.status_code == 204
         assert response.content == b""
 
-    rows = _rows(PasswordResetToken)
-    assert len(rows) == 1
-    assert rows[0].user_id  # only the active user got a row
+    assert _rows(PasswordResetToken) == []
+    assert [job.payload for job in _rows(Outbox)] == [
+        {"email": "missing@example.com"},
+        {"email": "invited@example.com"},
+        {"email": "disabled@example.com"},
+        {"email": "active@example.com"},
+    ]
 
-
-def test_forgot_password_queues_one_job_with_only_the_reset_id(client):
-    user_id = _create_user("active@example.com")
-
-    client.post("/api/v1/auth/forgot-password", json={"email": "ACTIVE@example.com"})
-
-    rows = _rows(PasswordResetToken)
-    assert len(rows) == 1
-    reset = rows[0]
-    assert reset.user_id == user_id
-    assert reset.token_hash is None
-    assert reset.expires_at is None
-    assert reset.used_at is None
-
-    jobs = _rows(Outbox)
-    assert len(jobs) == 1
-    assert jobs[0].kind == "password_reset"
-    assert jobs[0].payload == {"reset_id": str(reset.id)}
     assert _rows(AuditLog) == []
 
 
-def test_forgot_password_allows_one_request_per_five_minutes(client):
+def test_forgot_password_responses_match_without_querying_users(client):
     _create_user("active@example.com")
-    body = {"email": "active@example.com"}
+    queries = []
 
-    client.post("/api/v1/auth/forgot-password", json=body)
-    client.post("/api/v1/auth/forgot-password", json=body)
-    assert len(_rows(PasswordResetToken)) == 1
-    assert len(_rows(Outbox)) == 1
+    def capture_query(conn, cursor, statement, parameters, context, executemany):
+        queries.append(statement.lower())
+
+    event.listen(engine, "before_cursor_execute", capture_query)
+    try:
+        existing = client.post(
+            "/api/v1/auth/forgot-password", json={"email": "active@example.com"}
+        )
+        missing = client.post(
+            "/api/v1/auth/forgot-password", json={"email": "missing@example.com"}
+        )
+    finally:
+        event.remove(engine, "before_cursor_execute", capture_query)
+
+    assert existing.status_code == missing.status_code == 204
+    assert existing.content == missing.content == b""
+    assert {
+        key: value
+        for key, value in existing.headers.items()
+        if key.lower() != "x-request-id"
+    } == {
+        key: value
+        for key, value in missing.headers.items()
+        if key.lower() != "x-request-id"
+    }
+    assert existing.headers["x-request-id"] != missing.headers["x-request-id"]
+    assert not any(re.search(r"\bfrom\s+app_user\b", query) for query in queries)
+    assert len(_rows(Outbox)) == 2
+
+
+def test_worker_completes_unknown_invited_and_disabled_reset_jobs_without_email(client):
+    _create_user("invited@example.com", password=None, status="invited")
+    _create_user("disabled@example.com", status="disabled")
+    for email in (
+        "missing@example.com",
+        "invited@example.com",
+        "disabled@example.com",
+    ):
+        assert (
+            client.post(
+                "/api/v1/auth/forgot-password", json={"email": email}
+            ).status_code
+            == 204
+        )
 
     with SessionLocal() as session:
-        session.execute(
-            update(PasswordResetToken).values(
-                created_at=utcnow() - timedelta(minutes=6)
-            )
-        )
-        session.commit()
+        assert process_once(session, batch_size=10) == 3
 
-    client.post("/api/v1/auth/forgot-password", json=body)
-    assert len(_rows(PasswordResetToken)) == 2
+    assert all(job.status == "done" for job in _rows(Outbox))
+    assert _rows(PasswordResetToken) == []
+    messages = _mailpit_messages()
+    assert not any(
+        email in json.dumps(message)
+        for email in (
+            "missing@example.com",
+            "invited@example.com",
+            "disabled@example.com",
+        )
+        for message in messages
+    )
+
+
+def test_worker_rolls_back_reset_row_when_sending_fails(client, monkeypatch):
+    _create_user("active@example.com")
+    assert (
+        client.post(
+            "/api/v1/auth/forgot-password",
+            json={"email": "active@example.com"},
+        ).status_code
+        == 204
+    )
+
+    def fail_send(*args, **kwargs):
+        raise RuntimeError("SMTP failed after token row creation")
+
+    monkeypatch.setattr(identity_email, "send_email", fail_send)
+    with SessionLocal() as session:
+        assert process_once(session) == 1
+
+    job = _rows(Outbox)[0]
+    assert job.status == "pending"
+    assert job.attempts == 1
+    assert job.payload == {"email": "active@example.com"}
+    assert _rows(PasswordResetToken) == []
+
+
+def test_worker_sends_only_one_reset_email_within_five_minutes(client, monkeypatch):
+    _create_user("active@example.com")
+    sent = []
+    monkeypatch.setattr(identity_email, "send_email", lambda *args: sent.append(args))
+
+    for _ in range(2):
+        assert (
+            client.post(
+                "/api/v1/auth/forgot-password",
+                json={"email": "active@example.com"},
+            ).status_code
+            == 204
+        )
+    with SessionLocal() as session:
+        assert process_once(session, batch_size=10) == 2
+
+    jobs = _rows(Outbox)
+    assert [job.status for job in jobs] == ["done", "done"]
+    assert len(_rows(PasswordResetToken)) == 1
+    assert len(sent) == 1
+
+
+def test_reset_job_older_than_one_hour_is_dropped(client):
+    _create_user("active@example.com")
+    with SessionLocal() as session:
+        job = outbox.enqueue(session, "password_reset", {"email": "active@example.com"})
+        job.created_at = utcnow() - timedelta(hours=1, seconds=1)
+        job.next_attempt_at = utcnow() - timedelta(hours=1)
+        session.commit()
+        job_id = job.id
+
+    with SessionLocal() as session:
+        assert process_once(session, now=utcnow()) == 1
+
+    with SessionLocal() as session:
+        job = session.get(Outbox, job_id)
+        assert job.status == "done"
+        assert job.attempts == 0
+    assert _rows(PasswordResetToken) == []
+
+
+def test_real_worker_process_sends_reset_email_and_link_resets_password(client):
+    user_id = _create_user("worker-mailpit@example.com", password=PASSWORD)
+    _configure_smtp()
+    request = client.post(
+        "/api/v1/auth/forgot-password",
+        json={"email": "WORKER-MAILPIT@example.com"},
+    )
+    assert request.status_code == 204
+    job_id = _rows(Outbox)[0].id
+
+    api_root = Path(__file__).resolve().parents[2]
+    worker = subprocess.Popen(
+        [sys.executable, "-m", "src.worker"],
+        cwd=api_root,
+        env=os.environ.copy(),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    message_body = ""
+    try:
+        deadline = time.monotonic() + 25
+        while time.monotonic() < deadline:
+            if worker.poll() is not None:
+                raise AssertionError("python -m src.worker exited unexpectedly")
+            with SessionLocal() as session:
+                job = session.get(Outbox, job_id)
+                done = job is not None and job.status == "done"
+            for message in _mailpit_messages():
+                if "worker-mailpit@example.com" not in json.dumps(message):
+                    continue
+                message_id = message.get("ID") or message.get("id")
+                with urllib.request.urlopen(
+                    f"http://mailpit-test:8025/api/v1/message/{message_id}", timeout=5
+                ) as response:
+                    detail = json.load(response)
+                message_body = "\n".join(
+                    str(detail.get(key, "")) for key in ("HTML", "Text", "html", "text")
+                )
+                if done and message_body:
+                    break
+            if done and message_body:
+                break
+            time.sleep(0.25)
+        else:
+            raise AssertionError("worker did not deliver the reset email")
+    finally:
+        worker.terminate()
+        try:
+            worker.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            worker.kill()
+            worker.wait(timeout=5)
+
+    match = re.search(r"/reset#token=([A-Za-z0-9_-]+)", message_body)
+    assert match, message_body
+    assert "Xin chào Person" in message_body
+    response = _reset(client, match.group(1))
+    assert response.status_code == 204
+    with SessionLocal() as session:
+        user = session.get(AppUser, user_id)
+        assert verify_password(NEW_PASSWORD, user.password_hash)
+
+
+def test_password_reset_email_uses_the_users_english_locale(client):
+    _create_user("reset-en@example.com", locale="en")
+    _configure_smtp()
+    assert (
+        client.post(
+            "/api/v1/auth/forgot-password",
+            json={"email": "reset-en@example.com"},
+        ).status_code
+        == 204
+    )
+    with SessionLocal() as session:
+        assert process_once(session) == 1
+
+    message = next(
+        item
+        for item in _mailpit_messages()
+        if "reset-en@example.com" in json.dumps(item)
+    )
+    message_id = message.get("ID") or message.get("id")
+    with urllib.request.urlopen(
+        f"http://mailpit-test:8025/api/v1/message/{message_id}", timeout=5
+    ) as response:
+        detail = json.load(response)
+    body = "\n".join(
+        str(detail.get(key, "")) for key in ("HTML", "Text", "html", "text")
+    )
+    assert "Hi Person" in body
 
 
 def test_reset_consumes_the_token_once_and_revokes_every_session(client):
@@ -295,18 +519,20 @@ def test_one_reset_token_cannot_be_used_by_two_requests(client):
     assert len([row for row in _rows(AuditLog) if row.action == "password_reset"]) == 1
 
 
-def test_concurrent_forgot_requests_queue_one_email(client, monkeypatch):
+def test_concurrent_forgot_requests_queue_jobs_but_worker_sends_once(
+    client, monkeypatch
+):
     _create_user("active@example.com")
     real_enqueue = outbox.enqueue
+    sent = []
 
     def slow_enqueue(session, kind, payload=None):
-        # Widen the window between the recent-request check and the commit so
-        # four requests genuinely overlap; the user row lock must still let
-        # only the first through.
+        # Widen the window so the requests overlap while each writes its own job.
         time.sleep(0.1)
         return real_enqueue(session, kind, payload)
 
     monkeypatch.setattr(outbox, "enqueue", slow_enqueue)
+    monkeypatch.setattr(identity_email, "send_email", lambda *args: sent.append(args))
     barrier = threading.Barrier(4)
 
     def request_reset() -> None:
@@ -323,5 +549,11 @@ def test_concurrent_forgot_requests_queue_one_email(client, monkeypatch):
     for thread in threads:
         thread.join()
 
+    assert _rows(PasswordResetToken) == []
+    assert len(_rows(Outbox)) == 4
+    with SessionLocal() as session:
+        assert process_once(session, batch_size=10) == 4
+
     assert len(_rows(PasswordResetToken)) == 1
-    assert len(_rows(Outbox)) == 1
+    assert len(sent) == 1
+    assert all(job.status == "done" for job in _rows(Outbox))

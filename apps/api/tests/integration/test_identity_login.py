@@ -15,6 +15,7 @@ from src.modules.audit.models import AuditLog
 from src.modules.identity import service
 from src.modules.identity.models import AppUser, LoginThrottle, UserSession
 from src.modules.identity.rules import SESSION_TTL
+from src.modules.identity.schemas import LoginRequest
 
 PASSWORD = "correct horse battery"
 WRONG_PASSWORD = "not the password"
@@ -201,6 +202,87 @@ def test_a_locked_pair_is_rejected_without_hashing_or_auditing(client, monkeypat
     assert response.json()["error"]["code"] == "LOGIN_THROTTLED"
     assert calls == []
     assert _audits() == []
+
+
+def test_ip_throttle_covers_many_emails_and_rejects_without_audit(client, monkeypatch):
+    checked_passwords = []
+    monkeypatch.setattr(
+        service,
+        "verify_password",
+        lambda password, stored: checked_passwords.append(password) or False,
+    )
+
+    for attempt in range(100):
+        response = _login(client, f"guess-{attempt}@example.com")
+        assert response.status_code == 401
+        assert response.json()["error"]["code"] == "INVALID_CREDENTIALS"
+
+    throttled = _login(client, "another-address@example.com")
+    assert throttled.status_code == 429
+    assert throttled.json()["error"]["code"] == "LOGIN_THROTTLED"
+    assert len(checked_passwords) == 100
+    assert len([row for row in _audits() if row.action == "login_failed"]) == 100
+
+
+def test_concurrent_ip_failures_are_serialized_at_the_threshold(monkeypatch):
+    monkeypatch.setattr(service, "verify_password", lambda password, stored: False)
+    with SessionLocal() as session:
+        now = utcnow()
+        session.add_all(
+            [
+                LoginThrottle(
+                    email=f"prior-{attempt}@example.com",
+                    ip="testclient",
+                    failed_count=1,
+                    window_started_at=now,
+                )
+                for attempt in range(95)
+            ]
+        )
+        session.commit()
+
+    statuses = []
+    barrier = threading.Barrier(12)
+
+    def attempt(number: int) -> None:
+        with TestClient(app, headers=_ORIGIN) as concurrent_client:
+            barrier.wait()
+            statuses.append(
+                _login(concurrent_client, f"parallel-{number}@example.com").status_code
+            )
+
+    threads = [threading.Thread(target=attempt, args=(number,)) for number in range(12)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert statuses.count(401) == 5
+    assert statuses.count(429) == 7
+    assert len([row for row in _audits() if row.action == "login_failed"]) == 5
+
+
+def test_unknown_ip_does_not_share_the_ip_throttle(monkeypatch):
+    monkeypatch.setattr(service, "verify_password", lambda password, stored: False)
+
+    with SessionLocal() as session:
+        results = [
+            service.login(
+                session,
+                LoginRequest(
+                    email=f"unknown-{attempt}@example.com", password=WRONG_PASSWORD
+                ),
+            )
+            for attempt in range(101)
+        ]
+        session.commit()
+
+    assert all(
+        isinstance(result, service.LoginFailure)
+        and result.code.name == "INVALID_CREDENTIALS"
+        for result in results
+    )
+    assert len([row for row in _audits() if row.action == "login_failed"]) == 101
 
 
 def test_the_throttle_window_resets_after_fifteen_minutes(client):

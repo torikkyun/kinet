@@ -2,28 +2,35 @@ import logging
 import time
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from src.core.db import SessionLocal
 from src.core.logging import configure_logging
+from src.core.time import utcnow
+from src.modules.identity import email as identity_email  # noqa: F401 - registers handler
+from src.modules.identity.models import LoginThrottle, UserSession
+from src.modules.identity.rules import THROTTLE_WINDOW
 from src.modules.outbox.models import Outbox
 from src.modules.outbox.service import handlers
 
 logger = logging.getLogger(__name__)
 
 POLL_INTERVAL_SECONDS = 5
+CLEANUP_INTERVAL_SECONDS = 60 * 60
 BATCH_SIZE = 10
-MAX_ATTEMPTS = 5
-_BACKOFF_BASE_SECONDS = 5
-_BACKOFF_MAX_SECONDS = 300
+MAX_ATTEMPTS = 10
+_BACKOFF_BASE_MINUTES = 1
+_BACKOFF_MAX_MINUTES = 60
+_RESET_JOB_TTL = timedelta(hours=1)
 
 
 def _backoff(attempts: int) -> timedelta:
-    seconds = min(
-        _BACKOFF_BASE_SECONDS * (2 ** max(attempts - 1, 0)), _BACKOFF_MAX_SECONDS
+    minutes = min(
+        _BACKOFF_BASE_MINUTES * (2 ** max(attempts - 1, 0)),
+        _BACKOFF_MAX_MINUTES,
     )
-    return timedelta(seconds=seconds)
+    return timedelta(minutes=minutes)
 
 
 def process_once(
@@ -51,12 +58,24 @@ def process_once(
         if job is None:
             break
 
+        if job.kind == "password_reset" and job.created_at < moment - _RESET_JOB_TTL:
+            job.status = "done"
+            job.last_error = None
+            try:
+                session.commit()
+            except Exception:
+                session.rollback()
+                raise
+            processed += 1
+            continue
+
         job.attempts += 1
         handler = handlers().get(job.kind)
         try:
             if handler is None:
                 raise LookupError(f"no handler registered for kind {job.kind!r}")
-            handler(dict(job.payload))
+            with session.begin_nested():
+                handler(session, dict(job.payload))
         except Exception as exc:  # noqa: BLE001 - any handler failure is retryable
             job.last_error = f"{type(exc).__name__}: {exc}"[:1000]
             if job.attempts >= MAX_ATTEMPTS:
@@ -91,11 +110,24 @@ def process_once(
     return processed
 
 
+def cleanup_expired_rows(session: Session, *, now: datetime | None = None) -> None:
+    moment = now if now is not None else utcnow()
+    session.execute(
+        delete(LoginThrottle).where(
+            LoginThrottle.window_started_at <= moment - THROTTLE_WINDOW,
+            (LoginThrottle.locked_until.is_(None))
+            | (LoginThrottle.locked_until <= moment),
+        )
+    )
+    session.execute(delete(UserSession).where(UserSession.expires_at <= moment))
+
+
 def run_forever(interval: float = POLL_INTERVAL_SECONDS) -> None:
     logger.info(
         "outbox worker started",
         extra={"context": {"interval_seconds": interval}},
     )
+    next_cleanup = time.monotonic() + CLEANUP_INTERVAL_SECONDS
     try:
         while True:
             with SessionLocal() as session:
@@ -110,6 +142,14 @@ def run_forever(interval: float = POLL_INTERVAL_SECONDS) -> None:
                             "outbox batch processed",
                             extra={"context": {"processed": processed}},
                         )
+                if time.monotonic() >= next_cleanup:
+                    try:
+                        cleanup_expired_rows(session)
+                        session.commit()
+                    except Exception:
+                        session.rollback()
+                        logger.exception("worker cleanup failed")
+                    next_cleanup = time.monotonic() + CLEANUP_INTERVAL_SECONDS
             time.sleep(interval)
     except KeyboardInterrupt:
         logger.info("outbox worker stopped")

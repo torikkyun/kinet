@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import delete, select, text, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -28,7 +28,6 @@ from src.modules.identity.models import (
     UserSession,
 )
 from src.modules.identity.rules import (
-    RESET_REQUEST_COOLDOWN,
     SESSION_TTL,
     THROTTLE_LOCK,
     THROTTLE_MAX_FAILURES,
@@ -199,11 +198,27 @@ def _reset_throttle(row: LoginThrottle, now: datetime) -> None:
 def login(session: Session, payload: LoginRequest) -> LoginResult:
     email = normalize_email(payload.email)
     now = utcnow()
+    ip = _request_ip()
     throttle = _lock_throttle(session, email, now)
 
     if throttle.locked_until is not None and throttle.locked_until > now:
         # No password check and no audit while locked (spec M1 3.5).
         return LoginFailure(ErrorCode.LOGIN_THROTTLED)
+
+    if ip != UNKNOWN_IP:
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:ip, 0))"),
+            {"ip": ip},
+        )
+        ip_failures = session.scalar(
+            select(func.coalesce(func.sum(LoginThrottle.failed_count), 0)).where(
+                LoginThrottle.ip == ip,
+                LoginThrottle.window_started_at > now - THROTTLE_WINDOW,
+            )
+        )
+        if ip_failures >= 100:
+            return LoginFailure(ErrorCode.LOGIN_THROTTLED)
+
     if (
         throttle.locked_until is not None
         or now - throttle.window_started_at >= THROTTLE_WINDOW
@@ -246,35 +261,9 @@ def login(session: Session, payload: LoginRequest) -> LoginResult:
 
 
 def request_password_reset(session: Session, payload: ForgotPasswordRequest) -> None:
-    """Queue one reset email for an active user, at most once per five minutes.
-
-    Always returns normally: the caller answers 204 whether or not the email
-    exists or is throttled (spec M1 3.1, P3).
-    """
+    """Queue the same normalized-email job regardless of account existence."""
     email = normalize_email(payload.email)
-    user = session.scalars(
-        select(AppUser).where(AppUser.email == email).with_for_update()
-    ).first()
-    if user is None or user.status != "active":
-        return
-
-    now = utcnow()
-    recent = session.scalars(
-        select(PasswordResetToken.id)
-        .where(
-            PasswordResetToken.user_id == user.id,
-            PasswordResetToken.created_at > now - RESET_REQUEST_COOLDOWN,
-        )
-        .limit(1)
-    ).first()
-    if recent is not None:
-        return
-
-    # K3: the row starts without a hash or expiry; the worker creates the token
-    # and the outbox payload carries only the row id.
-    reset = PasswordResetToken(user_id=user.id, created_at=now)
-    session.add(reset)
-    outbox.enqueue(session, "password_reset", {"reset_id": str(reset.id)})
+    outbox.enqueue(session, "password_reset", {"email": email})
 
 
 def reset_password(session: Session, payload: ResetPasswordRequest) -> None:
