@@ -73,6 +73,14 @@ MATRIX_CASES = (
     ),
     MatrixCase(
         "project",
+        "read",
+        "workspace",
+        "GET",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}",
+        200,
+    ),
+    MatrixCase(
+        "project",
         "update",
         "project",
         "PATCH",
@@ -84,8 +92,29 @@ MATRIX_CASES = (
     ),
     MatrixCase(
         "project",
+        "update",
+        "workspace",
+        "PATCH",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}",
+        200,
+        {"name": "Updated project"},
+        helpers=(("project", "read"),),
+        denied_helpers=(("project", "read"),),
+    ),
+    MatrixCase(
+        "project",
         "delete",
         "project",
+        "POST",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/archive",
+        501,
+        helpers=(("project", "read"),),
+        denied_helpers=(("project", "read"),),
+    ),
+    MatrixCase(
+        "project",
+        "delete",
+        "workspace",
         "POST",
         "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/archive",
         501,
@@ -151,6 +180,16 @@ MATRIX_CASES = (
     ),
     MatrixCase(
         "member",
+        "read",
+        "workspace",
+        "GET",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/members",
+        200,
+        helpers=(("project", "read"),),
+        denied_helpers=(("project", "read"),),
+    ),
+    MatrixCase(
+        "member",
         "update",
         "project",
         "PUT",
@@ -162,8 +201,29 @@ MATRIX_CASES = (
     ),
     MatrixCase(
         "member",
+        "update",
+        "workspace",
+        "PUT",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/members/{user_id}",
+        200,
+        {"role_id": "__target_role__"},
+        helpers=(("member", "read"), ("project", "read")),
+        denied_helpers=(("member", "read"), ("project", "read")),
+    ),
+    MatrixCase(
+        "member",
         "delete",
         "project",
+        "DELETE",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/members/{user_id}",
+        204,
+        helpers=(("member", "read"), ("project", "read")),
+        denied_helpers=(("member", "read"), ("project", "read")),
+    ),
+    MatrixCase(
+        "member",
+        "delete",
+        "workspace",
         "DELETE",
         "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/members/{user_id}",
         204,
@@ -310,7 +370,7 @@ def _world(session, case, positive_grants, denied_grants):
     session.flush()
     session.add(WorkspaceMembership(user_id=target.id, workspace_id=workspace.id))
     session.flush()
-    if case.scope == "project":
+    if "projects/{project_key}/members" in case.path:
         session.add(
             ProjectMembership(
                 user_id=target.id,
@@ -320,6 +380,7 @@ def _world(session, case, positive_grants, denied_grants):
             )
         )
 
+    audit_request_id = f"matrix-{suffix}"
     if (case.resource, case.action) == ("audit_log", "read"):
         session.add(
             AuditLog(
@@ -329,7 +390,7 @@ def _world(session, case, positive_grants, denied_grants):
                 resource_type="workspace",
                 action="update",
                 changes={},
-                request_id=f"matrix-{suffix}",
+                request_id=audit_request_id,
             )
         )
 
@@ -341,6 +402,7 @@ def _world(session, case, positive_grants, denied_grants):
         target_role,
         positive_token,
         denied_token,
+        audit_request_id,
     )
 
 
@@ -387,7 +449,13 @@ def test_seeded_catalog_permission_matrix(client, db_session):
                 for route in routes
                 if route.path == case.path and case.method in (route.methods or set())
             ]
-            assert len(matches) == 1, (resource, action, case.scope)
+            assert len(matches) == 1, (
+                resource,
+                action,
+                case.scope,
+                case.method,
+                case.path,
+            )
             if resource == "audit_log":
                 assert any(
                     rule.kind == "workspace_member"
@@ -413,6 +481,7 @@ def test_seeded_catalog_permission_matrix(client, db_session):
                 target_role,
                 positive_token,
                 denied_token,
+                audit_request_id,
             ) = world
 
             positive = _matrix_request(
@@ -429,8 +498,14 @@ def test_seeded_catalog_permission_matrix(client, db_session):
                 resource,
                 action,
                 case.scope,
+                case.method,
+                case.path,
                 positive.text,
             )
+            if (resource, action) == ("audit_log", "read"):
+                assert [item["request_id"] for item in positive.json()["items"]] == [
+                    audit_request_id
+                ], (case.method, case.path, positive.text)
 
             denied = _matrix_request(
                 client,
@@ -449,5 +524,7 @@ def test_seeded_catalog_permission_matrix(client, db_session):
                 resource,
                 action,
                 case.scope,
+                case.method,
+                case.path,
                 denied.text,
             )
