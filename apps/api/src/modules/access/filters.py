@@ -99,6 +99,22 @@ def _effective_project_grant_exists(
     )
 
 
+def _audit_projects(actor: Actor, workspace_id: UUID):
+    return (
+        select(Project.id)
+        .correlate_except(Project)
+        .where(
+            Project.workspace_id == workspace_id,
+            _effective_project_grant_exists(
+                Project.id, Project.workspace_id, actor.id, "audit_log", "read"
+            ),
+            _effective_project_grant_exists(
+                Project.id, Project.workspace_id, actor.id, "project", "read"
+            ),
+        )
+    )
+
+
 def visible_workspaces(actor: Actor) -> ColumnElement[bool]:
     """Membership, including a member with an empty role (spec M1 3.2, K5)."""
     if actor.is_godmode:
@@ -149,22 +165,7 @@ def visible_audit(
     workspace_read = _workspace_grant_exists(
         workspace_id, actor.id, "audit_log", "read"
     )
-    project_audit = and_(
-        _effective_project_grant_exists(
-            AuditLog.project_id,
-            AuditLog.workspace_id,
-            actor.id,
-            "audit_log",
-            "read",
-        ),
-        _effective_project_grant_exists(
-            AuditLog.project_id,
-            AuditLog.workspace_id,
-            actor.id,
-            "project",
-            "read",
-        ),
-    )
+    project_audit = AuditLog.project_id.in_(_audit_projects(actor, workspace_id))
     return and_(
         AuditLog.workspace_id == workspace_id,
         or_(
@@ -180,26 +181,5 @@ def has_visible_audit_access(actor: Actor, workspace_id: UUID) -> ColumnElement[
         return true()
     return or_(
         _workspace_grant_exists(workspace_id, actor.id, "audit_log", "read"),
-        exists(
-            select(1)
-            .select_from(Project)
-            .correlate_except(Project)
-            .where(
-                Project.workspace_id == workspace_id,
-                _effective_project_grant_exists(
-                    Project.id,
-                    Project.workspace_id,
-                    actor.id,
-                    "audit_log",
-                    "read",
-                ),
-                _effective_project_grant_exists(
-                    Project.id,
-                    Project.workspace_id,
-                    actor.id,
-                    "project",
-                    "read",
-                ),
-            )
-        ),
+        exists(_audit_projects(actor, workspace_id)),
     )
