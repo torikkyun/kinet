@@ -14,11 +14,15 @@ const statusVariants: Record<
   disabled: "destructive",
 }
 
-function formatDateTime(value: string | null | undefined, locale: string): string | null {
+export function formatLocalDate(value: string | null | undefined): string | null {
   if (!value) return null
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return null
-  return new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" }).format(date)
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-")
 }
 
 export function MemberStatus({ member }: { member: WorkspaceMember }) {
@@ -52,11 +56,11 @@ export function MemberEmailStatus({
   error?: unknown
   onResend?: () => void
 }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   if (member.status !== "invited" || (!member.invite && !member.can.resend_invite)) return null
 
-  const sentAt = formatDateTime(member.invite?.sent_at, i18n.language)
-  const expiresAt = formatDateTime(member.invite?.expires_at, i18n.language)
+  const sentAt = formatLocalDate(member.invite?.sent_at)
+  const expiresAt = formatLocalDate(member.invite?.expires_at)
   const canResend = member.can.resend_invite
   const canResendNow = canResend && member.invite?.status !== "sending"
 
