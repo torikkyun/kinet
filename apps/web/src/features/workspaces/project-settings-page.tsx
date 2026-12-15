@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import { useTranslation } from "react-i18next"
 
 import { ApiError } from "@/api/client"
@@ -39,10 +39,24 @@ export function ProjectSettingsPage({
   const [values, setValues] = useState<ProjectFormValues | null>(() =>
     project ? projectFormValues(project) : null,
   )
+  const baselineProject = useRef(project)
+  const previousUpdatedAt = useRef(project?.updated_at)
 
   useEffect(() => {
-    if (project) setValues(projectFormValues(project))
-  }, [project])
+    if (!project || previousUpdatedAt.current === project.updated_at) return
+    previousUpdatedAt.current = project.updated_at
+
+    if (
+      values &&
+      baselineProject.current &&
+      Object.keys(projectUpdateFromForm(baselineProject.current, values)).length > 0
+    ) {
+      return
+    }
+
+    baselineProject.current = project
+    setValues(projectFormValues(project))
+  }, [project, values])
 
   if (!workspace) return <NotFound />
   if (projectQuery.error instanceof ApiError && projectQuery.error.status === 404) {
@@ -78,7 +92,9 @@ export function ProjectSettingsPage({
     if (!hasChanges) return
     updateProject.reset()
     try {
-      await updateProject.mutateAsync(changes)
+      const updatedProject = await updateProject.mutateAsync(changes)
+      baselineProject.current = updatedProject
+      setValues(projectFormValues(updatedProject))
     } catch {
       // The mutation error stays visible beside the field or in the form.
     }
