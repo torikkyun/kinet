@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 
 import { ApiError } from "@/api/client"
 import { Button } from "@/components/ui/button"
+import { PasswordInput } from "@/components/password-input"
 import {
   Field,
   FieldDescription,
@@ -11,7 +12,6 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password"
 import { AuthCard } from "@/features/auth/components/auth-card"
 import { ErrorAlert } from "@/components/error-alert"
@@ -79,15 +79,14 @@ export function ResetPage() {
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="password">{t("reset.password")}</FieldLabel>
-            <Input
+            <PasswordInput
               id="password"
-              type="password"
               autoComplete="new-password"
               minLength={PASSWORD_MIN_LENGTH}
               maxLength={PASSWORD_MAX_LENGTH}
               value={password}
-              onChange={(event) => {
-                setPassword(event.target.value)
+              onValueChange={(value) => {
+                setPassword(value)
                 setFormError(null)
                 resetPassword.reset()
               }}
@@ -97,16 +96,15 @@ export function ResetPage() {
           </Field>
           <Field data-invalid={formError ? true : undefined}>
             <FieldLabel htmlFor="confirm">{t("reset.confirm")}</FieldLabel>
-            <Input
+            <PasswordInput
               id="confirm"
               ref={confirmRef}
-              type="password"
               autoComplete="new-password"
               minLength={PASSWORD_MIN_LENGTH}
               maxLength={PASSWORD_MAX_LENGTH}
               value={confirm}
-              onChange={(event) => {
-                setConfirm(event.target.value)
+              onValueChange={(value) => {
+                setConfirm(value)
                 setFormError(null)
                 resetPassword.reset()
               }}

@@ -40,6 +40,7 @@
   "common": {
     "close": "Đóng",
     "retry": "Thử lại",
+    "togglePasswordVisibility": "Hiện hoặc ẩn mật khẩu",
     "saving": "Đang lưu…",
     "removing": "Đang gỡ…"
   },

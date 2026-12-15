@@ -40,6 +40,7 @@
   "common": {
     "close": "Close",
     "retry": "Try again",
+    "togglePasswordVisibility": "Show or hide password",
     "saving": "Saving…",
     "removing": "Removing…"
   },

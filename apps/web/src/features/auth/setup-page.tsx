@@ -7,6 +7,7 @@ import { ApiError } from "@/api/client"
 import { getApiFieldErrors } from "@/api/field-errors"
 import { queryKeys } from "@/api/query-keys"
 import { Button } from "@/components/ui/button"
+import { PasswordInput } from "@/components/password-input"
 import {
   Field,
   FieldDescription,
@@ -150,16 +151,15 @@ export function SetupPage() {
           </Field>
           <Field data-invalid={hasFieldError("password") || undefined}>
             <FieldLabel htmlFor="password">{t("setup.password")}</FieldLabel>
-            <Input
+            <PasswordInput
               id="password"
               name="password"
-              type="password"
               autoComplete="new-password"
               minLength={PASSWORD_MIN_LENGTH}
               maxLength={PASSWORD_MAX_LENGTH}
               value={password}
-              onChange={(event) => {
-                setPassword(event.target.value)
+              onValueChange={(value) => {
+                setPassword(value)
                 createSetup.reset()
               }}
               aria-invalid={hasFieldError("password") || undefined}

@@ -13,7 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+import { PasswordInput } from "@/components/password-input"
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password"
 import { ErrorAlert } from "@/components/error-alert"
 import { useChangePassword } from "@/features/account/hooks/use-change-password"
@@ -86,14 +86,13 @@ export function PasswordForm({ email }: { email: string }) {
           <FieldGroup>
             <Field data-invalid={invalidCurrentPassword || undefined}>
               <FieldLabel htmlFor="current-password">{t("account.currentPassword")}</FieldLabel>
-              <Input
+              <PasswordInput
                 id="current-password"
                 ref={currentRef}
-                type="password"
                 autoComplete="current-password"
                 value={currentPassword}
-                onChange={(event) => {
-                  setCurrentPassword(event.target.value)
+                onValueChange={(value) => {
+                  setCurrentPassword(value)
                   changePassword.reset()
                 }}
                 aria-invalid={invalidCurrentPassword || undefined}
@@ -105,15 +104,14 @@ export function PasswordForm({ email }: { email: string }) {
             </Field>
             <Field>
               <FieldLabel htmlFor="new-password">{t("account.newPassword")}</FieldLabel>
-              <Input
+              <PasswordInput
                 id="new-password"
-                type="password"
                 autoComplete="new-password"
                 minLength={PASSWORD_MIN_LENGTH}
                 maxLength={PASSWORD_MAX_LENGTH}
                 value={newPassword}
-                onChange={(event) => {
-                  setNewPassword(event.target.value)
+                onValueChange={(value) => {
+                  setNewPassword(value)
                   setFormError(null)
                   changePassword.reset()
                 }}
@@ -123,16 +121,15 @@ export function PasswordForm({ email }: { email: string }) {
             </Field>
             <Field data-invalid={formError ? true : undefined}>
               <FieldLabel htmlFor="confirm-password">{t("account.confirmPassword")}</FieldLabel>
-              <Input
+              <PasswordInput
                 id="confirm-password"
                 ref={confirmRef}
-                type="password"
                 autoComplete="new-password"
                 minLength={PASSWORD_MIN_LENGTH}
                 maxLength={PASSWORD_MAX_LENGTH}
                 value={confirmPassword}
-                onChange={(event) => {
-                  setConfirmPassword(event.target.value)
+                onValueChange={(value) => {
+                  setConfirmPassword(value)
                   setFormError(null)
                   changePassword.reset()
                 }}
