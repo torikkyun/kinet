@@ -231,6 +231,7 @@
     "inviteDescription": "Email chưa có tài khoản sẽ nhận link kích hoạt. Email đã có tài khoản được thêm ngay.",
     "smtpTitle": "Chưa gửi được lời mời",
     "smtpGodmodeHint": "SMTP chưa được cấu hình. Vào Godmode, mục Email và mẫu thư để cấu hình rồi thử lại.",
+    "smtpGodmodeLink": "Mở Godmode · Email và mẫu thư",
     "smtpMemberHint": "SMTP chưa được cấu hình. Nhờ Godmode cấu hình email rồi thử lại.",
     "inviteNotImplemented": "API gửi lời mời chưa được triển khai. Thông tin đã nhập được giữ lại; hãy thử lại sau.",
     "inviting": "Đang mời…",

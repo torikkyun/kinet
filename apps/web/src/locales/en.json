@@ -231,6 +231,7 @@
     "inviteDescription": "People without an account receive an activation link. Existing accounts are added immediately.",
     "smtpTitle": "Invitation could not be sent",
     "smtpGodmodeHint": "SMTP is not configured. Open Godmode → Email and templates to configure it, then try again.",
+    "smtpGodmodeLink": "Open Godmode · Email and templates",
     "smtpMemberHint": "SMTP is not configured. Ask a godmode to configure email, then try again.",
     "inviteNotImplemented": "The invitation API is not implemented yet. Your entries are preserved; try again later.",
     "inviting": "Inviting…",

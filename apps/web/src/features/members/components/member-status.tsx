@@ -1,5 +1,7 @@
+import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
+import { ApiError } from "@/api/client"
 import type { WorkspaceMember } from "@/api/endpoints/members"
 import { ErrorAlert } from "@/components/error-alert"
 import { Badge } from "@/components/ui/badge"
@@ -47,12 +49,14 @@ export function MemberEmailStatus({
   member,
   showResend = false,
   isPending = false,
+  isGodmode = false,
   error,
   onResend,
 }: {
   member: WorkspaceMember
   showResend?: boolean
   isPending?: boolean
+  isGodmode?: boolean
   error?: unknown
   onResend?: () => void
 }) {
@@ -63,6 +67,9 @@ export function MemberEmailStatus({
   const expiresAt = formatLocalDate(member.invite?.expires_at)
   const canResend = member.can.resend_invite
   const canResendNow = canResend && member.invite?.status !== "sending"
+  const smtpNotConfigured = error instanceof ApiError && error.code === "SMTP_NOT_CONFIGURED"
+  const showGodmodeEmailLink =
+    isGodmode && (member.invite?.status === "failed" || smtpNotConfigured)
 
   return (
     <div className="flex flex-col items-start gap-1">
@@ -86,6 +93,11 @@ export function MemberEmailStatus({
         </Button>
       )}
       {error != null && <ErrorAlert error={error} />}
+      {showGodmodeEmailLink && (
+        <Button size="sm" variant="link" render={<Link to="/god/email" />}>
+          {t("members.smtpGodmodeLink")}
+        </Button>
+      )}
     </div>
   )
 }

@@ -419,6 +419,7 @@ export function MemberDetailSheet({
                   member={member}
                   showResend
                   isPending={resendPending}
+                  isGodmode={me.data?.is_godmode}
                   error={currentInviteError}
                   onResend={() => onResend(member.user_id)}
                 />
