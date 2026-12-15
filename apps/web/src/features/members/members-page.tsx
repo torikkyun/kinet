@@ -305,7 +305,7 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
   if (!workspaces.data) {
     if (workspaces.isError) {
       return (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col items-start gap-3">
           <ErrorAlert error={workspaces.error} />
           <Button variant="outline" onClick={() => void workspaces.refetch()}>
             {t("common.retry")}
@@ -319,7 +319,7 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
   if (isNotFound(members.error) || isNotFound(projectsQuery.error)) return <NotFound />
   if (!members.data && members.isError) {
     return (
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col items-start gap-3">
         <ErrorAlert error={members.error} />
         <Button variant="outline" onClick={() => void members.refetch()}>
           {t("common.retry")}
