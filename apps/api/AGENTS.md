@@ -16,6 +16,7 @@ make contract              # sinh docs/openapi.json + apps/web/src/api/schema.ge
 make migration-new message="..."
 make migration-up
 make seed                  # dữ liệu nền (catalog, template mặc định); idempotent
+make seed-demo             # dữ liệu mẫu để xem UI dev; chỉ dùng với PUBLIC_URL HTTP và COOKIE_SECURE=false
 ```
 
 ## Stack
