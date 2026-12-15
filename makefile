@@ -1,4 +1,4 @@
-.PHONY: docker-dev docker-down docker-test-down psql migration-new migration-up migration-current migration-history migration-down seed test lint fmt worker-logs web-lint web-typecheck web-test web-build contract contract-check prod-up prod-down
+.PHONY: docker-dev docker-down docker-test-down psql migration-new migration-up migration-current migration-history migration-down seed seed-demo test lint fmt worker-logs web-lint web-typecheck web-test web-build contract contract-check prod-up prod-down
 
 COMPOSE_DEV := docker compose -f docker/compose.dev.yml
 COMPOSE_TEST := docker compose -f docker/compose.test.yml
@@ -29,6 +29,8 @@ migration-down:
 
 seed:
 	$(COMPOSE_DEV) exec api-dev $(PY) -m src.infra.db.seed
+seed-demo:
+	$(COMPOSE_DEV) exec api-dev $(PY) -m src.infra.db.seed_demo
 
 worker-logs:
 	$(COMPOSE_DEV) logs -f worker-dev
