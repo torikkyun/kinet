@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { useTranslation } from "react-i18next"
+import { DateInput } from "@ui-sdk/react/date-input"
 
 import { ApiError } from "@/api/client"
 import { getApiFieldErrors } from "@/api/field-errors"
@@ -24,6 +25,9 @@ import { useProject, useUpdateProject } from "@/hooks/use-projects"
 import { projectFormValues, projectUpdateFromForm, type ProjectFormValues } from "./project-form"
 import { ProjectMembers } from "./project-members"
 
+const dateInputClassName =
+  "flex h-8 w-full min-w-0 items-center rounded-lg border border-input bg-transparent px-2.5 py-1 text-base text-foreground transition-colors outline-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-[disabled]:pointer-events-none data-[disabled]:cursor-not-allowed data-[disabled]:bg-input/50 data-[disabled]:opacity-50 data-[invalid]:border-destructive data-[invalid]:ring-3 data-[invalid]:ring-destructive/20 md:text-sm dark:bg-input/30 dark:data-[disabled]:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 dark:data-[invalid]:border-destructive/50 dark:data-[invalid]:ring-destructive/40"
+
 export function ProjectSettingsPage({
   workspaceSlug,
   projectKey,
@@ -31,7 +35,7 @@ export function ProjectSettingsPage({
   workspaceSlug: string
   projectKey: string
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { workspace } = useCurrentWorkspace()
   const projectQuery = useProject(workspaceSlug, projectKey, !!workspace)
   const updateProject = useUpdateProject(workspaceSlug, projectKey)
@@ -167,14 +171,15 @@ export function ProjectSettingsPage({
                   <FieldLabel htmlFor="project-settings-start-date">
                     {t("projects.startDate")}
                   </FieldLabel>
-                  <Input
+                  <DateInput
                     id="project-settings-start-date"
                     name="start_date"
-                    type="date"
-                    value={values.start_date}
+                    locale={i18n.language.startsWith("en") ? "en-US" : "vi-VN"}
+                    className={dateInputClassName}
+                    value={values.start_date || null}
                     aria-invalid={fieldErrors.has("start_date") || undefined}
-                    onChange={(event) => {
-                      setValues({ ...values, start_date: event.target.value })
+                    onValueChange={(start_date) => {
+                      setValues({ ...values, start_date: start_date ?? "" })
                       updateProject.reset()
                     }}
                     disabled={!canUpdate}
@@ -187,14 +192,15 @@ export function ProjectSettingsPage({
                   <FieldLabel htmlFor="project-settings-target-date">
                     {t("projects.targetDate")}
                   </FieldLabel>
-                  <Input
+                  <DateInput
                     id="project-settings-target-date"
                     name="target_date"
-                    type="date"
-                    value={values.target_date}
+                    locale={i18n.language.startsWith("en") ? "en-US" : "vi-VN"}
+                    className={dateInputClassName}
+                    value={values.target_date || null}
                     aria-invalid={fieldErrors.has("target_date") || undefined}
-                    onChange={(event) => {
-                      setValues({ ...values, target_date: event.target.value })
+                    onValueChange={(target_date) => {
+                      setValues({ ...values, target_date: target_date ?? "" })
                       updateProject.reset()
                     }}
                     disabled={!canUpdate}
