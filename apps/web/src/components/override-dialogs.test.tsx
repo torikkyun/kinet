@@ -77,7 +77,7 @@ const member: MemberProjectRead &
 
 describe("shared override dialogs (S6)", () => {
   beforeEach(() => {
-    i18n.changeLanguage("en");
+    i18n.changeLanguage("vi")
   });
 
   it("renders the shared role override form", () => {
@@ -103,6 +103,7 @@ describe("shared override dialogs (S6)", () => {
         }),
       ),
     ).toBeTruthy();
+    expect(screen.getByRole("button", { name: i18n.t("common.close") })).toBeTruthy()
   });
 
   it("renders the shared removal confirmation with a workspace fallback", () => {

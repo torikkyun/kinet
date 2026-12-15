@@ -38,6 +38,7 @@
     "dark": "Dark"
   },
   "common": {
+    "close": "Close",
     "retry": "Try again",
     "saving": "Saving…",
     "removing": "Removing…"

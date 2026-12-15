@@ -93,6 +93,7 @@ describe("MemberInviteDialog override validation", () => {
     )
 
     expect(screen.getByLabelText("Ngôn ngữ email").textContent).toContain("Tiếng Việt")
+    expect(screen.getByRole("button", { name: i18n.t("common.close") })).toBeTruthy()
   })
 
   it("shows a success toast after an invitation succeeds", async () => {

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { XIcon } from "lucide-react"
 
 import { ApiError } from "@/api/client";
 import type {
@@ -14,6 +15,7 @@ import { NotFound } from "@/components/not-found";
 import { RoleSelect } from "@/components/role-select";
 import { Button } from "@/components/ui/button";
 import {
+  DialogClose,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -93,7 +95,19 @@ export function OverrideDialog({
         if (!open && !update.isPending) onClose();
       }}
     >
-      <DialogContent>
+      <DialogContent showCloseButton={false}>
+        <DialogClose
+          render={
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              className="absolute top-2 right-2"
+              aria-label={t("common.close")}
+            />
+          }
+        >
+          <XIcon />
+        </DialogClose>
         <form onSubmit={submit} className="contents">
           <DialogHeader>
             <DialogTitle>
@@ -246,7 +260,19 @@ export function RemoveOverrideDialog({
         if (!open && !remove.isPending) onClose();
       }}
     >
-      <DialogContent>
+      <DialogContent showCloseButton={false}>
+        <DialogClose
+          render={
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              className="absolute top-2 right-2"
+              aria-label={t("common.close")}
+            />
+          }
+        >
+          <XIcon />
+        </DialogClose>
         <DialogHeader>
           <DialogTitle>
             {t("members.removeOverrideTitle", {

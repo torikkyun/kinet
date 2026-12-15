@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import { XIcon } from "lucide-react"
 
 import type { MemberProjectRead, WorkspaceMember } from "@/api/endpoints/members"
 import type { AssignableRole, Project } from "@/api/endpoints/projects"
@@ -24,6 +25,7 @@ import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -177,7 +179,19 @@ export function MemberDetailSheet({
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-full sm:max-w-lg">
+      <SheetContent className="w-full sm:max-w-lg" showCloseButton={false}>
+        <SheetClose
+          render={
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              className="absolute top-3 right-3"
+              aria-label={t("common.close")}
+            />
+          }
+        >
+          <XIcon />
+        </SheetClose>
         <SheetHeader className="pr-12">
           <SheetTitle className="sr-only">{member.name || member.email}</SheetTitle>
           <SheetDescription className="sr-only">

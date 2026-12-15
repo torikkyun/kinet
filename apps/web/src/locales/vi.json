@@ -38,6 +38,7 @@
     "dark": "Tối"
   },
   "common": {
+    "close": "Đóng",
     "retry": "Thử lại",
     "saving": "Đang lưu…",
     "removing": "Đang gỡ…"

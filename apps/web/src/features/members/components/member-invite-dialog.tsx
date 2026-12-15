@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from "react"
 import { Link } from "@tanstack/react-router"
-import { SendIcon } from "lucide-react"
+import { SendIcon, XIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -13,6 +13,7 @@ import { RoleSelect } from "@/components/role-select"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
+  DialogClose,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -169,7 +170,22 @@ export function MemberInviteDialog({
         if (!open && !invite.isPending) onClose()
       }}
     >
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+      <DialogContent
+        className="max-h-[90svh] overflow-y-auto sm:max-w-lg"
+        showCloseButton={false}
+      >
+        <DialogClose
+          render={
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              className="absolute top-2 right-2"
+              aria-label={t("common.close")}
+            />
+          }
+        >
+          <XIcon />
+        </DialogClose>
         <form onSubmit={submit} className="contents" noValidate>
           <DialogHeader>
             <DialogTitle>{t("members.inviteTitle", { workspace: workspaceName })}</DialogTitle>
