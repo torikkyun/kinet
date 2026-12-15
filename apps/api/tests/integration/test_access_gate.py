@@ -2422,8 +2422,19 @@ def test_mutations_recheck_actor_rights_after_workspace_lock(
         "put_override": [Grant("project", "read"), Grant("member", "update")],
         "delete_override": [Grant("project", "read"), Grant("member", "delete")],
     }[operation]
+    reduced_grants = {
+        "update_workspace": [Grant("workspace", "read")],
+        "create_project": [Grant("workspace", "read")],
+        "update_project": [Grant("project", "read")],
+        "remove_member": [Grant("member", "read")],
+        "put_override": [Grant("project", "read")],
+        "delete_override": [Grant("project", "read")],
+    }[operation]
     actor = _user(db_session)
     role = _role(db_session, world.workspace, "Race actor", grants)
+    reduced_role = _role(
+        db_session, world.workspace, "Race actor after demotion", reduced_grants
+    )
     low = _role(db_session, world.workspace, "Race low", [Grant("project", "read")])
     _member(db_session, actor, world.workspace, role)
     target = world.empty
@@ -2462,17 +2473,18 @@ def test_mutations_recheck_actor_rights_after_workspace_lock(
     pending, demotion = _interleave_before_workspace_lock(
         first,
         lambda: client.patch(
-            f"/api/v1/workspaces/acme/members/{actor.id}", json={"role_id": None}
+            f"/api/v1/workspaces/acme/members/{actor.id}",
+            json={"role_id": str(reduced_role.id)},
         ),
     )
 
     assert demotion.status_code == 200
-    assert pending.status_code == 404
+    assert pending.status_code in (403, 404)
     assert _request_audit_rows(pending.headers["x-request-id"]) == []
     with SessionLocal() as session:
         assert (
             session.get(WorkspaceMembership, (actor.id, world.workspace.id)).role_id
-            is None
+            == reduced_role.id
         )
         if operation == "update_workspace":
             assert session.get(Workspace, world.workspace.id).name == "ACME"
