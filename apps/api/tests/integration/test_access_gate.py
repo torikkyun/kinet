@@ -2608,6 +2608,69 @@ def test_narrowed_scope_is_rechecked_after_workspace_lock(
 
 
 @pytest.mark.parametrize(
+    "operation", ["update_member", "remove_member", "put_override", "delete_override"]
+)
+def test_member_read_revoked_while_waiting_for_lock(client, db_session, operation):
+    world = _world(db_session)
+    writes = [
+        Grant("project", "read"),
+        Grant("member", "update"),
+        Grant("member", "delete"),
+    ]
+    reader_role = _role(
+        db_session,
+        world.workspace,
+        "Reader writer",
+        [Grant("member", "read"), *writes],
+    )
+    writer_role = _role(db_session, world.workspace, "Writer only", writes)
+    low = _role(db_session, world.workspace, "Low", [Grant("project", "read")])
+    actor = _user(db_session)
+    _member(db_session, actor, world.workspace, reader_role)
+    target = world.empty
+    if operation != "update_member":
+        db_session.get(
+            WorkspaceMembership, (target.id, world.workspace.id)
+        ).role_id = low.id
+        db_session.commit()
+    if operation == "delete_override":
+        _override(db_session, target, world.project, low)
+    token = _token_for(db_session, actor)
+    _login(client, db_session, _user(db_session, is_godmode=True))
+    member_url = f"/api/v1/workspaces/acme/members/{target.id}"
+    project_url = f"/api/v1/workspaces/acme/projects/KIN/members/{target.id}"
+
+    def first(local):
+        local.headers["Cookie"] = f"{SESSION_COOKIE}={token}"
+        if operation == "update_member":
+            return local.patch(member_url, json={"role_id": str(low.id)})
+        if operation == "remove_member":
+            return local.delete(member_url)
+        if operation == "put_override":
+            return local.put(project_url, json={"role_id": str(low.id)})
+        return local.delete(project_url)
+
+    pending, demotion = _interleave_before_workspace_lock(
+        first,
+        lambda: client.patch(
+            f"/api/v1/workspaces/acme/members/{actor.id}",
+            json={"role_id": str(writer_role.id)},
+        ),
+    )
+
+    assert demotion.status_code == 200
+    assert pending.status_code == 404, pending.text
+    assert _request_audit_rows(pending.headers["x-request-id"]) == []
+    with SessionLocal() as session:
+        membership = session.get(WorkspaceMembership, (target.id, world.workspace.id))
+        assert membership.role_id == (None if operation == "update_member" else low.id)
+        override = session.get(ProjectMembership, (target.id, world.project.id))
+        assert (override.role_id if override else None) == (
+            low.id if operation == "delete_override" else None
+        )
+
+
+@pytest.mark.parametrize(
     "operation",
     [
         "update_workspace",
