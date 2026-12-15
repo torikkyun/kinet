@@ -9,7 +9,10 @@ import {
   type MemberInviteInput,
 } from "@/api/endpoints/members"
 import { queryKeys } from "@/api/query-keys"
-import { invalidateMemberAccessQueries } from "@/hooks/use-projects"
+import {
+  invalidateMemberAccessQueries,
+  invalidateMemberAccessQueriesOnNotFound,
+} from "@/hooks/use-projects"
 
 export function useMembers(workspaceSlug: string, enabled = true) {
   return useQuery({
@@ -37,6 +40,8 @@ export function useUpdateMember(workspaceSlug: string) {
       updateMember(workspaceSlug, userId, { role_id: roleId }),
     onSuccess: (member) =>
       invalidateMemberAccessQueries(queryClient, workspaceSlug, member.user_id),
+    onError: (error, { userId }) =>
+      invalidateMemberAccessQueriesOnNotFound(queryClient, workspaceSlug, userId, error),
   })
 }
 
@@ -47,6 +52,8 @@ export function useRemoveMember(workspaceSlug: string) {
     mutationFn: (userId: string) => removeMember(workspaceSlug, userId),
     onSuccess: (_data, userId) =>
       invalidateMemberAccessQueries(queryClient, workspaceSlug, userId),
+    onError: (error, userId) =>
+      invalidateMemberAccessQueriesOnNotFound(queryClient, workspaceSlug, userId, error),
   })
 }
 

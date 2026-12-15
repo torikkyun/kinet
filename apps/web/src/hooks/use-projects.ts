@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { QueryClient } from "@tanstack/react-query"
 
+import { ApiError } from "@/api/client"
 import type { components } from "@/api/schema.gen"
 import {
   createProject,
@@ -58,6 +59,17 @@ export function invalidateMemberAccessQueries(
         ]
       : []),
   ])
+}
+
+export function invalidateMemberAccessQueriesOnNotFound(
+  queryClient: QueryClient,
+  workspaceSlug: string,
+  userId: string,
+  error: unknown,
+) {
+  if (error instanceof ApiError && error.status === 404) {
+    return invalidateMemberAccessQueries(queryClient, workspaceSlug, userId)
+  }
 }
 
 export function useProjects(workspaceSlug: string, enabled = true) {
@@ -129,6 +141,8 @@ export function useUpdateProjectMember(workspaceSlug: string, projectKey: string
       updateProjectMember(workspaceSlug, projectKey, userId, { role_id: roleId }),
     onSuccess: (member) =>
       invalidateMemberAccessQueries(queryClient, workspaceSlug, member.user_id),
+    onError: (error, { userId }) =>
+      invalidateMemberAccessQueriesOnNotFound(queryClient, workspaceSlug, userId, error),
   })
 }
 
@@ -139,5 +153,7 @@ export function useRemoveProjectOverride(workspaceSlug: string, projectKey: stri
     mutationFn: (userId: string) => removeProjectOverride(workspaceSlug, projectKey, userId),
     onSuccess: (_data, userId) =>
       invalidateMemberAccessQueries(queryClient, workspaceSlug, userId),
+    onError: (error, userId) =>
+      invalidateMemberAccessQueriesOnNotFound(queryClient, workspaceSlug, userId, error),
   })
 }
