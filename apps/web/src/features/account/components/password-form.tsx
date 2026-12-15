@@ -73,7 +73,15 @@ export function PasswordForm({ email }: { email: string }) {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit}>
-          <Input type="hidden" name="username" autoComplete="username" value={email} readOnly />
+          <Input
+            type="text"
+            name="username"
+            autoComplete="username"
+            value={email}
+            className="sr-only"
+            tabIndex={-1}
+            readOnly
+          />
           <FieldGroup>
             <Field data-invalid={invalidCurrentPassword || undefined}>
               <FieldLabel htmlFor="current-password">{t("account.currentPassword")}</FieldLabel>
