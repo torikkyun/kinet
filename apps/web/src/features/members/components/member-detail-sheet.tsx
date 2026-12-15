@@ -42,7 +42,7 @@ function projectRoleLabel(
   t: ReturnType<typeof useTranslation>["t"],
 ) {
   if (!memberProject.has_access && !memberProject.is_override) {
-    return <span className="text-muted-foreground">{t("members.noProjectAccess")}</span>
+    return <span className="text-muted-foreground">{t("members.noProjectRole")}</span>
   }
   if (!memberProject.role_name) {
     return <span className="text-muted-foreground">{t("members.noRole")}</span>
@@ -351,11 +351,13 @@ export function MemberDetailSheet({
                           </span>
                           <div className="flex flex-wrap items-center gap-2">
                             {projectRoleLabel(projectMember, t)}
-                            <span className="text-xs text-muted-foreground">
-                              {projectMember.is_override
-                                ? t("members.projectOverride")
-                                : t("members.workspaceRole")}
-                            </span>
+                            {(projectMember.has_access || projectMember.is_override) && (
+                              <span className="text-xs text-muted-foreground">
+                                {projectMember.is_override
+                                  ? t("members.projectOverride")
+                                  : t("members.workspaceRole")}
+                              </span>
+                            )}
                           </div>
                         </div>
                         {canManageProject && (

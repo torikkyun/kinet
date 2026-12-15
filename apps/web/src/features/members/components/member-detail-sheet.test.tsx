@@ -30,6 +30,7 @@ vi.mock("../hooks/use-members", () => ({
 }))
 
 import type { WorkspaceMember } from "@/api/endpoints/members"
+import type { Project } from "@/api/endpoints/projects"
 import type { components } from "@/api/schema.gen"
 import { MemberDetailSheet } from "@/features/members/components/member-detail-sheet"
 import "@/lib/i18n"
@@ -68,6 +69,16 @@ const member: WorkspaceMember = {
   user_id: "member-id",
 }
 
+const project: Project = {
+  can: { archive: false, read_audit: false, read_members: true, update: false, update_members: false },
+  created_at: "2026-01-01T00:00:00Z",
+  id: "project-id",
+  key: "WEB",
+  name: "Web",
+  updated_at: "2026-01-01T00:00:00Z",
+  workspace_id: "workspace-id",
+}
+
 function createWrapper({ children }: PropsWithChildren) {
   return (
     <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
@@ -97,5 +108,44 @@ describe("MemberDetailSheet close button (S7)", () => {
     )
 
     expect(screen.getByRole("button", { name: i18n.t("common.close") })).toBeTruthy()
+  })
+
+  it("labels inaccessible projects as having no project-specific role", () => {
+    i18n.changeLanguage("vi")
+    render(
+      <MemberDetailSheet
+        workspaceSlug="acme"
+        workspace={workspace}
+        projects={[project]}
+        roles={[]}
+        rolesLoading={false}
+        rolesError={null}
+        onRetryRoles={() => {}}
+        member={{
+          ...member,
+          projects: [
+            {
+              can: { delete: false, update: false },
+              has_access: false,
+              is_override: false,
+              project_key: "WEB",
+              project_name: "Web",
+              role_id: null,
+              role_name: null,
+            },
+          ],
+        }}
+        resendPending={false}
+        resendError={null}
+        resendErrorUserId={undefined}
+        onResend={() => {}}
+        onClose={() => {}}
+      />,
+      { wrapper: createWrapper },
+    )
+
+    const projectRow = screen.getByText("WEB").closest("li")
+    expect(projectRow?.textContent).toContain("Chưa có role riêng")
+    expect(projectRow?.textContent).not.toContain("Role workspace")
   })
 })
