@@ -2655,12 +2655,25 @@ def test_role_grant_updates_wait_for_workspace_mutations(client, db_session):
     _login(client, db_session, _user(db_session, is_godmode=True))
     locked = threading.Event()
     release = threading.Event()
-    update_started = threading.Event()
+    second_lock_attempted = threading.Event()
+    locked_connection = None
 
-    def pause_after_lock(_connection, _cursor, statement, _parameters, _context, _many):
+    def pause_after_lock(connection, _cursor, statement, _parameters, _context, _many):
+        nonlocal locked_connection
         if "FOR NO KEY UPDATE" in statement.upper() and not locked.is_set():
+            locked_connection = connection
             locked.set()
             assert release.wait(timeout=15)
+
+    def observe_second_lock(
+        connection, _cursor, statement, _parameters, _context, _many
+    ):
+        if (
+            locked.is_set()
+            and connection is not locked_connection
+            and "FOR NO KEY UPDATE" in statement.upper()
+        ):
+            second_lock_attempted.set()
 
     def assign_role():
         with TestClient(app, headers={"Origin": _ORIGIN}, base_url=_BASE_URL) as local:
@@ -2671,7 +2684,6 @@ def test_role_grant_updates_wait_for_workspace_mutations(client, db_session):
             )
 
     def update_grants():
-        update_started.set()
         return client.put(
             f"/api/v1/workspaces/acme/roles/{actor_role.id}/grants",
             json={
@@ -2683,13 +2695,14 @@ def test_role_grant_updates_wait_for_workspace_mutations(client, db_session):
         )
 
     event.listen(engine, "after_cursor_execute", pause_after_lock)
+    event.listen(engine, "before_cursor_execute", observe_second_lock)
     try:
         with ThreadPoolExecutor(max_workers=2) as executor:
             assignment = executor.submit(assign_role)
             try:
                 assert locked.wait(timeout=15)
                 grant_update = executor.submit(update_grants)
-                assert update_started.wait(timeout=5)
+                assert second_lock_attempted.wait(timeout=5)
                 with pytest.raises(TimeoutError):
                     grant_update.result(timeout=0.2)
             finally:
@@ -2698,6 +2711,7 @@ def test_role_grant_updates_wait_for_workspace_mutations(client, db_session):
             updated = grant_update.result(timeout=15)
     finally:
         event.remove(engine, "after_cursor_execute", pause_after_lock)
+        event.remove(engine, "before_cursor_execute", observe_second_lock)
 
     assert assigned.status_code == 200
     assert updated.status_code == 200
