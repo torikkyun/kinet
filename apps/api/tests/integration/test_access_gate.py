@@ -2406,8 +2406,16 @@ def _token_for(session, user):
     return token
 
 
-@pytest.mark.parametrize("change", [{"is_godmode": False}, {"disabled": True}])
-def test_godmode_revoked_while_waiting_for_workspace_lock(client, db_session, change):
+@pytest.mark.parametrize(
+    "change, expected_status, expected_code",
+    [
+        pytest.param({"is_godmode": False}, 404, "NOT_FOUND", id="godmode-revoked"),
+        pytest.param({"disabled": True}, 401, "UNAUTHENTICATED", id="disabled"),
+    ],
+)
+def test_godmode_revoked_while_waiting_for_workspace_lock(
+    client, db_session, change, expected_status, expected_code
+):
     world = _world(db_session)
     former = _user(db_session, is_godmode=True)
     token = _token_for(db_session, former)
@@ -2425,7 +2433,8 @@ def test_godmode_revoked_while_waiting_for_workspace_lock(client, db_session, ch
     )
 
     assert revoked.status_code == 200
-    assert pending.status_code in (401, 404)
+    assert pending.status_code == expected_status
+    assert pending.json()["error"]["code"] == expected_code
     assert _request_audit_rows(pending.headers["x-request-id"]) == []
     with SessionLocal() as session:
         membership = session.get(
