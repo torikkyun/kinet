@@ -27,7 +27,8 @@ Python 3.14, FastAPI, SQLModel/SQLAlchemy sync, Alembic, PostgreSQL 18, psycopg,
 - Layout `src/modules/<feature>/{models,schemas,router,service,rules}.py`. `rules.py` là luật thuần, không chạm DB.
 - `modules → core`. `core` không import `modules`. Module khác chỉ gọi hàm public trong `service.py`.
   `access`, `audit`, `outbox` không import module nghiệp vụ. `access` chỉ được đọc `models.py` của
-  `identity` và `workspaces` (P6), không import `service.py` của chúng.
+  `identity` và `workspaces` (P6), không import `service.py` của chúng. `instance` được đọc
+  `identity.models` để tra địa chỉ trong email lỗi (P9), không import `identity.service`.
 - Router mỏng: khai báo quyền → gọi service → `response_model`. Không query trong router.
 - **Mọi route khai báo đúng một trong `Public`, `Authenticated`, `WorkspaceMember`,
   `Can(resource, action)`, `Godmode`.** Test meta fail nếu thiếu hoặc khai báo hai loại.

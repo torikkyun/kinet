@@ -42,6 +42,8 @@ apps/api/
 Chiều import của `access`: chỉ đọc `models.py` của `identity` và `workspaces` (P6), không import
 `service.py` của chúng. `identity`, `workspaces` và `instance` dùng `access` (gồm `policy.py`) bình
 thường; mọi đường đổi membership phải đi qua hàm chống leo thang trong `access.policy` (K9).
+`instance` được đọc `identity.models` để lấy địa chỉ email của job lỗi (P9), không import
+`identity.service`.
 
 ## DB
 

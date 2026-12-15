@@ -153,8 +153,8 @@ Audit cấp workspace chỉ yêu cầu `audit_log:read` trên role workspace.
 ## SMTP
 
 - `GET /instance/smtp` trả `null` khi instance chưa cấu hình SMTP.
-- `PUT /instance/smtp`: `password` vắng mặt giữ mật khẩu đã lưu; `password: null` xóa mật khẩu đã lưu.
-  API không bao giờ trả mật khẩu, chỉ `has_password`.
+- `PUT /instance/smtp`: `password` vắng mặt hoặc chuỗi rỗng giữ mật khẩu đã lưu;
+  `password: null` xóa mật khẩu đã lưu. API không bao giờ trả mật khẩu, chỉ `has_password`.
 
 ## Audit
 
