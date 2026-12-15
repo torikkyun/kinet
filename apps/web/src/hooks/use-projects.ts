@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import type { QueryClient } from "@tanstack/react-query"
 
+import type { components } from "@/api/schema.gen"
 import {
   createProject,
   getProject,
@@ -13,6 +15,50 @@ import {
   type ProjectUpdate,
 } from "@/api/endpoints/projects"
 import { queryKeys } from "@/api/query-keys"
+
+export function invalidateMemberAccessQueries(
+  queryClient: QueryClient,
+  workspaceSlug: string,
+  userId: string,
+) {
+  const isSelf =
+    queryClient.getQueryData<components["schemas"]["MeRead"]>(queryKeys.me)?.id === userId
+
+  return Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.workspaceMembers(workspaceSlug),
+      exact: true,
+    }),
+    queryClient.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        queryKey[0] === "workspaces" &&
+        queryKey[1] === workspaceSlug &&
+        queryKey[2] === "projects" &&
+        queryKey[4] === "members",
+    }),
+    queryClient.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        queryKey[0] === "workspaces" &&
+        queryKey[1] === workspaceSlug &&
+        queryKey[2] === "assignable-roles",
+    }),
+    ...(isSelf
+      ? [
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.workspaces,
+            exact: true,
+          }),
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.workspace(workspaceSlug),
+            exact: true,
+          }),
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.projects(workspaceSlug),
+          }),
+        ]
+      : []),
+  ])
+}
 
 export function useProjects(workspaceSlug: string, enabled = true) {
   return useQuery({
@@ -81,8 +127,8 @@ export function useUpdateProjectMember(workspaceSlug: string, projectKey: string
   return useMutation({
     mutationFn: ({ userId, roleId }: { userId: string; roleId: string }) =>
       updateProjectMember(workspaceSlug, projectKey, userId, { role_id: roleId }),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.projectMembers(workspaceSlug, projectKey) }),
+    onSuccess: (member) =>
+      invalidateMemberAccessQueries(queryClient, workspaceSlug, member.user_id),
   })
 }
 
@@ -91,7 +137,7 @@ export function useRemoveProjectOverride(workspaceSlug: string, projectKey: stri
 
   return useMutation({
     mutationFn: (userId: string) => removeProjectOverride(workspaceSlug, projectKey, userId),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.projectMembers(workspaceSlug, projectKey) }),
+    onSuccess: (_data, userId) =>
+      invalidateMemberAccessQueries(queryClient, workspaceSlug, userId),
   })
 }

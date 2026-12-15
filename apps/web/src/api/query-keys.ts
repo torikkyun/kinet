@@ -4,6 +4,7 @@ export const queryKeys = {
   setup: ["setup"] as const,
   workspaces: ["workspaces"] as const,
   workspace: (slug: string) => ["workspaces", slug] as const,
+  workspaceMembers: (slug: string) => ["workspaces", slug, "members"] as const,
   projects: (slug: string) => ["workspaces", slug, "projects"] as const,
   project: (slug: string, key: string) => ["workspaces", slug, "projects", key] as const,
   projectMembers: (slug: string, key: string) =>

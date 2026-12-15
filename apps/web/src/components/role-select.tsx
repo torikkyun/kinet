@@ -8,12 +8,15 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 
+const NULL_ROLE = "__null_role__"
+
 export function RoleSelect({
   id,
   roles,
   value,
   onValueChange,
   placeholder,
+  nullLabel,
   disabled,
   ariaInvalid,
 }: {
@@ -22,16 +25,23 @@ export function RoleSelect({
   value: string | null
   onValueChange: (value: string | null) => void
   placeholder?: string
+  nullLabel?: string
   disabled?: boolean
   ariaInvalid?: boolean
 }) {
   const items = roles.map((role) => ({ value: role.id, label: role.name }))
+  const selectItems = nullLabel
+    ? [{ value: NULL_ROLE, label: nullLabel }, ...items]
+    : items
+  const selectedValue = nullLabel && value === null ? NULL_ROLE : value
 
   return (
     <Select
-      items={items}
-      value={value}
-      onValueChange={onValueChange}
+      items={selectItems}
+      value={selectedValue}
+      onValueChange={(selected) =>
+        onValueChange(selected === NULL_ROLE ? null : selected)
+      }
       disabled={disabled}
     >
       <SelectTrigger
@@ -43,6 +53,7 @@ export function RoleSelect({
       </SelectTrigger>
       <SelectContent>
         <SelectGroup>
+          {nullLabel && <SelectItem value={NULL_ROLE}>{nullLabel}</SelectItem>}
           {items.map((item) => (
             <SelectItem key={item.value} value={item.value}>
               {item.label}

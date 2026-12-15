@@ -1,4 +1,5 @@
 import { api } from "@/api/client"
+import { loadAllPages } from "@/api/cursor"
 import type { components } from "@/api/schema.gen"
 
 export type Project = components["schemas"]["ProjectRead"]
@@ -10,26 +11,6 @@ export type ProjectMemberList = components["schemas"]["ProjectMemberList"]
 export type AssignableRole = components["schemas"]["AssignableRoleRead"]
 export type AssignableRoleList = components["schemas"]["AssignableRoleList"]
 export type OverridePut = components["schemas"]["OverridePut"]
-
-type CursorPage<T> = {
-  items: T[]
-  next_cursor?: string | null
-}
-
-async function loadAllPages<T>(
-  loadPage: (cursor: string | null) => Promise<CursorPage<T>>,
-): Promise<T[]> {
-  const items: T[] = []
-  let cursor: string | null = null
-
-  do {
-    const page = await loadPage(cursor)
-    items.push(...page.items)
-    cursor = page.next_cursor ?? null
-  } while (cursor)
-
-  return items
-}
 
 function listQuery(cursor: string | null, projectKey?: string): string {
   const params = new URLSearchParams({ limit: "200" })
