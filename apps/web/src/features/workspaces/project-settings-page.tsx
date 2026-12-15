@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { useTranslation } from "react-i18next"
-import { DateInput } from "@ui-sdk/react/date-input"
 import {
   Field as SdkField,
   FieldError as SdkFieldError,
@@ -9,6 +8,7 @@ import {
 
 import { ApiError } from "@/api/client"
 import { getApiFieldErrors } from "@/api/field-errors"
+import { DateInput } from "@/components/date-input"
 import { ErrorAlert } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
 import { PageHeader } from "@/components/page-header"
@@ -29,9 +29,6 @@ import { useProject, useUpdateProject } from "@/hooks/use-projects"
 
 import { projectFormValues, projectUpdateFromForm, type ProjectFormValues } from "./project-form"
 import { ProjectMembers } from "./project-members"
-
-const dateInputClassName =
-  "flex h-8 w-full min-w-0 items-center rounded-lg border border-input bg-transparent px-2.5 py-1 text-base text-foreground transition-colors outline-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-[disabled]:pointer-events-none data-[disabled]:cursor-not-allowed data-[disabled]:bg-input/50 data-[disabled]:opacity-50 data-[invalid]:border-destructive data-[invalid]:ring-3 data-[invalid]:ring-destructive/20 md:text-sm dark:bg-input/30 dark:data-[disabled]:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 dark:data-[invalid]:border-destructive/50 dark:data-[invalid]:ring-destructive/40"
 
 export function ProjectSettingsPage({
   workspaceSlug,
@@ -181,7 +178,6 @@ export function ProjectSettingsPage({
                     id="project-settings-start-date"
                     name="start_date"
                     locale={i18n.language.startsWith("en") ? "en-US" : "vi-VN"}
-                    className={dateInputClassName}
                     value={values.start_date || null}
                     aria-invalid={fieldErrors.has("start_date") || undefined}
                     onValueChange={(start_date) => {
@@ -205,7 +201,6 @@ export function ProjectSettingsPage({
                     id="project-settings-target-date"
                     name="target_date"
                     locale={i18n.language.startsWith("en") ? "en-US" : "vi-VN"}
-                    className={dateInputClassName}
                     value={values.target_date || null}
                     aria-invalid={fieldErrors.has("target_date") || undefined}
                     onValueChange={(target_date) => {
