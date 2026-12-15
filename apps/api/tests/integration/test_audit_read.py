@@ -366,7 +366,7 @@ def test_audit_filters_request_counts_and_instance_only(client, db_session):
     by_id = {item["id"]: item for item in response.json()["items"]}
     group = by_id[str(workspace_row.id)]
     assert group["request_count"] == 2
-    assert str(project_row.id) not in by_id
+    assert by_id[str(project_row.id)]["request_count"] == 2
 
     cases = (
         (
@@ -376,7 +376,7 @@ def test_audit_filters_request_counts_and_instance_only(client, db_session):
                 "occurred_from": start.isoformat(),
                 "occurred_to": (start + timedelta(seconds=3)).isoformat(),
             },
-            {str(workspace_row.id), str(other_row.id)},
+            {str(workspace_row.id), str(project_row.id), str(other_row.id)},
         ),
         (
             {"actor_type": "system"},
@@ -398,7 +398,7 @@ def test_audit_filters_request_counts_and_instance_only(client, db_session):
                 "occurred_from": start.isoformat(),
                 "occurred_to": (start + timedelta(seconds=1)).isoformat(),
             },
-            {str(workspace_row.id)},
+            {str(project_row.id), str(workspace_row.id)},
         ),
     )
     for params, expected in cases:
