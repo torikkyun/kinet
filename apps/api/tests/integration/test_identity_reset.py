@@ -14,6 +14,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from sqlalchemy import event, select
 
+from src.core.config import settings
 from src.core.db import SessionLocal, engine
 from src.core.security import generate_token, hash_password, hash_token, verify_password
 from src.core.time import utcnow
@@ -282,15 +283,20 @@ def test_reset_job_older_than_one_hour_is_dropped(client):
     assert _rows(PasswordResetToken) == []
 
 
-def test_real_worker_process_sends_reset_email_and_link_resets_password(client):
-    user_id = _create_user("worker-mailpit@example.com", password=PASSWORD)
+def test_real_worker_process_sends_reset_email_in_both_locales_and_links_work(client):
+    recipients = ("worker-mailpit-vi@example.com", "worker-mailpit-en@example.com")
+    user_ids = {
+        "vi": _create_user(recipients[0], password=PASSWORD, locale="vi"),
+        "en": _create_user(recipients[1], password=PASSWORD, locale="en"),
+    }
     _configure_smtp()
-    request = client.post(
-        "/api/v1/auth/forgot-password",
-        json={"email": "WORKER-MAILPIT@example.com"},
-    )
-    assert request.status_code == 204
-    job_id = _rows(Outbox)[0].id
+    for recipient in recipients:
+        request = client.post(
+            "/api/v1/auth/forgot-password",
+            json={"email": recipient.upper()},
+        )
+        assert request.status_code == 204
+    job_ids = {job.id for job in _rows(Outbox)}
 
     api_root = Path(__file__).resolve().parents[2]
     worker = subprocess.Popen(
@@ -300,33 +306,33 @@ def test_real_worker_process_sends_reset_email_and_link_resets_password(client):
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
-    message_body = ""
+    details = {}
     try:
         deadline = time.monotonic() + 25
         while time.monotonic() < deadline:
             if worker.poll() is not None:
                 raise AssertionError("python -m src.worker exited unexpectedly")
             with SessionLocal() as session:
-                job = session.get(Outbox, job_id)
-                done = job is not None and job.status == "done"
-            for message in _mailpit_messages():
-                if "worker-mailpit@example.com" not in json.dumps(message):
-                    continue
-                message_id = message.get("ID") or message.get("id")
-                with urllib.request.urlopen(
-                    f"http://mailpit-test:8025/api/v1/message/{message_id}", timeout=5
-                ) as response:
-                    detail = json.load(response)
-                message_body = "\n".join(
-                    str(detail.get(key, "")) for key in ("HTML", "Text", "html", "text")
+                done = all(
+                    (job := session.get(Outbox, job_id)) is not None
+                    and job.status == "done"
+                    for job_id in job_ids
                 )
-                if done and message_body:
-                    break
-            if done and message_body:
+            for message in _mailpit_messages():
+                for recipient in recipients:
+                    if recipient not in json.dumps(message):
+                        continue
+                    message_id = message.get("ID") or message.get("id")
+                    with urllib.request.urlopen(
+                        f"http://mailpit-test:8025/api/v1/message/{message_id}",
+                        timeout=5,
+                    ) as response:
+                        details[recipient] = json.load(response)
+            if done and len(details) == 2:
                 break
             time.sleep(0.25)
         else:
-            raise AssertionError("worker did not deliver the reset email")
+            raise AssertionError("worker did not deliver both reset emails")
     finally:
         worker.terminate()
         try:
@@ -335,14 +341,27 @@ def test_real_worker_process_sends_reset_email_and_link_resets_password(client):
             worker.kill()
             worker.wait(timeout=5)
 
-    match = re.search(r"/reset#token=([A-Za-z0-9_-]+)", message_body)
-    assert match, message_body
-    assert "Xin chào Person" in message_body
-    response = _reset(client, match.group(1))
-    assert response.status_code == 204
-    with SessionLocal() as session:
-        user = session.get(AppUser, user_id)
-        assert verify_password(NEW_PASSWORD, user.password_hash)
+    for locale, recipient in zip(("vi", "en"), recipients, strict=True):
+        detail = details[recipient]
+        body = "\n".join(
+            str(detail.get(key, "")) for key in ("HTML", "Text", "html", "text")
+        )
+        expected_subject = (
+            "Đặt lại mật khẩu Kinet" if locale == "vi" else "Reset your Kinet password"
+        )
+        assert detail["Subject"] == expected_subject
+        greeting = "Xin chào Person" if locale == "vi" else "Hi Person"
+        assert greeting in body
+        match = re.search(
+            rf"{re.escape(settings.public_url)}/reset#token=([A-Za-z0-9_-]+)",
+            body,
+        )
+        assert match, body
+        response = _reset(client, match.group(1))
+        assert response.status_code == 204
+        with SessionLocal() as session:
+            user = session.get(AppUser, user_ids[locale])
+            assert verify_password(NEW_PASSWORD, user.password_hash)
 
 
 def test_password_reset_email_uses_the_users_english_locale(client):

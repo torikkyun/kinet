@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from src.core.config import settings
 from src.core.db import SessionDep
-from src.core.errors import AppError, ErrorCode, error_response, status_for
+from src.core.errors import error_response, status_for
 from src.core.pagination import CursorDep
 from src.modules.access.deps import (
     SESSION_COOKIE,
@@ -96,8 +96,12 @@ def reset_password(payload: ResetPasswordRequest, session: SessionDep) -> None:
 
 
 @router.post("/auth/activate", response_model=MeRead, dependencies=[Depends(Public)])
-def activate(payload: ActivateRequest) -> MeRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def activate(
+    payload: ActivateRequest, response: Response, session: SessionDep
+) -> MeRead:
+    outcome = service.activate(session, payload)
+    _set_session_cookie(response, outcome.token, outcome.expires_at)
+    return service.me_read(outcome.user)
 
 
 @router.post("/auth/logout", status_code=204, dependencies=[Depends(Authenticated)])

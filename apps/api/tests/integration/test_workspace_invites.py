@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 from fastapi.testclient import TestClient
 from sqlalchemy import event, select
 
+from src.core.config import settings
 from src.core.db import SessionLocal, engine
 from src.core.security import hash_token
 from src.core.time import utcnow
@@ -504,12 +505,14 @@ def test_invite_failure_rolls_back_token_and_reports_retry(client, monkeypatch):
 def test_real_worker_sends_invites_in_both_locales(client):
     _, workspace_id = _setup(client)
     recipients = ("invite-vi@example.com", "invite-en@example.com")
+    user_ids = {}
     for locale, recipient in zip(("vi", "en"), recipients, strict=True):
         response = client.post(
             "/api/v1/workspaces/example/members",
             json={"email": recipient, "locale": locale},
         )
         assert response.status_code == 201
+        user_ids[recipient] = response.json()["user_id"]
     worker = subprocess.Popen(
         [sys.executable, "-m", "src.worker"],
         cwd=Path(__file__).resolve().parents[2],
@@ -547,10 +550,36 @@ def test_real_worker_sends_invites_in_both_locales(client):
             worker.wait(timeout=5)
     for recipient, detail in details.items():
         body = detail.get("HTML", "") + detail.get("Text", "")
-        match = re.search(r"/activate#token=([A-Za-z0-9_-]+)", body)
+        locale = "vi" if recipient == recipients[0] else "en"
+        subject = (
+            "Mời bạn tham gia Example"
+            if locale == "vi"
+            else "You are invited to Example"
+        )
+        assert detail["Subject"] == subject
+        assert "Owner" in body
+        assert "Example" in body
+        link_text = "Kích hoạt tài khoản" if locale == "vi" else "Activate your account"
+        assert link_text in body
+        match = re.search(
+            rf"{re.escape(settings.public_url)}/activate#token=([A-Za-z0-9_-]+)",
+            body,
+        )
         assert match
         with SessionLocal() as session:
             user = session.scalar(select(AppUser).where(AppUser.email == recipient))
             invitation = session.get(Invitation, (user.id, workspace_id))
             assert invitation.token_hash == hash_token(match.group(1))
+        activated = client.post(
+            "/api/v1/auth/activate",
+            json={
+                "token": match.group(1),
+                "password": "another correct horse",
+                "name": "Activated",
+            },
+        )
+        assert activated.status_code == 200
+        assert activated.json()["id"] == user_ids[recipient]
+        assert activated.json()["status"] == "active"
+        assert client.get("/api/v1/me").json()["id"] == user_ids[recipient]
     assert details[recipients[0]]["Subject"] != details[recipients[1]]["Subject"]

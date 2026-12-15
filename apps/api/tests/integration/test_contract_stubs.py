@@ -3,14 +3,14 @@ from fastapi.testclient import TestClient
 from src.main import app
 
 
-def test_public_stub_returns_not_implemented(client):
+def test_activation_rejects_an_unknown_token(client):
     response = client.post(
         "/api/v1/auth/activate",
         json={"token": "token", "password": "a" * 10, "name": "N"},
     )
 
-    assert response.status_code == 501
-    assert response.json()["error"]["code"] == "NOT_IMPLEMENTED"
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "TOKEN_INVALID"
 
 
 def test_authenticated_stub_denies_with_unauthenticated(client):
