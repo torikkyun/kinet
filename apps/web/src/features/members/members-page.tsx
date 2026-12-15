@@ -91,7 +91,7 @@ function MemberRow({
   return (
     <TableRow onClick={onOpen} className="group cursor-pointer">
       {/* Hover tint goes on a layer over the opaque background: a translucent cell background lets scrolled cells show through. */}
-      <TableCell className="sticky left-0 z-10 w-80 min-w-64 max-w-80 whitespace-normal bg-background before:absolute before:inset-0 before:-z-10 group-hover:before:bg-muted/50">
+      <TableCell className="sticky left-0 z-10 w-80 min-w-64 max-w-80 whitespace-normal bg-background before:absolute before:inset-0 before:-z-10 before:transition-colors group-hover:before:bg-muted/50">
         <div className="flex min-w-0 items-center gap-2">
           <Avatar>
             <AvatarFallback>{initials(displayName)}</AvatarFallback>
