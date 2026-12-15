@@ -388,7 +388,7 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
             role="region"
             aria-label={t("members.tableLabel")}
             tabIndex={0}
-            className="hidden min-w-0 overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:block [&>[data-slot=table-container]]:overflow-x-visible"
+            className="hidden min-w-0 overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:block [&>[data-slot=table-container]]:overflow-x-visible"
           >
             <Table className="min-w-max table-fixed">
               <TableHeader>
