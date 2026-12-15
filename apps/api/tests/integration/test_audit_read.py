@@ -251,6 +251,62 @@ def test_workspace_audit_uses_effective_project_permissions(client, db_session):
     assert response.json()["items"] == []
 
 
+def test_workspace_audit_actors_hide_unreadable_project_actors(client, db_session):
+    god, workspace, _ = _world(client, db_session)
+    slug = workspace["slug"]
+    secret_project = client.post(
+        f"/api/v1/workspaces/{slug}/projects",
+        json={"key": "SEC", "name": "Secret Project"},
+    ).json()
+    secret_role = _role(client, slug, "Secret Role", [("project", "read")])
+    auditor_role = _role(client, slug, "Workspace auditor", [("audit_log", "read")])
+    hidden_actor, _ = _session_user(db_session, name="Hidden Actor")
+    auditor = _member(db_session, workspace["id"])
+    _set_workspace_role(client, slug, auditor.id, auditor_role)
+    hidden_row = _audit(
+        db_session,
+        actor_id=hidden_actor.id,
+        workspace_id=workspace["id"],
+        project_id=secret_project["id"],
+        resource_type="project_membership",
+        resource_id=hidden_actor.id,
+        request_id="hidden-project-actor",
+        changes={"role_id": {"before": None, "after": secret_role}},
+    )
+    visible_row = _audit(
+        db_session,
+        actor_id=god.id,
+        workspace_id=workspace["id"],
+        request_id="hidden-project-actor",
+    )
+    client.cookies.set("kinet_session", _session_for(db_session, auditor))
+
+    logs = client.get(f"/api/v1/workspaces/{slug}/audit-logs", params={"limit": 200})
+    assert logs.status_code == 200
+    log_body = logs.json()
+    hidden_group = [
+        item
+        for item in log_body["items"]
+        if item["request_id"] == "hidden-project-actor"
+    ]
+    assert [item["id"] for item in hidden_group] == [str(visible_row.id)]
+    assert hidden_group[0]["request_count"] == 1
+    assert secret_project["id"] not in {
+        item["project_id"] for item in log_body["items"]
+    }
+    assert "Secret Project" not in log_body["names"].values()
+    assert "Hidden Actor" not in log_body["names"].values()
+    assert str(hidden_row.id) not in {item["id"] for item in log_body["items"]}
+
+    actors = client.get(
+        f"/api/v1/workspaces/{slug}/audit-actors", params={"limit": 200}
+    )
+    assert actors.status_code == 200
+    assert str(hidden_actor.id) not in {
+        item["actor_id"] for item in actors.json()["items"]
+    }
+
+
 def test_audit_filters_request_counts_and_instance_only(client, db_session):
     god, workspace, project = _world(client, db_session)
     slug = workspace["slug"]
