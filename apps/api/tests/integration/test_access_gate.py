@@ -1725,6 +1725,142 @@ def test_member_mutations_enforce_k9_and_audit_cascade(client, db_session):
         assert session.get(Invitation, (world.viewer.id, world.workspace.id)) is None
 
 
+@pytest.mark.parametrize(
+    "case",
+    [
+        "patch_to_high",
+        "patch_from_high",
+        "put_high_override",
+        "delete_high_workspace_role",
+        "revoke_high_override",
+        "revoke_low_override",
+    ],
+)
+def test_member_mutations_enforce_each_k9_escalation_rule(client, db_session, case):
+    world = _world(db_session)
+    manager = _user(db_session)
+    manager_grants = [
+        Grant("project", "read"),
+        Grant("member", "read"),
+        Grant("member", "update"),
+        Grant("member", "delete"),
+    ]
+    if case.startswith("revoke_"):
+        manager_grants.append(Grant("dashboard", "read"))
+    manager_role = _role(db_session, world.workspace, "K9 manager", manager_grants)
+    low = _role(db_session, world.workspace, "K9 low", [Grant("project", "read")])
+    high = _role(
+        db_session,
+        world.workspace,
+        "K9 high",
+        [Grant("project", "read"), Grant("dashboard", "read")],
+    )
+    _member(db_session, manager, world.workspace, manager_role)
+    if case.startswith("revoke_"):
+        project_manager_role = _role(
+            db_session, world.workspace, "K9 project manager", manager_grants[:-1]
+        )
+        _override(db_session, manager, world.project, project_manager_role)
+
+    target = (
+        world.empty
+        if case in ("patch_to_high", "revoke_low_override")
+        else world.viewer
+    )
+    membership = db_session.get(WorkspaceMembership, (target.id, world.workspace.id))
+    if case == "patch_from_high" or case == "delete_high_workspace_role":
+        membership.role_id = high.id
+        db_session.commit()
+    elif case in ("put_high_override", "revoke_high_override"):
+        if case == "revoke_high_override":
+            membership.role_id = low.id
+            db_session.commit()
+        _override(
+            db_session,
+            target,
+            world.project,
+            low if case == "put_high_override" else high,
+        )
+    elif case == "revoke_low_override":
+        membership.role_id = low.id
+        db_session.commit()
+        _override(db_session, target, world.project, low)
+
+    _login(client, db_session, manager)
+    if case == "patch_to_high":
+        response = client.patch(
+            f"/api/v1/workspaces/acme/members/{target.id}",
+            json={"role_id": str(high.id)},
+        )
+    elif case == "patch_from_high":
+        response = client.patch(
+            f"/api/v1/workspaces/acme/members/{target.id}",
+            json={"role_id": str(low.id)},
+        )
+    elif case == "put_high_override":
+        response = client.put(
+            f"/api/v1/workspaces/acme/projects/KIN/members/{target.id}",
+            json={"role_id": str(high.id)},
+        )
+    else:
+        response = client.delete(f"/api/v1/workspaces/acme/members/{target.id}")
+
+    if case == "revoke_low_override":
+        assert response.status_code == 204
+        assert len(_request_audit_rows(response.headers["x-request-id"])) == 2
+        with SessionLocal() as session:
+            assert (
+                session.get(WorkspaceMembership, (target.id, world.workspace.id))
+                is None
+            )
+            assert session.get(ProjectMembership, (target.id, world.project.id)) is None
+        return
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "ESCALATION_FORBIDDEN"
+    assert _request_audit_rows(response.headers["x-request-id"]) == []
+    with SessionLocal() as session:
+        assert (
+            session.get(WorkspaceMembership, (target.id, world.workspace.id))
+            is not None
+        )
+        override = session.get(ProjectMembership, (target.id, world.project.id))
+        if case == "put_high_override":
+            assert override.role_id == low.id
+        elif case == "revoke_high_override":
+            assert override.role_id == high.id
+        else:
+            assert override is None
+        if case == "patch_to_high":
+            assert (
+                session.get(
+                    WorkspaceMembership, (target.id, world.workspace.id)
+                ).role_id
+                is None
+            )
+        elif case in ("patch_from_high", "delete_high_workspace_role"):
+            assert (
+                session.get(
+                    WorkspaceMembership, (target.id, world.workspace.id)
+                ).role_id
+                == high.id
+            )
+        elif case == "revoke_high_override":
+            assert (
+                session.get(
+                    WorkspaceMembership, (target.id, world.workspace.id)
+                ).role_id
+                == low.id
+            )
+        elif case == "put_high_override":
+            assert (
+                session.get(
+                    WorkspaceMembership, (target.id, world.workspace.id)
+                ).role_id
+                == world.roles["Viewer"].id
+            )
+
+
 def test_member_changes_godmode_self_and_assignment_results(client, db_session):
     world = _world(db_session)
     god = _user(db_session, is_godmode=True)
