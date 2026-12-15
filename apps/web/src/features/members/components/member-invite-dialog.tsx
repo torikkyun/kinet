@@ -117,10 +117,13 @@ export function MemberInviteDialog({
   const [roleId, setRoleId] = useState<string | null>(null)
   const [overrides, setOverrides] = useState<Record<string, string>>({})
   const fieldErrors = getApiFieldErrors(invite.error)
-  const invalidFields = ["email", "name", "role_id", "overrides"]
+  const invalidFields = ["email", "name", "role_id"]
+  const hasOverrideFieldError = [...fieldErrors].some(
+    (field) => field === "overrides" || field.startsWith("overrides."),
+  )
   const alreadyMember = invite.error instanceof ApiError && invite.error.code === "ALREADY_MEMBER"
   const hasVisibleFieldErrors =
-    alreadyMember || invalidFields.some((field) => fieldErrors.has(field))
+    alreadyMember || hasOverrideFieldError || invalidFields.some((field) => fieldErrors.has(field))
   const workspaceRole = roles.find((role) => role.id === roleId)
   const editableProjects = projects.filter((project) => project.can.update_members)
   const inheritLabel = workspaceRole
@@ -276,7 +279,7 @@ export function MemberInviteDialog({
                 </Button>
               </div>
             )}
-            {editableProjects.length > 0 && (
+            {(editableProjects.length > 0 || hasOverrideFieldError) && (
               <FieldSet>
                 <FieldLegend variant="label">{t("members.projectOverrides")}</FieldLegend>
                 {editableProjects.map((project) => (
@@ -300,6 +303,9 @@ export function MemberInviteDialog({
                     }}
                   />
                 ))}
+                {hasOverrideFieldError && (
+                  <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                )}
               </FieldSet>
             )}
             {invite.isError && !hasVisibleFieldErrors && !smtpNotConfigured && (
