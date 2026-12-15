@@ -52,6 +52,7 @@ export function PasswordInput({
             size="icon-sm"
             className="absolute top-1/2 right-0 -translate-y-1/2"
             aria-label={t("common.togglePasswordVisibility")}
+            aria-pressed={state.visible}
           >
             {state.visible ? <EyeOffIcon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />}
           </Button>

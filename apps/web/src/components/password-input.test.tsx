@@ -32,11 +32,13 @@ describe("PasswordInput", () => {
     })
 
     expect(input.type).toBe("password")
+    expect(toggle.getAttribute("aria-pressed")).toBe("false")
     fireEvent.click(toggle)
     expect(input.type).toBe("text")
     expect(toggle.getAttribute("aria-pressed")).toBe("true")
     fireEvent.click(toggle)
     expect(input.type).toBe("password")
+    expect(toggle.getAttribute("aria-pressed")).toBe("false")
   })
 
   it("keeps input validation and autocomplete attributes", () => {
