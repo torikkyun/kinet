@@ -368,13 +368,47 @@ def _list_logs(
     ).all()
     has_more = len(rows) > pagination.limit
     page = rows[: pagination.limit]
-    audit_rows = [row for row, _ in page]
     next_cursor = None
     if has_more and page:
-        last = audit_rows[-1]
+        last = page[-1][0]
         next_cursor = _encode_cursor(f"log|{last.occurred_at.isoformat()}|{last.id}")
+
+    page_groups = [
+        row.request_id if row.request_id is not None else row.id for row, _ in page
+    ]
+    request_ids = {row.request_id for row, _ in page if row.request_id is not None}
+    individual_ids = {row.id for row, _ in page if row.request_id is None}
+    group_counts = {
+        row.request_id if row.request_id is not None else row.id: count
+        for row, count in page
+    }
+    all_page_rows = session.scalars(
+        select(AuditLog)
+        .where(
+            *conditions,
+            or_(
+                AuditLog.request_id.in_(request_ids),
+                and_(
+                    AuditLog.request_id.is_(None),
+                    AuditLog.id.in_(individual_ids),
+                ),
+            ),
+        )
+        .order_by(AuditLog.occurred_at.desc(), AuditLog.id.desc())
+    ).all()
+    rows_by_group = {}
+    for row in all_page_rows:
+        group = row.request_id if row.request_id is not None else row.id
+        rows_by_group.setdefault(group, []).append(row)
+    audit_rows = [row for group in page_groups for row in rows_by_group[group]]
     return AuditLogList(
-        items=[_log_read(row, count) for row, count in page],
+        items=[
+            _log_read(
+                row,
+                group_counts[row.request_id if row.request_id is not None else row.id],
+            )
+            for row in audit_rows
+        ],
         names=_names(session, audit_rows),
         next_cursor=next_cursor,
     )
