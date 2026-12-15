@@ -1,4 +1,4 @@
-import { useMemo, useState, type KeyboardEvent } from "react"
+import { useMemo, useState } from "react"
 import { ChevronRightIcon, EyeOffIcon, SearchIcon, SearchXIcon, UserPlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -179,22 +179,14 @@ function MobileMemberCard({
   const otherProject = projects.find((project) => !overrideKeys.has(project.key))
   const resendErrorForMember = resendErrorUserId === member.user_id ? resendError : null
 
-  function openFromKey(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault()
-      onOpen()
-    }
-  }
-
   return (
     <article className="flex flex-col gap-2 border-b py-3 last:border-b-0">
-      <div
-        role="button"
-        tabIndex={0}
-        className="flex min-w-0 cursor-pointer items-center gap-2 text-left"
+      <Button
+        type="button"
+        variant="ghost"
+        className="h-auto w-full min-w-0 justify-start gap-2 rounded-md p-0 text-left whitespace-normal"
         aria-label={t("members.openDetails", { name: displayName })}
         onClick={onOpen}
-        onKeyDown={openFromKey}
       >
         <Avatar>
           <AvatarFallback>{initials(displayName)}</AvatarFallback>
@@ -206,7 +198,7 @@ function MobileMemberCard({
           )}
         </span>
         <ChevronRightIcon />
-      </div>
+      </Button>
       <MemberStatus member={member} />
       <MemberEmailStatus
         member={member}
