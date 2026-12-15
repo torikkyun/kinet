@@ -51,8 +51,8 @@ function RoleCell({
 }) {
   if (!memberProject || (!memberProject.has_access && !memberProject.is_override)) {
     return (
-      <span className="flex items-center gap-1.5 text-muted-foreground">
-        <EyeOffIcon data-icon="inline-start" />
+      <span className="flex items-center gap-1.5 whitespace-nowrap text-muted-foreground">
+        <EyeOffIcon className="size-3.5 shrink-0" />
         {t("members.noProjectAccess")}
       </span>
     )
@@ -90,7 +90,8 @@ function MemberRow({
 
   return (
     <TableRow onClick={onOpen} className="group cursor-pointer">
-      <TableCell className="sticky left-0 z-10 w-80 min-w-64 max-w-80 whitespace-normal bg-background group-hover:bg-muted/50">
+      {/* Hover tint goes on a layer over the opaque background: a translucent cell background lets scrolled cells show through. */}
+      <TableCell className="sticky left-0 z-10 w-80 min-w-64 max-w-80 whitespace-normal bg-background before:absolute before:inset-0 before:-z-10 group-hover:before:bg-muted/50">
         <div className="flex min-w-0 items-center gap-2">
           <Avatar>
             <AvatarFallback>{initials(displayName)}</AvatarFallback>
