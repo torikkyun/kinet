@@ -271,7 +271,15 @@
     "emptyTitle": "Chưa có member",
     "emptyDescription": "Mời member đầu tiên vào workspace.",
     "emptySearchTitle": "Không có member nào khớp",
-    "emptySearchDescription": "Thử tên, email hoặc role khác."
+    "emptySearchDescription": "Thử tên, email hoặc role khác.",
+    "toast": {
+      "invited": "Đã mời {{name}}.",
+      "resent": "Đã gửi lại lời mời cho {{name}}.",
+      "workspaceRoleUpdated": "Đã đổi role workspace của {{name}} thành {{role}}.",
+      "projectRoleUpdated": "Đã đặt {{role}} cho {{name}} ở {{project}}.",
+      "overrideRemoved": "Đã gỡ role riêng của {{name}} ở {{project}}.",
+      "memberRevoked": "Đã thu hồi {{name}} khỏi workspace."
+    }
   },
   "godNav": {
     "audit": "Audit log",

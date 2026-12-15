@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
 
 import { ApiError } from "@/api/client"
 import type { MemberProjectRead, WorkspaceMember } from "@/api/endpoints/members"
@@ -91,7 +92,14 @@ function OverrideRoleDialog({
     event.preventDefault()
     if (!roleId || update.isPending) return
     try {
-      await update.mutateAsync({ userId: member.user_id, roleId })
+      const updated = await update.mutateAsync({ userId: member.user_id, roleId })
+      toast.success(
+        t("members.toast.projectRoleUpdated", {
+          name: updated.name || updated.email,
+          role: updated.role_name,
+          project: project.key,
+        }),
+      )
       onClose()
     } catch {
       // Keep the selected role and mutation error visible.
@@ -201,6 +209,12 @@ function RemoveOverrideDialog({
     if (remove.isPending) return
     try {
       await remove.mutateAsync(member.user_id)
+      toast.success(
+        t("members.toast.overrideRemoved", {
+          name: member.name || member.email,
+          project: project.key,
+        }),
+      )
       onClose()
     } catch {
       // Keep the confirmation open so the API error is visible.
@@ -338,7 +352,13 @@ export function MemberDetailSheet({
       updateMember.isPending
     ) return
     try {
-      await updateMember.mutateAsync({ userId: member.user_id, roleId })
+      const updated = await updateMember.mutateAsync({ userId: member.user_id, roleId })
+      toast.success(
+        t("members.toast.workspaceRoleUpdated", {
+          name: updated.name || updated.email,
+          role: updated.role_name ?? t("members.noRole"),
+        }),
+      )
       if (isSelf) await moveAfterSelfChange()
     } catch {
       // Keep the selected role and mutation error visible.
@@ -349,6 +369,9 @@ export function MemberDetailSheet({
     if (removeMember.isPending) return
     try {
       await removeMember.mutateAsync(member.user_id)
+      toast.success(
+        t("members.toast.memberRevoked", { name: member.name || member.email }),
+      )
       setConfirmRevoke(false)
       onClose()
       if (isSelf) await moveAfterSelfChange()

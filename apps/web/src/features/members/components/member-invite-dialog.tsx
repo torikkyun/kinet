@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from "react"
 import { Link } from "@tanstack/react-router"
 import { SendIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
 
 import { ApiError } from "@/api/client"
 import type { MemberInviteInput } from "@/api/endpoints/members"
@@ -151,7 +152,8 @@ export function MemberInviteDialog({
     }
 
     try {
-      await invite.mutateAsync(input)
+      const invited = await invite.mutateAsync(input)
+      toast.success(t("members.toast.invited", { name: invited.name || invited.email }))
       onClose()
     } catch {
       // Keep the draft visible when the API rejects the invitation.

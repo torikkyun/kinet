@@ -1,6 +1,7 @@
 import { useMemo, useState, type KeyboardEvent } from "react"
 import { ChevronRightIcon, EyeOffIcon, SearchIcon, SearchXIcon, UserPlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
 
 import { ApiError } from "@/api/client"
 import type { MemberProjectRead, WorkspaceMember } from "@/api/endpoints/members"
@@ -293,7 +294,8 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
   async function resendInvite(userId: string) {
     resend.reset()
     try {
-      await resend.mutateAsync(userId)
+      const resent = await resend.mutateAsync(userId)
+      toast.success(t("members.toast.resent", { name: resent.name || resent.email }))
     } catch {
       // The email status row displays the mutation error.
     }

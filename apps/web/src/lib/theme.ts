@@ -2,6 +2,7 @@ export const THEME_PREFERENCES = ["system", "light", "dark"] as const
 export type ThemePreference = (typeof THEME_PREFERENCES)[number]
 
 export const THEME_STORAGE_KEY = "kinet_theme"
+export const THEME_PREFERENCE_EVENT = "kinet:theme-preference-change"
 
 export const THEME_INIT_SCRIPT = `const preference = localStorage.getItem("${THEME_STORAGE_KEY}"); document.documentElement.classList.toggle("dark", preference === "dark" || (preference !== "light" && matchMedia("(prefers-color-scheme: dark)").matches));`
 
@@ -26,4 +27,5 @@ export function applyThemePreference(preference = getThemePreference()) {
 export function setThemePreference(preference: ThemePreference) {
   window.localStorage.setItem(THEME_STORAGE_KEY, preference)
   applyThemePreference(preference)
+  window.dispatchEvent(new Event(THEME_PREFERENCE_EVENT))
 }

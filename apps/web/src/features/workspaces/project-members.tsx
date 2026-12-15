@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react"
 import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
 
 import { ApiError } from "@/api/client"
 import type { AssignableRole, Project, ProjectMember } from "@/api/endpoints/projects"
@@ -242,7 +243,14 @@ export function ProjectMembers({
   async function saveOverride(roleId: string) {
     if (!editing) return
     try {
-      await updateMember.mutateAsync({ userId: editing.user_id, roleId })
+      const updated = await updateMember.mutateAsync({ userId: editing.user_id, roleId })
+      toast.success(
+        t("members.toast.projectRoleUpdated", {
+          name: updated.name || updated.email,
+          role: updated.role_name,
+          project: project.key,
+        }),
+      )
       closeEditor()
     } catch {
       // The mutation error stays visible in the dialog.
@@ -253,6 +261,12 @@ export function ProjectMembers({
     if (!removing) return
     try {
       await removeOverride.mutateAsync(removing.user_id)
+      toast.success(
+        t("members.toast.overrideRemoved", {
+          name: removing.name || removing.email,
+          project: project.key,
+        }),
+      )
       closeRemoveDialog()
     } catch {
       // The mutation error stays visible in the dialog.

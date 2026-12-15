@@ -271,7 +271,15 @@
     "emptyTitle": "No members yet",
     "emptyDescription": "Invite the first member to this workspace.",
     "emptySearchTitle": "No matching members",
-    "emptySearchDescription": "Try another name, email or role."
+    "emptySearchDescription": "Try another name, email or role.",
+    "toast": {
+      "invited": "{{name}} was invited.",
+      "resent": "Invitation resent to {{name}}.",
+      "workspaceRoleUpdated": "{{name}} is now {{role}} in the workspace.",
+      "projectRoleUpdated": "{{name}} is now {{role}} in {{project}}.",
+      "overrideRemoved": "The project role was removed for {{name}} in {{project}}.",
+      "memberRevoked": "{{name}} was removed from the workspace."
+    }
   },
   "godNav": {
     "audit": "Audit log",

@@ -8,6 +8,7 @@ import { applyThemePreference, THEME_INIT_SCRIPT, THEME_STORAGE_KEY } from "@/li
 import { createQueryClient } from "@/lib/query-client"
 import { NotFound } from "@/components/not-found"
 import { SessionListener } from "@/components/layout/session-listener"
+import { Toaster } from "@/components/feedback/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import appCss from "@/assets/styles/globals.css?url"
 
@@ -60,6 +61,7 @@ function RootComponent() {
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <SessionListener />
+          <Toaster />
           <Outlet />
         </TooltipProvider>
       </QueryClientProvider>

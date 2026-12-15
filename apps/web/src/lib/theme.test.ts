@@ -4,6 +4,7 @@ import {
   applyThemePreference,
   getThemePreference,
   setThemePreference,
+  THEME_PREFERENCE_EVENT,
   THEME_STORAGE_KEY
 } from "@/lib/theme"
 
@@ -35,5 +36,15 @@ describe("theme preference", () => {
     setThemePreference("dark")
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark")
     expect(document.documentElement.classList.contains("dark")).toBe(true)
+  })
+
+  it("notifies mounted theme consumers when the preference changes", () => {
+    const listener = vi.fn()
+    window.addEventListener(THEME_PREFERENCE_EVENT, listener)
+
+    setThemePreference("dark")
+
+    expect(listener).toHaveBeenCalledOnce()
+    window.removeEventListener(THEME_PREFERENCE_EVENT, listener)
   })
 })
