@@ -200,6 +200,10 @@
     "tableLabel": "Workspace member list",
     "noRole": "No role",
     "noProjectAccess": "No access",
+    "details": "Details",
+    "workspaceShort": "Workspace",
+    "allProjects": "All projects",
+    "otherProjects": "Other projects",
     "status": {
       "active": "Active",
       "invited": "Invited",

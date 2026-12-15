@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo, useState, type KeyboardEvent } from "react"
 import { ChevronRightIcon, EyeOffIcon, SearchIcon, SearchXIcon, UserPlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -88,8 +88,8 @@ function MemberRow({
   const resendErrorForMember = resendErrorUserId === member.user_id ? resendError : null
 
   return (
-    <TableRow>
-      <TableCell className="min-w-64">
+    <TableRow onClick={onOpen} className="group cursor-pointer">
+      <TableCell className="sticky left-0 z-10 w-80 min-w-64 max-w-80 whitespace-normal bg-background group-hover:bg-muted/50">
         <div className="flex min-w-0 items-center gap-2">
           <Avatar>
             <AvatarFallback>{initials(displayName)}</AvatarFallback>
@@ -100,19 +100,9 @@ function MemberRow({
               <span className="break-all text-xs text-muted-foreground">{member.email}</span>
             )}
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="ml-auto shrink-0"
-            aria-label={t("members.openDetails", { name: displayName })}
-            onClick={onOpen}
-          >
-            <ChevronRightIcon />
-          </Button>
         </div>
       </TableCell>
-      <TableCell className="min-w-48">
+      <TableCell className="w-48 min-w-48 max-w-48 whitespace-normal">
         <div className="flex flex-col gap-1">
           <MemberStatus member={member} />
           <MemberEmailStatus
@@ -127,13 +117,13 @@ function MemberRow({
           />
         </div>
       </TableCell>
-      <TableCell className="min-w-36">
+      <TableCell className="w-36 min-w-36 max-w-36 whitespace-normal">
         {member.role_name ?? (
           <span className="text-muted-foreground">{t("members.noRole")}</span>
         )}
       </TableCell>
       {projects.map((project) => (
-        <TableCell key={project.key} className="min-w-36">
+        <TableCell key={project.key} className="w-36 min-w-36 max-w-36 whitespace-normal">
           <RoleCell
             memberProject={member.projects.find(
               (item) => item.project_key === project.key,
@@ -142,7 +132,130 @@ function MemberRow({
           />
         </TableCell>
       ))}
+      <TableCell className="w-10 min-w-10">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t("members.openDetails", { name: displayName })}
+          onClick={onOpen}
+        >
+          <ChevronRightIcon />
+        </Button>
+      </TableCell>
     </TableRow>
+  )
+}
+
+function MobileMemberCard({
+  member,
+  projects,
+  onOpen,
+  onResend,
+  resendPending,
+  resendError,
+  resendErrorUserId,
+}: {
+  member: WorkspaceMember
+  projects: Project[]
+  onOpen: () => void
+  onResend: (userId: string) => void
+  resendPending: boolean
+  resendError: unknown
+  resendErrorUserId: string | undefined
+}) {
+  const { t } = useTranslation()
+  const displayName = member.name || member.email
+  const overrideKeys = new Set(
+    member.projects.filter((project) => project.is_override).map((project) => project.project_key),
+  )
+  const overrideProjects = projects.filter((project) => overrideKeys.has(project.key))
+  const otherProject = projects.find((project) => !overrideKeys.has(project.key))
+  const resendErrorForMember = resendErrorUserId === member.user_id ? resendError : null
+
+  function openFromKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault()
+      onOpen()
+    }
+  }
+
+  return (
+    <article className="flex flex-col gap-2 border-b py-3 last:border-b-0">
+      <div
+        role="button"
+        tabIndex={0}
+        className="flex min-w-0 cursor-pointer items-center gap-2 text-left"
+        aria-label={t("members.openDetails", { name: displayName })}
+        onClick={onOpen}
+        onKeyDown={openFromKey}
+      >
+        <Avatar>
+          <AvatarFallback>{initials(displayName)}</AvatarFallback>
+        </Avatar>
+        <span className="grid min-w-0 flex-1">
+          <span className="break-words font-medium">{displayName}</span>
+          {member.name && (
+            <span className="break-all text-xs text-muted-foreground">{member.email}</span>
+          )}
+        </span>
+        <ChevronRightIcon />
+      </div>
+      <MemberStatus member={member} />
+      <MemberEmailStatus
+        member={member}
+        showResend={
+          member.can.resend_invite &&
+          (!member.invite || member.invite.status === "failed")
+        }
+        isPending={resendPending}
+        error={resendErrorForMember}
+        onResend={() => onResend(member.user_id)}
+      />
+      <dl className="grid gap-2 text-sm">
+        <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3">
+          <dt className="text-muted-foreground">{t("members.workspaceShort")}</dt>
+          <dd>
+            {member.role_name ?? (
+              <span className="text-muted-foreground">{t("members.noRole")}</span>
+            )}
+          </dd>
+        </div>
+        {overrideProjects.map((project) => (
+          <div
+            key={project.key}
+            className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3"
+          >
+            <dt className="text-muted-foreground">{project.key}</dt>
+            <dd>
+              <RoleCell
+                memberProject={member.projects.find(
+                  (item) => item.project_key === project.key,
+                )}
+                t={t}
+              />
+            </dd>
+          </div>
+        ))}
+        {otherProject && (
+          <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3">
+            <dt className="text-muted-foreground">
+              {overrideProjects.length === 0
+                ? t("members.allProjects")
+                : t("members.otherProjects")}
+            </dt>
+            <dd>
+              <RoleCell
+                memberProject={member.projects.find(
+                  (item) => item.project_key === otherProject.key,
+                )}
+                t={t}
+              />
+            </dd>
+          </div>
+        )}
+      </dl>
+    </article>
   )
 }
 
@@ -271,40 +384,74 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
           </EmptyHeader>
         </Empty>
       ) : (
-        <Table
-          aria-label={t("members.tableLabel")}
-          className="min-w-max"
-        >
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("members.person")}</TableHead>
-              <TableHead>{t("members.statusLabel")}</TableHead>
-              <TableHead>{t("members.workspaceRole")}</TableHead>
-              {projects.map((project) => (
-                <TableHead key={project.key}>
-                  <span className="flex flex-col">
-                    <span>{project.key}</span>
-                    <span className="font-normal text-muted-foreground">{project.name}</span>
-                  </span>
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+        <>
+          <div
+            role="region"
+            aria-label={t("members.tableLabel")}
+            tabIndex={0}
+            className="hidden min-w-0 overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:block [&>[data-slot=table-container]]:overflow-x-visible"
+          >
+            <Table className="min-w-max table-fixed">
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="sticky left-0 z-20 w-80 min-w-64 max-w-80 whitespace-normal bg-background">
+                    {t("members.person")}
+                  </TableHead>
+                  <TableHead className="w-48 min-w-48 max-w-48 whitespace-normal">
+                    {t("members.statusLabel")}
+                  </TableHead>
+                  <TableHead className="w-36 min-w-36 max-w-36 whitespace-normal">
+                    {t("members.workspaceRole")}
+                  </TableHead>
+                  {projects.map((project) => (
+                    <TableHead
+                      key={project.key}
+                      className="w-36 min-w-36 max-w-36 whitespace-normal"
+                    >
+                      <span className="flex flex-col">
+                        <span>{project.key}</span>
+                        <span className="max-w-36 truncate font-normal text-muted-foreground">
+                          {project.name}
+                        </span>
+                      </span>
+                    </TableHead>
+                  ))}
+                  <TableHead className="w-10 min-w-10">
+                    <span className="sr-only">{t("members.details")}</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredMembers.map((member) => (
+                  <MemberRow
+                    key={member.user_id}
+                    member={member}
+                    projects={projects}
+                    onOpen={() => setSelectedId(member.user_id)}
+                    onResend={(userId) => void resendInvite(userId)}
+                    resendPending={resend.isPending && resend.variables === member.user_id}
+                    resendError={resend.error}
+                    resendErrorUserId={resend.variables}
+                  />
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <div className="md:hidden">
             {filteredMembers.map((member) => (
-              <MemberRow
+              <MobileMemberCard
                 key={member.user_id}
                 member={member}
                 projects={projects}
                 onOpen={() => setSelectedId(member.user_id)}
                 onResend={(userId) => void resendInvite(userId)}
-                resendPending={resend.isPending}
+                resendPending={resend.isPending && resend.variables === member.user_id}
                 resendError={resend.error}
                 resendErrorUserId={resend.variables}
               />
             ))}
-          </TableBody>
-        </Table>
+          </div>
+        </>
       )}
       {inviting && (
         <MemberInviteDialog
@@ -328,7 +475,7 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
           rolesError={roles.error}
           onRetryRoles={() => void roles.refetch()}
           member={selectedMember}
-          resendPending={resend.isPending}
+          resendPending={resend.isPending && resend.variables === selectedMember.user_id}
           resendError={resend.error}
           resendErrorUserId={resend.variables}
           onResend={(userId) => void resendInvite(userId)}

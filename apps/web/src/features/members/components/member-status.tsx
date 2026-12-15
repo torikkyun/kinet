@@ -73,7 +73,10 @@ export function MemberEmailStatus({
           size="sm"
           variant="outline"
           disabled={!canResendNow || isPending}
-          onClick={onResend}
+          onClick={(event) => {
+            event.stopPropagation()
+            onResend?.()
+          }}
         >
           {member.invite ? t("members.resendInvite") : t("members.sendInvite")}
         </Button>

@@ -200,6 +200,10 @@
     "tableLabel": "Danh sách member workspace",
     "noRole": "Không có role",
     "noProjectAccess": "Không xem được",
+    "details": "Chi tiết",
+    "workspaceShort": "Workspace",
+    "allProjects": "Mọi project",
+    "otherProjects": "Project khác",
     "status": {
       "active": "Đang hoạt động",
       "invited": "Đã mời",
