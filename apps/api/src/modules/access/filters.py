@@ -5,13 +5,13 @@ own/assigned scope translation for work items belongs to M2 (plan P2), when the
 work_item tables exist.
 """
 
+from typing import Protocol
 from uuid import UUID
 
 from sqlalchemy import and_, exists, false, not_, or_, select, true
 from sqlalchemy.sql.elements import ColumnElement
 
 from src.modules.access.models import RoleGrant
-from src.modules.access.service import Actor
 from src.modules.audit.models import AuditLog
 from src.modules.workspaces.models import (
     Project,
@@ -19,6 +19,11 @@ from src.modules.workspaces.models import (
     Workspace,
     WorkspaceMembership,
 )
+
+
+class Actor(Protocol):
+    id: UUID
+    is_godmode: bool
 
 
 # Every subquery below names its own FROM explicitly and correlates only that
@@ -74,6 +79,26 @@ def _has_override(project, user_id: UUID) -> ColumnElement[bool]:
     )
 
 
+def _effective_project_grant_exists(
+    project_id,
+    workspace_id,
+    user_id: UUID,
+    resource: str,
+    action: str,
+) -> ColumnElement[bool]:
+    has_override = _has_override(project_id, user_id)
+    return or_(
+        and_(
+            has_override,
+            _override_grant_exists(project_id, user_id, resource, action),
+        ),
+        and_(
+            not_(has_override),
+            _workspace_grant_exists(workspace_id, user_id, resource, action),
+        ),
+    )
+
+
 def visible_workspaces(actor: Actor) -> ColumnElement[bool]:
     """Membership, including a member with an empty role (spec M1 3.2, K5)."""
     if actor.is_godmode:
@@ -125,24 +150,56 @@ def visible_audit(
         workspace_id, actor.id, "audit_log", "read"
     )
     project_audit = and_(
-        _override_grant_exists(AuditLog.project_id, actor.id, "audit_log", "read"),
-        _override_grant_exists(AuditLog.project_id, actor.id, "project", "read"),
-    )
-    workspace_project_audit = and_(
-        workspace_read,
-        _workspace_grant_exists(workspace_id, actor.id, "project", "read"),
+        _effective_project_grant_exists(
+            AuditLog.project_id,
+            AuditLog.workspace_id,
+            actor.id,
+            "audit_log",
+            "read",
+        ),
+        _effective_project_grant_exists(
+            AuditLog.project_id,
+            AuditLog.workspace_id,
+            actor.id,
+            "project",
+            "read",
+        ),
     )
     return and_(
         AuditLog.workspace_id == workspace_id,
         or_(
             and_(AuditLog.project_id.is_(None), workspace_read),
-            and_(
-                AuditLog.project_id.is_not(None),
-                project_audit
-                | and_(
-                    not_(_has_override(AuditLog.project_id, actor.id)),
-                    workspace_project_audit,
+            and_(AuditLog.project_id.is_not(None), project_audit),
+        ),
+    )
+
+
+def has_visible_audit_access(actor: Actor, workspace_id: UUID) -> ColumnElement[bool]:
+    """Whether the caller may see audit rows in this workspace, even if empty."""
+    if actor.is_godmode:
+        return true()
+    return or_(
+        _workspace_grant_exists(workspace_id, actor.id, "audit_log", "read"),
+        exists(
+            select(1)
+            .select_from(Project)
+            .correlate_except(Project)
+            .where(
+                Project.workspace_id == workspace_id,
+                _effective_project_grant_exists(
+                    Project.id,
+                    Project.workspace_id,
+                    actor.id,
+                    "audit_log",
+                    "read",
                 ),
-            ),
+                _effective_project_grant_exists(
+                    Project.id,
+                    Project.workspace_id,
+                    actor.id,
+                    "project",
+                    "read",
+                ),
+            )
         ),
     )
