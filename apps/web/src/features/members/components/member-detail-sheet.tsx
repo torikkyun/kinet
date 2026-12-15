@@ -427,6 +427,11 @@ export function MemberDetailSheet({
                   <RoleSelect
                     id="member-workspace-role"
                     roles={roles}
+                    currentRole={
+                      member.role_id && member.role_name
+                        ? { id: member.role_id, name: member.role_name }
+                        : undefined
+                    }
                     value={roleId}
                     nullLabel={t("members.noRole")}
                     onValueChange={(value) => {

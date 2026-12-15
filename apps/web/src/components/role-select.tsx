@@ -13,6 +13,7 @@ const NULL_ROLE = "__null_role__"
 export function RoleSelect({
   id,
   roles,
+  currentRole,
   value,
   onValueChange,
   placeholder,
@@ -22,6 +23,7 @@ export function RoleSelect({
 }: {
   id: string
   roles: AssignableRole[]
+  currentRole?: Pick<AssignableRole, "id" | "name">
   value: string | null
   onValueChange: (value: string | null) => void
   placeholder?: string
@@ -30,9 +32,15 @@ export function RoleSelect({
   ariaInvalid?: boolean
 }) {
   const items = roles.map((role) => ({ value: role.id, label: role.name }))
+  const currentRoleMissing =
+    currentRole != null && !roles.some((role) => role.id === currentRole.id)
+  const currentRoleItem = currentRoleMissing
+    ? [{ value: currentRole.id, label: currentRole.name }]
+    : []
+  const roleItems = [...items, ...currentRoleItem]
   const selectItems = nullLabel
-    ? [{ value: NULL_ROLE, label: nullLabel }, ...items]
-    : items
+    ? [{ value: NULL_ROLE, label: nullLabel }, ...roleItems]
+    : roleItems
   const selectedValue = nullLabel && value === null ? NULL_ROLE : value
 
   return (
@@ -54,8 +62,12 @@ export function RoleSelect({
       <SelectContent>
         <SelectGroup>
           {nullLabel && <SelectItem value={NULL_ROLE}>{nullLabel}</SelectItem>}
-          {items.map((item) => (
-            <SelectItem key={item.value} value={item.value}>
+          {roleItems.map((item) => (
+            <SelectItem
+              key={item.value}
+              value={item.value}
+              disabled={currentRoleMissing && item.value === currentRole?.id}
+            >
               {item.label}
             </SelectItem>
           ))}
