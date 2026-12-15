@@ -277,6 +277,14 @@ def Can(resource: str, action: str, *, allow_archived: bool = False):
         ):
             raise AppError(ErrorCode.NOT_FOUND)
 
+        if (
+            resource == "member"
+            and action in ("update", "delete")
+            and not user.is_godmode
+            and not policy.is_allowed(grants, "member", "read")
+        ):
+            raise AppError(ErrorCode.NOT_FOUND)
+
         if not user.is_godmode and not policy.is_allowed(grants, resource, action):
             read_resource, read_action = _read_requirement(resource, action)
             if policy.is_allowed(grants, read_resource, read_action):

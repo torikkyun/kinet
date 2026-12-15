@@ -648,7 +648,7 @@ def update_member(
         resource="member",
         action="update",
         read_resource="member",
-        read_required=False,
+        read_required=True,
     )
     if workspace.archived_at is not None:
         raise AppError(ErrorCode.ARCHIVED)
@@ -694,7 +694,7 @@ def remove_member(
         resource="member",
         action="delete",
         read_resource="member",
-        read_required=False,
+        read_required=True,
     )
     member = _member_by_id(session, workspace.id, user_id)
     overrides = list(
@@ -866,7 +866,7 @@ def _locked_project_member_access(
         resource="member",
         action=action,
         read_resource="member",
-        read_required=False,
+        read_required=True,
     )
     if workspace.archived_at is not None or project.archived_at is not None:
         raise AppError(ErrorCode.ARCHIVED)

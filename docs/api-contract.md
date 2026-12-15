@@ -146,6 +146,9 @@ Audit cấp workspace chỉ yêu cầu `audit_log:read` trên role workspace.
   lực (override nếu có, ngược lại role workspace), `is_override` và `can`.
 - `PUT .../projects/{key}/members/{user_id}` cho người ngoài danh sách đó, khi người gọi không có
   `member:read` ở workspace, trả `404 NOT_FOUND` như tài nguyên không tồn tại.
+- `PATCH`/`DELETE` thành viên workspace yêu cầu `member:read` ở workspace; `PUT`/`DELETE` override
+  yêu cầu quyền này theo role hiệu lực ở project; thiếu quyền đọc tương ứng thì trả `404 NOT_FOUND`
+  như tài nguyên không tồn tại trước khi xét quyền ghi, leo thang hoặc archive.
 
 ## SMTP
 

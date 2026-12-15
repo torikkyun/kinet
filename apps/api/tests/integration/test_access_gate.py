@@ -1056,6 +1056,8 @@ def _expected_access_status(
     if actor.is_godmode:
         return 409 if archived else success_status
     can_read = policy.is_allowed(grants, read_resource, "read")
+    if resource == "member" and action in ("update", "delete"):
+        can_read = can_read and policy.is_allowed(grants, "member", "read")
     can_act = policy.is_allowed(grants, resource, action)
     if resource == "project" and action == "create":
         if not can_act:
@@ -2079,6 +2081,7 @@ def test_override_put_hides_nonproject_member_without_workspace_member_read(
         "Project manager only",
         [
             Grant("project", "read"),
+            Grant("member", "read"),
             Grant("member", "update"),
             Grant("member", "delete"),
         ],
@@ -2107,30 +2110,183 @@ def test_override_put_hides_nonproject_member_without_workspace_member_read(
     assert client.delete(url).status_code == 204
 
 
-def test_member_response_can_hides_put_for_a_member_outside_project_list(
-    client, db_session
+@pytest.mark.parametrize(
+    "route, action, scope",
+    [
+        ("workspace_update", "update", "workspace"),
+        ("workspace_delete", "delete", "workspace"),
+        ("override_put", "update", "project"),
+        ("override_delete", "delete", "project"),
+    ],
+)
+@pytest.mark.parametrize("actor_action", ["update", "delete"])
+def test_member_mutations_require_member_read_before_write_checks(
+    client, db_session, route, action, scope, actor_action
 ):
     world = _world(db_session)
-    manager = _user(db_session)
+    actor = _user(db_session)
+    grants = [Grant("member", actor_action)]
+    if scope == "project":
+        grants.insert(0, Grant("project", "read"))
+        _member(
+            db_session,
+            actor,
+            world.workspace,
+            _role(db_session, world.workspace, "No member read", []),
+        )
+    actor_role = _role(
+        db_session,
+        world.workspace,
+        f"No member read {scope} {actor_action}",
+        grants,
+    )
+    if scope == "workspace":
+        _member(db_session, actor, world.workspace, actor_role)
+    else:
+        _override(db_session, actor, world.project, actor_role)
+    target_role = _role(db_session, world.workspace, "Empty target", [])
+    replacement_role = _role(db_session, world.workspace, "Empty replacement", [])
+    if scope == "project":
+        _override(db_session, world.empty, world.project, target_role)
+    _login(client, db_session, actor)
+
+    archived = actor_action == action and route != "workspace_delete"
+    if archived:
+        if scope == "workspace":
+            world.workspace.archived_at = utcnow()
+        else:
+            world.project.archived_at = utcnow()
+        db_session.commit()
+
+    if route == "workspace_update":
+        path = "/api/v1/workspaces/acme/members/{user_id}"
+        request = client.patch
+        payload = {"json": {"role_id": str(replacement_role.id)}}
+    elif route == "workspace_delete":
+        path = "/api/v1/workspaces/acme/members/{user_id}"
+        request = client.delete
+        payload = {}
+    elif route == "override_put":
+        path = "/api/v1/workspaces/acme/projects/KIN/members/{user_id}"
+        request = client.put
+        payload = {"json": {"role_id": str(replacement_role.id)}}
+    else:
+        path = "/api/v1/workspaces/acme/projects/KIN/members/{user_id}"
+        request = client.delete
+        payload = {}
+
+    hidden = request(path.format(user_id=world.empty.id), **payload)
+    missing = request(path.format(user_id=uuid4()), **payload)
+
+    assert hidden.status_code == 404, (route, actor_action, hidden.status_code)
+    assert missing.status_code == 404
+    assert _body_without_request_id(hidden) == _body_without_request_id(missing)
+    assert _request_audit_rows(hidden.headers["x-request-id"]) == []
+    with SessionLocal() as session:
+        assert (
+            session.get(
+                WorkspaceMembership, (world.empty.id, world.workspace.id)
+            ).role_id
+            is None
+        )
+        override = session.get(ProjectMembership, (world.empty.id, world.project.id))
+        if scope == "project":
+            assert override.role_id == target_role.id
+        else:
+            assert override is None
+
+
+def test_member_read_denial_precedes_escalation_for_member_updates(client, db_session):
+    world = _world(db_session)
+    actor = _user(db_session)
     role = _role(
         db_session,
         world.workspace,
-        "Manager without member read",
-        [Grant("project", "read"), Grant("member", "update")],
+        "Update without member read",
+        [Grant("member", "update")],
     )
-    _member(db_session, manager, world.workspace, role)
-    _login(client, db_session, manager)
+    _member(db_session, actor, world.workspace, role)
+    _login(client, db_session, actor)
 
-    updated = client.patch(
-        f"/api/v1/workspaces/acme/members/{world.empty.id}", json={"role_id": None}
-    )
-    assert updated.status_code == 200
-    assert updated.json()["projects"][0]["can"]["update"] is False
-    put = client.put(
-        f"/api/v1/workspaces/acme/projects/KIN/members/{world.empty.id}",
+    hidden = client.patch(
+        f"/api/v1/workspaces/acme/members/{world.owner.id}",
         json={"role_id": str(world.roles["Viewer"].id)},
     )
-    assert put.status_code == 404
+    missing = client.patch(
+        f"/api/v1/workspaces/acme/members/{uuid4()}",
+        json={"role_id": str(world.roles["Viewer"].id)},
+    )
+
+    assert hidden.status_code == missing.status_code == 404
+    assert _body_without_request_id(hidden) == _body_without_request_id(missing)
+    assert _request_audit_rows(hidden.headers["x-request-id"]) == []
+    with SessionLocal() as session:
+        assert (
+            session.get(
+                WorkspaceMembership, (world.owner.id, world.workspace.id)
+            ).role_id
+            == world.roles["Owner"].id
+        )
+
+
+def test_member_write_can_flags_require_member_read(client, db_session):
+    world = _world(db_session)
+    actor = _user(db_session)
+    workspace_role = _role(
+        db_session,
+        world.workspace,
+        "Workspace member writer without read",
+        [
+            Grant("workspace", "read"),
+            Grant("project", "read"),
+            Grant("member", "create"),
+            Grant("member", "update"),
+            Grant("member", "delete"),
+        ],
+    )
+    project_role = _role(
+        db_session,
+        world.workspace,
+        "Project member writer without read",
+        [
+            Grant("project", "read"),
+            Grant("member", "create"),
+            Grant("member", "update"),
+            Grant("member", "delete"),
+        ],
+    )
+    target_role = _role(db_session, world.workspace, "No member grants", [])
+    _member(db_session, actor, world.workspace, workspace_role)
+    _override(db_session, actor, world.project, project_role)
+    _override(db_session, world.empty, world.project, target_role)
+    _login(client, db_session, actor)
+
+    workspace_response = client.get("/api/v1/workspaces/acme")
+    project_response = client.get("/api/v1/workspaces/acme/projects/KIN")
+    assert workspace_response.status_code == project_response.status_code == 200
+    assert workspace_response.json()["can"]["update_member"] is False
+    assert workspace_response.json()["can"]["delete_member"] is False
+    assert project_response.json()["can"]["update_members"] is False
+
+    member_can = can_for_members(
+        db_session,
+        _actor(actor),
+        world.workspace,
+        [SimpleNamespace(user_id=world.empty.id, status="invited")],
+    )[world.empty.id]
+    assert member_can.update is False
+    assert member_can.delete is False
+    assert member_can.resend_invite is False
+
+    override_can = can_for_project_members(
+        db_session,
+        _actor(actor),
+        world.project,
+        [SimpleNamespace(user_id=world.empty.id, status="active")],
+        workspace_archived=False,
+    )[world.empty.id]
+    assert override_can.update is False
+    assert override_can.delete is False
 
 
 def test_member_lists_have_bounded_queries_and_cursor(client, db_session):
@@ -2477,16 +2633,24 @@ def test_mutations_recheck_actor_rights_after_workspace_lock(
             Grant("project", "update"),
         ],
         "remove_member": [Grant("member", "read"), Grant("member", "delete")],
-        "put_override": [Grant("project", "read"), Grant("member", "update")],
-        "delete_override": [Grant("project", "read"), Grant("member", "delete")],
+        "put_override": [
+            Grant("project", "read"),
+            Grant("member", "read"),
+            Grant("member", "update"),
+        ],
+        "delete_override": [
+            Grant("project", "read"),
+            Grant("member", "read"),
+            Grant("member", "delete"),
+        ],
     }[operation]
     reduced_grants = {
         "update_workspace": [Grant("workspace", "read")],
         "create_project": [Grant("workspace", "read")],
         "update_project": [Grant("project", "read")],
         "remove_member": [Grant("member", "read")],
-        "put_override": [Grant("project", "read")],
-        "delete_override": [Grant("project", "read")],
+        "put_override": [Grant("project", "read"), Grant("member", "read")],
+        "delete_override": [Grant("project", "read"), Grant("member", "read")],
     }[operation]
     actor = _user(db_session)
     role = _role(db_session, world.workspace, "Race actor", grants)
