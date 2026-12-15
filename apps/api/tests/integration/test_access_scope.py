@@ -5,8 +5,9 @@ from uuid import uuid4
 
 from sqlalchemy import event, select
 
-from src.core.db import engine
+from src.core.db import SessionLocal, engine
 from src.core.time import utcnow
+from src.modules.access import policy
 from src.modules.access.catalog import DEFAULT_ROLE_GRANTS, Grant
 from src.modules.access.filters import (
     visible_audit,
@@ -21,6 +22,8 @@ from src.modules.access.service import (
     can_for_projects,
     can_for_roles,
     can_for_workspaces,
+    lock_workspace_access,
+    workspace_grants,
 )
 from src.modules.audit.models import AuditLog
 from src.modules.identity.models import AppUser
@@ -174,10 +177,24 @@ def test_audit_filter_follows_the_scope_rules(db_session):
     project = _project(db_session, workspace)
     owner = _user(db_session)
     viewer = _user(db_session)
+    workspace_auditor = _user(db_session)
+    override_auditor = _user(db_session)
     _member(db_session, owner, workspace, roles["Owner"])
     _member(db_session, viewer, workspace, roles["Viewer"])
+    workspace_audit_only = _role(
+        db_session, workspace, "Workspace Auditor", [Grant("audit_log", "read")]
+    )
+    _member(db_session, workspace_auditor, workspace, workspace_audit_only)
+    override_audit_only = _role(
+        db_session, workspace, "Override Auditor", [Grant("audit_log", "read")]
+    )
+    _member(db_session, override_auditor, workspace, roles["Viewer"])
+    _override(db_session, override_auditor, project, override_audit_only)
     auditor = _role(
-        db_session, workspace, "Auditor Override", [Grant("audit_log", "read")]
+        db_session,
+        workspace,
+        "Auditor Override",
+        [Grant("audit_log", "read"), Grant("project", "read")],
     )
     auditor_user = _user(db_session)
     _member(db_session, auditor_user, workspace, roles["Viewer"])
@@ -204,8 +221,31 @@ def test_audit_filter_follows_the_scope_rules(db_session):
     # Instance-level rows have no workspace and are godmode-only.
     assert session_audit_ids(db_session, owner) == set()
     assert _visible_audit_ids(db_session, viewer, workspace) == set()
-    # The override has audit_log:read, so the project row is visible.
+    assert _visible_audit_ids(db_session, workspace_auditor, workspace) == {
+        workspace_row.id
+    }
+    assert _visible_audit_ids(db_session, override_auditor, workspace) == set()
+    # Project audit requires both project:read and audit_log:read.
     assert _visible_audit_ids(db_session, auditor_user, workspace) == {project_row.id}
+    workspace_can = can_for_workspaces(
+        db_session, _actor(workspace_auditor), [workspace]
+    )[workspace.id]
+    project_can = can_for_projects(
+        db_session, _actor(workspace_auditor), [project], workspace_archived=False
+    )[project.id]
+    override_workspace_can = can_for_workspaces(
+        db_session, _actor(override_auditor), [workspace]
+    )[workspace.id]
+    override_project_can = can_for_projects(
+        db_session, _actor(override_auditor), [project], workspace_archived=False
+    )[project.id]
+
+    # Workspace-level audit permission does not imply project visibility.
+    assert workspace_can.read_audit is True
+    assert project_can.read_audit is False
+    # An audit-only project override neither exposes project audit nor workspace audit.
+    assert override_workspace_can.read_audit is False
+    assert override_project_can.read_audit is False
 
 
 def test_godmode_sees_every_workspace_and_audit_row(db_session):
@@ -280,6 +320,31 @@ def test_can_for_workspaces_sees_audit_through_a_project_override(db_session):
     assert can.read_audit is True
     # An override never opens workspace-level rights (spec project 4.2).
     assert can.delete_member is False
+
+
+def test_lock_workspace_access_refreshes_permissions_and_archive_state(db_session):
+    workspace, roles = _workspace(db_session)
+    user = _user(db_session)
+    _member(db_session, user, workspace, roles["Owner"])
+    initial_grants = workspace_grants(db_session, user.id, [workspace.id])[workspace.id]
+    assert policy.is_allowed(initial_grants, "workspace", "update")
+
+    with SessionLocal() as concurrent_session:
+        concurrent_workspace = concurrent_session.get(Workspace, workspace.id)
+        concurrent_role = concurrent_session.get(Role, roles["Owner"].id)
+        update_grant = concurrent_session.get(
+            RoleGrant, (concurrent_role.id, "workspace", "update")
+        )
+        concurrent_session.delete(update_grant)
+        concurrent_workspace.archived_at = utcnow()
+        concurrent_session.commit()
+
+    refreshed_workspace, refreshed_grants = lock_workspace_access(
+        db_session, workspace.id, _actor(user)
+    )
+
+    assert refreshed_workspace.archived_at is not None
+    assert policy.is_allowed(refreshed_grants, "workspace", "update") is False
 
 
 def test_can_for_projects_uses_the_override_role(db_session):

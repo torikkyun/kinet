@@ -80,7 +80,7 @@ Ví dụ workspace: `{"read": true, "update": false, "archive": false, "create_p
 | 403 | `FORBIDDEN` | Đọc được nhưng không được thao tác |
 | 403 | `ORIGIN_FORBIDDEN` | Mutation từ origin không cho phép |
 | 403 | `SETUP_TOKEN_INVALID` | `/setup` có `SETUP_TOKEN` nhưng token gửi lên sai |
-| 403 | `SELF_MODIFY_FORBIDDEN` | Tự đổi role, tự thu hồi membership, tự disable hoặc tự thu cờ godmode |
+| 403 | `SELF_MODIFY_FORBIDDEN` | Người không phải godmode tự đổi role hoặc rời workspace; mọi người dùng bị cấm tự disable hoặc tự đổi cờ godmode |
 | 403 | `ESCALATION_FORBIDDEN` | Gán/đổi/thu hồi role vượt quyền người thao tác (spec dự án 4.5) |
 | 404 | `NOT_FOUND` | Không tồn tại hoặc không có quyền read |
 | 405 | `METHOD_NOT_ALLOWED` | Sai method; có header `Allow` |
@@ -119,6 +119,9 @@ commit contract.
 `Can` xử lý theo thứ tự: chưa đăng nhập → 401; không đọc được tài nguyên → 404; đọc được nhưng thiếu
 quyền → 403; đã archive mà ghi → 409 `ARCHIVED`.
 
+Audit cấp project yêu cầu role hiệu lực đồng thời có `audit_log:read` và `project:read`.
+Audit cấp workspace chỉ yêu cầu `audit_log:read` trên role workspace.
+
 ## Phân trang và lọc
 
 - `GET /workspaces` và `GET /workspaces/{ws}/projects` nhận `include_archived` (mặc định `false`).
@@ -132,6 +135,8 @@ quyền → 403; đã archive mà ghi → 409 `ARCHIVED`.
   `assignment`, `classification`, `structure`) được lưu thành `[]`; gửi rỗng cũng là mọi nhóm. FE
   không cho lưu khi người dùng chưa chọn nhóm nào.
 - Clone nhận `name`; bỏ trống thì server đặt `"<tên gốc> (bản sao)"`, người tạo sửa lại được.
+- Người không phải godmode không được tự đổi role hoặc tự thu hồi membership. Godmode được tự đổi
+  role, đặt/gỡ override của mình và tự rời workspace.
 
 ## Member và override
 
@@ -141,6 +146,9 @@ quyền → 403; đã archive mà ghi → 409 `ARCHIVED`.
   lực (override nếu có, ngược lại role workspace), `is_override` và `can`.
 - `PUT .../projects/{key}/members/{user_id}` cho người ngoài danh sách đó, khi người gọi không có
   `member:read` ở workspace, trả `404 NOT_FOUND` như tài nguyên không tồn tại.
+- `PATCH`/`DELETE` thành viên workspace yêu cầu `member:read` ở workspace; `PUT`/`DELETE` override
+  yêu cầu quyền này theo role hiệu lực ở project; thiếu quyền đọc tương ứng thì trả `404 NOT_FOUND`
+  như tài nguyên không tồn tại trước khi xét quyền ghi, leo thang hoặc archive.
 
 ## SMTP
 

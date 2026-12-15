@@ -2,17 +2,33 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, StringConstraints, model_validator
+from pydantic import AfterValidator, BaseModel, StringConstraints, model_validator
 
-from src.core.schemas import Email, Locale, UserStatus, reject_explicit_nulls
+from src.core.schemas import (
+    Email,
+    Locale,
+    UserStatus,
+    reject_control_characters,
+    reject_explicit_nulls,
+)
 from src.modules.access.schemas import MemberCan, OverrideCan, ProjectCan, WorkspaceCan
 
 Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]{2,40}$")]
 ProjectKey = Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9]{1,9}$")]
 WorkspaceName = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=120),
+    AfterValidator(reject_control_characters),
 ]
 ProjectName = WorkspaceName
+
+
+def _reject_description_controls(value: str) -> str:
+    reject_control_characters(value.replace("\n", "").replace("\t", ""))
+    return value
+
+
+ProjectDescription = Annotated[str, AfterValidator(_reject_description_controls)]
 PersonName = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
 ]
@@ -45,14 +61,14 @@ class WorkspaceList(BaseModel):
 class ProjectCreate(BaseModel):
     key: ProjectKey
     name: ProjectName
-    description: str | None = None
+    description: ProjectDescription | None = None
     start_date: date | None = None
     target_date: date | None = None
 
 
 class ProjectUpdate(BaseModel):
     name: ProjectName | None = None
-    description: str | None = None
+    description: ProjectDescription | None = None
     start_date: date | None = None
     target_date: date | None = None
 

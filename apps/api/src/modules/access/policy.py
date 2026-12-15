@@ -142,14 +142,16 @@ def can_change_member(
     workspace_grants: Iterable[GrantLike],
     workspace_change: RoleChange | None = None,
     project_changes: Iterable[tuple[Iterable[GrantLike], RoleChange]] = (),
+    godmode: bool = False,
 ) -> bool:
     """Spec 4.5 laws 1-6 in one place (K9).
 
     `workspace_grants` is the actor's workspace role. Each project change pairs
     the actor's effective grants in that project with the before/after role
-    there. Godmode callers never reach this function: it decides for everyone
-    else.
+    there. Godmode bypasses both the role-subset and self-modification checks.
     """
+    if godmode:
+        return True
     if is_self:
         return False
     if workspace_change is not None and not _scope_change_allowed(
@@ -193,6 +195,7 @@ def workspace_can(
     `archive` keeps the permission because the same grant unarchives.
     """
     writable = not archived
+    member_readable = godmode or _permits(grants, "member", "read")
     return WorkspaceCan(
         read=godmode or _permits(grants, "workspace", "read"),
         # The route gate hides an unreadable workspace as 404, so `can` needs
@@ -205,10 +208,13 @@ def workspace_can(
         ),
         archive=godmode,
         create_project=writable and (godmode or _permits(grants, "project", "create")),
-        read_members=godmode or _permits(grants, "member", "read"),
+        read_members=member_readable,
         create_member=writable and (godmode or _permits(grants, "member", "create")),
-        update_member=writable and (godmode or _permits(grants, "member", "update")),
-        delete_member=godmode or _permits(grants, "member", "delete"),
+        update_member=writable
+        and member_readable
+        and (godmode or _permits(grants, "member", "update")),
+        delete_member=member_readable
+        and (godmode or _permits(grants, "member", "delete")),
         read_roles=godmode or _permits(grants, "role", "read"),
         manage_roles=writable and godmode,
         read_audit=(
@@ -226,14 +232,23 @@ def project_can(
     workspace_archived: bool = False,
     godmode: bool = False,
 ) -> ProjectCan:
+    if not (godmode or _permits(grants, "project", "read")):
+        return ProjectCan()
     writable = not archived and not workspace_archived
+    member_readable = godmode or _permits(grants, "member", "read")
     return ProjectCan(
         update=writable and (godmode or _permits(grants, "project", "update")),
         archive=(godmode or _permits(grants, "project", "delete"))
         and (archived or not workspace_archived),
-        read_members=godmode or _permits(grants, "member", "read"),
-        update_members=writable and (godmode or _permits(grants, "member", "update")),
-        read_audit=godmode or _permits(grants, "audit_log", "read"),
+        read_members=member_readable,
+        update_members=writable
+        and member_readable
+        and (godmode or _permits(grants, "member", "update")),
+        read_audit=godmode
+        or (
+            _permits(grants, "audit_log", "read")
+            and _permits(grants, "project", "read")
+        ),
     )
 
 
@@ -258,9 +273,11 @@ def member_can(
             resend_invite=writable and is_invited,
         )
 
+    can_read_members = _permits(actor_workspace_grants, "member", "read")
     return MemberCan(
         update=(
             writable
+            and can_read_members
             and _permits(actor_workspace_grants, "member", "update")
             and can_change_member(
                 is_self=is_self,
@@ -272,7 +289,8 @@ def member_can(
             )
         ),
         delete=(
-            _permits(actor_workspace_grants, "member", "delete")
+            can_read_members
+            and _permits(actor_workspace_grants, "member", "delete")
             and can_change_member(
                 is_self=is_self,
                 workspace_grants=actor_workspace_grants,
@@ -289,6 +307,7 @@ def member_can(
         resend_invite=(
             writable
             and is_invited
+            and can_read_members
             and _permits(actor_workspace_grants, "member", "create")
         ),
     )
@@ -315,9 +334,11 @@ def project_member_can(
             delete=writable and member_override_grants is not None,
         )
 
+    can_read_members = _permits(actor_project_grants, "member", "read")
     return OverrideCan(
         update=(
             writable
+            and can_read_members
             and _permits(actor_project_grants, "member", "update")
             and can_change_member(
                 is_self=is_self,
@@ -335,6 +356,7 @@ def project_member_can(
         ),
         delete=(
             writable
+            and can_read_members
             and member_override_grants is not None
             and _permits(actor_project_grants, "member", "delete")
             and can_change_member(

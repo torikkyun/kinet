@@ -187,6 +187,33 @@ def test_nobody_can_change_their_own_role_or_revoke_themselves():
     )
 
 
+@pytest.mark.parametrize(
+    ("workspace_change", "project_changes"),
+    [
+        (RoleChange(before=OWNER, after=VIEWER), ()),
+        (None, ((OWNER, RoleChange(before=None, after=OWNER)),)),
+        (None, ((OWNER, RoleChange(before=OWNER, after=None)),)),
+        (
+            RoleChange(before=OWNER, after=None),
+            ((OWNER, RoleChange(before=OWNER, after=None)),),
+        ),
+    ],
+)
+def test_godmode_can_change_own_role_overrides_and_membership(
+    workspace_change, project_changes
+):
+    assert (
+        can_change_member(
+            godmode=True,
+            is_self=True,
+            workspace_grants=(),
+            workspace_change=workspace_change,
+            project_changes=project_changes,
+        )
+        is True
+    )
+
+
 def test_an_owner_can_assign_a_subset_role_but_not_a_member_admin_role():
     assign_member = RoleChange(before=None, after=MEMBER)
 
@@ -482,6 +509,17 @@ def test_workspace_can_for_godmode_allows_management_but_not_writes_when_archive
 def test_workspace_read_audit_can_come_from_a_project_override():
     assert workspace_can(MEMBER, read_audit_through_project=True).read_audit is True
     assert workspace_can(MEMBER).read_audit is False
+
+
+def test_project_read_audit_requires_both_project_and_audit_grants():
+    audit_only = grants(("audit_log", "read"))
+
+    assert project_can(audit_only).read_audit is False
+    assert workspace_can(audit_only).read_audit is True
+    assert (
+        project_can(grants(("audit_log", "read"), ("project", "read"))).read_audit
+        is True
+    )
 
 
 def test_project_can_hides_writes_when_the_workspace_or_project_is_archived():
