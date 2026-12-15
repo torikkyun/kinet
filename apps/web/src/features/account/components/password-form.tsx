@@ -73,7 +73,7 @@ export function PasswordForm({ email }: { email: string }) {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit}>
-          <Input
+          <input
             type="text"
             name="username"
             autoComplete="username"
@@ -81,6 +81,7 @@ export function PasswordForm({ email }: { email: string }) {
             className="sr-only"
             tabIndex={-1}
             readOnly
+            aria-hidden="true"
           />
           <FieldGroup>
             <Field data-invalid={invalidCurrentPassword || undefined}>
