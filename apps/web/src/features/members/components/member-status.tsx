@@ -86,7 +86,12 @@ export function MemberEmailStatus({
       )}
       {error != null && <ErrorAlert error={error} />}
       {showGodmodeEmailLink && (
-        <Button size="sm" variant="link" render={<Link to="/god/email" />}>
+        <Button
+          size="sm"
+          variant="link"
+          nativeButton={false}
+          render={<Link to="/god/email" />}
+        >
           {t("members.smtpGodmodeLink")}
         </Button>
       )}
