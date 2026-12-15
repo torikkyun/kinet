@@ -253,6 +253,10 @@ export function MemberInviteDialog({
               <Field>
                 <FieldLabel htmlFor="member-invite-locale">{t("members.emailLocale")}</FieldLabel>
                 <Select
+                  items={[
+                    { value: "vi", label: t("language.vi") },
+                    { value: "en", label: t("language.en") },
+                  ]}
                   value={locale}
                   onValueChange={(value) => {
                     if (value === "vi" || value === "en") setLocale(value)

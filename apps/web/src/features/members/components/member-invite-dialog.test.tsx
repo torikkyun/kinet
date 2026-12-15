@@ -66,4 +66,21 @@ describe("MemberInviteDialog override validation", () => {
 
     expect(await screen.findByText(i18n.t("errors.VALIDATION_FAILED"))).toBeTruthy()
   })
+
+  it("shows the translated email language label", () => {
+    render(
+      <MemberInviteDialog
+        workspaceSlug="acme"
+        workspaceName="Acme"
+        projects={[]}
+        roles={[]}
+        rolesLoading={false}
+        rolesError={null}
+        onRetryRoles={() => {}}
+        onClose={() => {}}
+      />,
+    )
+
+    expect(screen.getByLabelText("Ngôn ngữ email").textContent).toContain("Tiếng Việt")
+  })
 })
