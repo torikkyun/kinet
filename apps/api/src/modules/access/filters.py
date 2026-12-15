@@ -124,8 +124,13 @@ def visible_audit(
     workspace_read = _workspace_grant_exists(
         workspace_id, actor.id, "audit_log", "read"
     )
-    project_read = _override_grant_exists(
-        AuditLog.project_id, actor.id, "audit_log", "read"
+    project_audit = and_(
+        _override_grant_exists(AuditLog.project_id, actor.id, "audit_log", "read"),
+        _override_grant_exists(AuditLog.project_id, actor.id, "project", "read"),
+    )
+    workspace_project_audit = and_(
+        workspace_read,
+        _workspace_grant_exists(workspace_id, actor.id, "project", "read"),
     )
     return and_(
         AuditLog.workspace_id == workspace_id,
@@ -133,10 +138,10 @@ def visible_audit(
             and_(AuditLog.project_id.is_(None), workspace_read),
             and_(
                 AuditLog.project_id.is_not(None),
-                project_read
+                project_audit
                 | and_(
                     not_(_has_override(AuditLog.project_id, actor.id)),
-                    workspace_read,
+                    workspace_project_audit,
                 ),
             ),
         ),
