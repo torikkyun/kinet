@@ -2701,7 +2701,8 @@ def test_mutations_recheck_actor_rights_after_workspace_lock(
     )
 
     assert demotion.status_code == 200
-    assert pending.status_code in (403, 404)
+    assert pending.status_code == 403
+    assert pending.json()["error"]["code"] == "FORBIDDEN"
     assert _request_audit_rows(pending.headers["x-request-id"]) == []
     with SessionLocal() as session:
         assert (
