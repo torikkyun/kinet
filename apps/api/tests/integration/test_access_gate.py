@@ -1313,6 +1313,35 @@ def test_project_create_only_role_can_create_without_workspace_read(client, db_s
     assert archived.json()["error"]["code"] == "ARCHIVED"
 
 
+def test_created_project_can_is_false_without_project_read(client, db_session):
+    world = _world(db_session)
+    creator = _user(db_session)
+    role = _role(
+        db_session,
+        world.workspace,
+        "Project creator without project:read",
+        [
+            Grant("project", "create"),
+            Grant("project", "update"),
+            Grant("project", "delete"),
+            Grant("member", "read"),
+            Grant("member", "update"),
+        ],
+    )
+    _member(db_session, creator, world.workspace, role)
+    _login(client, db_session, creator)
+
+    created = client.post(
+        "/api/v1/workspaces/acme/projects", json={"key": "NEW", "name": "New"}
+    )
+    assert created.status_code == 201
+    assert not any(created.json()["can"].values())
+
+    project_url = "/api/v1/workspaces/acme/projects/NEW"
+    assert client.patch(project_url, json={"name": "Renamed"}).status_code == 404
+    assert client.get(project_url + "/members").status_code == 404
+
+
 def test_project_can_matches_the_project_route_gates(client, db_session):
     world = _world(db_session)
     god = _user(db_session, is_godmode=True)

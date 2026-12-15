@@ -228,6 +228,8 @@ def project_can(
     workspace_archived: bool = False,
     godmode: bool = False,
 ) -> ProjectCan:
+    if not (godmode or _permits(grants, "project", "read")):
+        return ProjectCan()
     writable = not archived and not workspace_archived
     return ProjectCan(
         update=writable and (godmode or _permits(grants, "project", "update")),
