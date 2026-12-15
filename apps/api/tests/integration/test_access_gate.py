@@ -1342,6 +1342,43 @@ def test_created_project_can_is_false_without_project_read(client, db_session):
     assert client.get(project_url + "/members").status_code == 404
 
 
+def test_workspace_can_read_audit_through_project_requires_project_read(
+    client, db_session
+):
+    world = _world(db_session)
+    auditor = _user(db_session)
+    _member(db_session, auditor, world.workspace, world.roles["Viewer"])
+    audit_without_project_read = _role(
+        db_session,
+        world.workspace,
+        "Project audit without read",
+        [Grant("audit_log", "read"), Grant("project", "update")],
+    )
+    _override(db_session, auditor, world.project, audit_without_project_read)
+    _login(client, db_session, auditor)
+
+    response = client.get("/api/v1/workspaces/acme")
+    assert response.status_code == 200
+    assert response.json()["can"]["read_audit"] is False
+
+    audit_with_project_read = _role(
+        db_session,
+        world.workspace,
+        "Project audit with read",
+        [
+            Grant("audit_log", "read"),
+            Grant("project", "update"),
+            Grant("project", "read"),
+        ],
+    )
+    override = db_session.get(ProjectMembership, (auditor.id, world.project.id))
+    override.role_id = audit_with_project_read.id
+    db_session.commit()
+    response = client.get("/api/v1/workspaces/acme")
+    assert response.status_code == 200
+    assert response.json()["can"]["read_audit"] is True
+
+
 def test_project_can_matches_the_project_route_gates(client, db_session):
     world = _world(db_session)
     god = _user(db_session, is_godmode=True)
@@ -1686,6 +1723,48 @@ def test_member_lists_filter_projects_and_project_members(client, db_session):
         for item in project_members.json()["items"]
         if item["user_id"] == str(world.empty.id)
     )["is_override"]
+
+
+def test_project_member_list_hides_members_without_project_read(client, db_session):
+    world = _world(db_session)
+    hidden = _user(db_session)
+    hidden_role = _role(db_session, world.workspace, "No project access", [])
+    _member(db_session, hidden, world.workspace, hidden_role)
+    manager = _user(db_session)
+    manager_role = _role(
+        db_session,
+        world.workspace,
+        "Project member manager",
+        [
+            Grant("project", "read"),
+            Grant("member", "read"),
+            Grant("member", "update"),
+        ],
+    )
+    workspace_reader = _role(
+        db_session, world.workspace, "Workspace reader", [Grant("workspace", "read")]
+    )
+    _member(db_session, manager, world.workspace, workspace_reader)
+    _override(db_session, manager, world.project, manager_role)
+    _login(client, db_session, manager)
+
+    listed = client.get("/api/v1/workspaces/acme/projects/KIN/members")
+    assert listed.status_code == 200
+    assert str(hidden.id) not in {item["user_id"] for item in listed.json()["items"]}
+
+    hidden_response = client.put(
+        f"/api/v1/workspaces/acme/projects/KIN/members/{hidden.id}",
+        json={"role_id": str(world.roles["Viewer"].id)},
+    )
+    missing_response = client.put(
+        f"/api/v1/workspaces/acme/projects/KIN/members/{uuid4()}",
+        json={"role_id": str(world.roles["Viewer"].id)},
+    )
+    assert hidden_response.status_code == missing_response.status_code == 404
+    assert _body_without_request_id(hidden_response) == _body_without_request_id(
+        missing_response
+    )
+    assert _request_audit_rows(hidden_response.headers["x-request-id"]) == []
 
 
 def test_member_mutations_enforce_k9_and_audit_cascade(client, db_session):
@@ -2312,6 +2391,246 @@ def test_member_update_rechecks_changed_grants_after_workspace_lock(client, db_s
     assert pending.status_code == 403
     assert pending.json()["error"]["code"] == "FORBIDDEN"
     assert _request_audit_rows(pending.headers["x-request-id"]) == []
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [
+        "update_workspace",
+        "create_project",
+        "update_project",
+        "remove_member",
+        "put_override",
+        "delete_override",
+    ],
+)
+def test_mutations_recheck_actor_rights_after_workspace_lock(
+    client, db_session, operation
+):
+    world = _world(db_session)
+    grants = {
+        "update_workspace": [
+            Grant("workspace", "read"),
+            Grant("workspace", "update"),
+        ],
+        "create_project": [Grant("project", "create")],
+        "update_project": [
+            Grant("project", "read"),
+            Grant("project", "update"),
+        ],
+        "remove_member": [Grant("member", "read"), Grant("member", "delete")],
+        "put_override": [Grant("project", "read"), Grant("member", "update")],
+        "delete_override": [Grant("project", "read"), Grant("member", "delete")],
+    }[operation]
+    actor = _user(db_session)
+    role = _role(db_session, world.workspace, "Race actor", grants)
+    low = _role(db_session, world.workspace, "Race low", [Grant("project", "read")])
+    _member(db_session, actor, world.workspace, role)
+    target = world.empty
+    target_membership = db_session.get(
+        WorkspaceMembership, (target.id, world.workspace.id)
+    )
+    target_membership.role_id = low.id
+    db_session.commit()
+    if operation == "delete_override":
+        _override(db_session, target, world.project, low)
+    actor_token = _token_for(db_session, actor)
+    _login(client, db_session, _user(db_session, is_godmode=True))
+
+    def first(local):
+        local.headers["Cookie"] = f"{SESSION_COOKIE}={actor_token}"
+        if operation == "update_workspace":
+            return local.patch("/api/v1/workspaces/acme", json={"name": "Changed"})
+        if operation == "create_project":
+            return local.post(
+                "/api/v1/workspaces/acme/projects",
+                json={"key": "NEW", "name": "New"},
+            )
+        if operation == "update_project":
+            return local.patch(
+                "/api/v1/workspaces/acme/projects/KIN", json={"name": "Changed"}
+            )
+        if operation == "remove_member":
+            return local.delete(f"/api/v1/workspaces/acme/members/{target.id}")
+        if operation == "put_override":
+            return local.put(
+                f"/api/v1/workspaces/acme/projects/KIN/members/{target.id}",
+                json={"role_id": str(low.id)},
+            )
+        return local.delete(f"/api/v1/workspaces/acme/projects/KIN/members/{target.id}")
+
+    pending, demotion = _interleave_before_workspace_lock(
+        first,
+        lambda: client.patch(
+            f"/api/v1/workspaces/acme/members/{actor.id}", json={"role_id": None}
+        ),
+    )
+
+    assert demotion.status_code == 200
+    assert pending.status_code == 404
+    assert _request_audit_rows(pending.headers["x-request-id"]) == []
+    with SessionLocal() as session:
+        assert (
+            session.get(WorkspaceMembership, (actor.id, world.workspace.id)).role_id
+            is None
+        )
+        if operation == "update_workspace":
+            assert session.get(Workspace, world.workspace.id).name == "ACME"
+        elif operation == "create_project":
+            assert (
+                session.scalar(
+                    select(Project).where(
+                        Project.workspace_id == world.workspace.id,
+                        Project.key == "NEW",
+                    )
+                )
+                is None
+            )
+        elif operation == "update_project":
+            assert session.get(Project, world.project.id).name == "Kinet"
+        elif operation == "remove_member":
+            assert (
+                session.get(
+                    WorkspaceMembership, (target.id, world.workspace.id)
+                ).role_id
+                == low.id
+            )
+        elif operation == "put_override":
+            assert session.get(ProjectMembership, (target.id, world.project.id)) is None
+        else:
+            assert (
+                session.get(ProjectMembership, (target.id, world.project.id)).role_id
+                == low.id
+            )
+
+
+@pytest.mark.parametrize(
+    "operation", ["update_workspace", "update_project", "update_member", "update_role"]
+)
+def test_mutations_recheck_archive_state_after_workspace_lock(
+    client, db_session, operation
+):
+    world = _world(db_session)
+    god = _user(db_session, is_godmode=True)
+    token = _token_for(db_session, god)
+
+    def first(local):
+        local.headers["Cookie"] = f"{SESSION_COOKIE}={token}"
+        if operation == "update_workspace":
+            return local.patch("/api/v1/workspaces/acme", json={"name": "Changed"})
+        if operation == "update_project":
+            return local.patch(
+                "/api/v1/workspaces/acme/projects/KIN", json={"name": "Changed"}
+            )
+        if operation == "update_member":
+            return local.patch(
+                f"/api/v1/workspaces/acme/members/{world.viewer.id}",
+                json={"role_id": str(world.roles["Owner"].id)},
+            )
+        return local.patch(
+            f"/api/v1/workspaces/acme/roles/{world.roles['Viewer'].id}",
+            json={"name": "Changed"},
+        )
+
+    def archive():
+        with SessionLocal() as session:
+            if operation == "update_project":
+                resource = session.get(Project, world.project.id)
+            else:
+                resource = session.get(Workspace, world.workspace.id)
+            resource.archived_at = utcnow()
+            session.commit()
+
+    pending, _ = _interleave_before_workspace_lock(first, archive)
+
+    assert pending.status_code == 409
+    assert pending.json()["error"]["code"] == "ARCHIVED"
+    assert _request_audit_rows(pending.headers["x-request-id"]) == []
+    with SessionLocal() as session:
+        if operation == "update_project":
+            assert session.get(Project, world.project.id).archived_at is not None
+            assert session.get(Project, world.project.id).name == "Kinet"
+            assert session.get(Workspace, world.workspace.id).archived_at is None
+        else:
+            assert session.get(Workspace, world.workspace.id).archived_at is not None
+        if operation == "update_workspace":
+            assert session.get(Workspace, world.workspace.id).name == "ACME"
+        elif operation == "update_member":
+            assert (
+                session.get(
+                    WorkspaceMembership, (world.viewer.id, world.workspace.id)
+                ).role_id
+                == world.roles["Viewer"].id
+            )
+        elif operation == "update_role":
+            assert session.get(Role, world.roles["Viewer"].id).name == "Viewer"
+
+
+def test_role_grant_updates_wait_for_workspace_mutations(client, db_session):
+    world = _world(db_session)
+    actor = _user(db_session)
+    actor_role = _role(
+        db_session,
+        world.workspace,
+        "Locking manager",
+        [
+            Grant("project", "read"),
+            Grant("member", "read"),
+            Grant("member", "update"),
+        ],
+    )
+    low = _role(db_session, world.workspace, "Locking low", [Grant("project", "read")])
+    _member(db_session, actor, world.workspace, actor_role)
+    actor_token = _token_for(db_session, actor)
+    _login(client, db_session, _user(db_session, is_godmode=True))
+    locked = threading.Event()
+    release = threading.Event()
+    update_started = threading.Event()
+
+    def pause_after_lock(_connection, _cursor, statement, _parameters, _context, _many):
+        if "FOR NO KEY UPDATE" in statement.upper() and not locked.is_set():
+            locked.set()
+            assert release.wait(timeout=15)
+
+    def assign_role():
+        with TestClient(app, headers={"Origin": _ORIGIN}, base_url=_BASE_URL) as local:
+            local.headers["Cookie"] = f"{SESSION_COOKIE}={actor_token}"
+            return local.patch(
+                f"/api/v1/workspaces/acme/members/{world.empty.id}",
+                json={"role_id": str(low.id)},
+            )
+
+    def update_grants():
+        update_started.set()
+        return client.put(
+            f"/api/v1/workspaces/acme/roles/{actor_role.id}/grants",
+            json={
+                "grants": [
+                    {"resource": "project", "action": "read"},
+                    {"resource": "member", "action": "read"},
+                ]
+            },
+        )
+
+    event.listen(engine, "after_cursor_execute", pause_after_lock)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            assignment = executor.submit(assign_role)
+            try:
+                assert locked.wait(timeout=15)
+                grant_update = executor.submit(update_grants)
+                assert update_started.wait(timeout=5)
+                with pytest.raises(TimeoutError):
+                    grant_update.result(timeout=0.2)
+            finally:
+                release.set()
+            assigned = assignment.result(timeout=15)
+            updated = grant_update.result(timeout=15)
+    finally:
+        event.remove(engine, "after_cursor_execute", pause_after_lock)
+
+    assert assigned.status_code == 200
+    assert updated.status_code == 200
 
 
 def test_override_rechecks_project_archive_after_workspace_lock(client, db_session):
