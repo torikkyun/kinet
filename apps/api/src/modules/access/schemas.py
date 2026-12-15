@@ -21,7 +21,7 @@ FieldGroup = Literal[
 
 def _normalize_role_name(value: object) -> object:
     if isinstance(value, str):
-        return unicodedata.normalize("NFC", value)
+        return unicodedata.normalize("NFC", value).strip()
     return value
 
 

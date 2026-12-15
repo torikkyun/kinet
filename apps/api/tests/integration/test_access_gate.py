@@ -752,6 +752,39 @@ def test_role_names_are_nfc_case_insensitive_and_reject_controls(client, db_sess
     assert invalid_update.status_code == 422
 
 
+@pytest.mark.parametrize("operation", ["post", "patch", "clone"])
+@pytest.mark.parametrize("name", ["  ", "\t", "\u00a0"])
+def test_role_mutations_reject_names_that_are_blank_after_trimming(
+    client, db_session, operation, name
+):
+    world = _world(db_session)
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+    viewer_url = f"/api/v1/workspaces/acme/roles/{world.roles['Viewer'].id}"
+
+    if operation == "post":
+        response = client.post("/api/v1/workspaces/acme/roles", json={"name": name})
+    elif operation == "patch":
+        response = client.patch(viewer_url, json={"name": name})
+    else:
+        response = client.post(f"{viewer_url}/clone", json={"name": name})
+
+    assert response.status_code == 422
+
+
+def test_role_name_limit_is_checked_after_trimming(client, db_session):
+    _world(db_session)
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    response = client.post(
+        "/api/v1/workspaces/acme/roles", json={"name": " " + "a" * 80 + " "}
+    )
+
+    assert response.status_code == 201
+    assert response.json()["name"] == "a" * 80
+
+
 def test_delete_role_rejects_workspace_and_project_assignments(client, db_session):
     world = _world(db_session)
     membership_role = _role(
