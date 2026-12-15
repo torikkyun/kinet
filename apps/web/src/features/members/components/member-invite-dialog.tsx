@@ -337,7 +337,7 @@ export function MemberInviteDialog({
               />
             )}
           </FieldGroup>
-          <DialogFooter className="sticky bottom-0 bg-background">
+          <DialogFooter className="sticky bottom-0">
             <Button
               type="button"
               variant="outline"
