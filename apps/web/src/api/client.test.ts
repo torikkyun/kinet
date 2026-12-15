@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { ApiError, UNAUTHORIZED_EVENT, api } from "@/api/client"
+import { ApiError, UNAUTHORIZED_EVENT, WORKSPACE_ACCESS_ERROR_EVENT, api } from "@/api/client"
 
 function jsonResponse(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
@@ -18,6 +18,8 @@ describe("api client", () => {
     vi.unstubAllEnvs()
     vi.unstubAllGlobals()
     window.removeEventListener(UNAUTHORIZED_EVENT, listener)
+    window.removeEventListener(WORKSPACE_ACCESS_ERROR_EVENT, listener)
+    listener.mockReset()
   })
 
   const listener = vi.fn()
@@ -26,7 +28,9 @@ describe("api client", () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { status: "ok" }))
     vi.stubGlobal("fetch", fetchMock)
 
-    await expect(api<{ status: string }>("/health")).resolves.toEqual({ status: "ok" })
+    await expect(api<{ status: string }>("/health")).resolves.toEqual({
+      status: "ok"
+    })
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     const headers = new Headers(init.headers)
@@ -50,7 +54,10 @@ describe("api client", () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, {}))
     vi.stubGlobal("fetch", fetchMock)
 
-    await api("/auth/login", { method: "POST", body: JSON.stringify({ email: "a@b.c" }) })
+    await api("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email: "a@b.c" })
+    })
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(new Headers(init.headers).get("content-type")).toBe("application/json")
@@ -87,7 +94,10 @@ describe("api client", () => {
     )
     vi.stubGlobal("fetch", fetchMock)
 
-    const caught = await api("/auth/login", { method: "POST", body: "{}" }).catch((error) => error)
+    const caught = await api("/auth/login", {
+      method: "POST",
+      body: "{}"
+    }).catch((error) => error)
 
     expect(caught).toBeInstanceOf(ApiError)
     expect(caught).toMatchObject({
@@ -112,7 +122,9 @@ describe("api client", () => {
 
   it("phát sự kiện unauthorized khi 401", async () => {
     window.addEventListener(UNAUTHORIZED_EVENT, listener)
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(401, { error: { code: "UNAUTHENTICATED" } }))
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(401, { error: { code: "UNAUTHENTICATED" } }))
     vi.stubGlobal("fetch", fetchMock)
 
     await expect(api("/auth/me")).rejects.toMatchObject({
@@ -125,15 +137,45 @@ describe("api client", () => {
     expect(event.detail).toEqual({ code: "UNAUTHENTICATED" })
   })
 
+  it.each([403, 404])(
+    "phát sự kiện làm mới workspace khi route workspace trả %s",
+    async (status) => {
+      window.addEventListener(WORKSPACE_ACCESS_ERROR_EVENT, listener)
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(jsonResponse(status, { error: { code: "NOT_FOUND" } }))
+      )
+
+      await expect(api("/workspaces/acme/projects/alpha")).rejects.toBeInstanceOf(ApiError)
+
+      expect(listener).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  it("does not refresh workspace state for non-workspace routes", async () => {
+    window.addEventListener(WORKSPACE_ACCESS_ERROR_EVENT, listener)
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(jsonResponse(404, { error: { code: "NOT_FOUND" } }))
+    )
+
+    await expect(api("/me")).rejects.toBeInstanceOf(ApiError)
+
+    expect(listener).not.toHaveBeenCalled()
+  })
+
   it("không phát sự kiện khi đăng nhập sai (INVALID_CREDENTIALS, K14)", async () => {
     window.addEventListener(UNAUTHORIZED_EVENT, listener)
-    const fetchMock = vi.fn().mockResolvedValue(
-      jsonResponse(401, { error: { code: "INVALID_CREDENTIALS" } })
-    )
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(401, { error: { code: "INVALID_CREDENTIALS" } }))
     vi.stubGlobal("fetch", fetchMock)
 
     await expect(
-      api("/auth/login", { method: "POST", body: JSON.stringify({ email: "a@b.c", password: "x" }) })
+      api("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: "a@b.c", password: "x" })
+      })
     ).rejects.toMatchObject({ status: 401, code: "INVALID_CREDENTIALS" })
 
     expect(listener).not.toHaveBeenCalled()

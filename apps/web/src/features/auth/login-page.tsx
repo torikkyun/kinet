@@ -67,7 +67,11 @@ export function LoginPage() {
     <AuthCard
       title={t("login.title")}
       description={t("login.description")}
-      footer={<Link to="/forgot">{t("login.forgot")}</Link>}
+      footer={
+        <Button variant="link" size="sm" nativeButton={false} render={<Link to="/forgot" />}>
+          {t("login.forgot")}
+        </Button>
+      }
     >
       <form onSubmit={handleSubmit}>
         <FieldGroup>
@@ -76,7 +80,7 @@ export function LoginPage() {
             <Input
               id="email"
               type="email"
-              autoComplete="email"
+              autoComplete="username"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               aria-invalid={invalidCredentials || undefined}

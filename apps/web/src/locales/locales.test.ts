@@ -38,7 +38,7 @@ describe("locales", () => {
   })
 
   it("không có errors key lạ ngoài contract", () => {
-    const known = new Set([...CONTRACT_ERROR_CODES, "UNKNOWN"])
+    const known = new Set([...CONTRACT_ERROR_CODES, "NETWORK", "UNKNOWN"])
     for (const code of Object.keys(vi.errors)) {
       expect(known.has(code)).toBe(true)
     }

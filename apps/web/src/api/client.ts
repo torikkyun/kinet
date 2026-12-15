@@ -1,6 +1,7 @@
 const API_PATH = "/api/v1"
 
 export const UNAUTHORIZED_EVENT = "kinet:unauthorized"
+export const WORKSPACE_ACCESS_ERROR_EVENT = "kinet:workspace-access-error"
 
 export type ApiErrorParams = Record<string, unknown> | null
 
@@ -61,6 +62,16 @@ function notifyUnauthorized(code: string) {
   window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT, { detail: { code } }))
 }
 
+function notifyWorkspaceAccessError(path: string, status: number) {
+  if (
+    typeof window !== "undefined" &&
+    path.startsWith("/workspaces/") &&
+    (status === 403 || status === 404)
+  ) {
+    window.dispatchEvent(new Event(WORKSPACE_ACCESS_ERROR_EVENT))
+  }
+}
+
 function isJsonBody(body: BodyInit | null | undefined): boolean {
   if (typeof body !== "string") return false
   try {
@@ -89,7 +100,10 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   if (!response.ok) {
     const payload = readErrorPayload(body)
-    const code = typeof payload?.code === "string" && payload.code ? payload.code : fallbackCode(response.status)
+    const code =
+      typeof payload?.code === "string" && payload.code
+        ? payload.code
+        : fallbackCode(response.status)
     const params =
       payload?.params && typeof payload.params === "object"
         ? (payload.params as Record<string, unknown>)
@@ -98,6 +112,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
     // K14: chỉ hết phiên thật mới chuyển trang; login sai là INVALID_CREDENTIALS.
     if (code === "UNAUTHENTICATED") notifyUnauthorized(code)
+    notifyWorkspaceAccessError(path, response.status)
 
     throw new ApiError(response.status, code, params, requestId)
   }

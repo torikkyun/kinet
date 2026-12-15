@@ -22,15 +22,18 @@ import {
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar"
 import { useLogout } from "@/hooks/use-logout"
 import { useMe } from "@/hooks/use-me"
+import { useThemePreference } from "@/hooks/use-theme-preference"
 import { useUpdateProfile } from "@/hooks/use-update-profile"
 import { initials } from "@/lib/initials"
 import { isLanguage, LANGUAGES } from "@/lib/i18n"
+import { isThemePreference, THEME_PREFERENCES } from "@/lib/theme"
 
 export function UserMenu() {
   const { t } = useTranslation()
   const me = useMe()
   const logout = useLogout()
   const updateProfile = useUpdateProfile()
+  const theme = useThemePreference()
   const { isMobile } = useSidebar()
 
   if (!me.data) return null
@@ -105,6 +108,24 @@ export function UserMenu() {
                       disabled={updateProfile.isPending}
                     >
                       {t(`language.${language}`)}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuSeparator />
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>{t("userMenu.theme")}</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                <DropdownMenuRadioGroup
+                  value={theme.preference}
+                  onValueChange={(value) => {
+                    if (isThemePreference(value)) theme.setPreference(value)
+                  }}
+                >
+                  {THEME_PREFERENCES.map((preference) => (
+                    <DropdownMenuRadioItem key={preference} value={preference} closeOnClick>
+                      {t(`theme.${preference}`)}
                     </DropdownMenuRadioItem>
                   ))}
                 </DropdownMenuRadioGroup>

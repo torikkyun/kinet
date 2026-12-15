@@ -39,7 +39,11 @@ export function ActivatePage() {
       <AuthCard
         title={t("auth.invalidLinkTitle")}
         description={t("activate.invalidHint")}
-        footer={<Link to="/login">{t("auth.backToLogin")}</Link>}
+        footer={
+          <Button variant="link" size="sm" nativeButton={false} render={<Link to="/login" />}>
+            {t("auth.backToLogin")}
+          </Button>
+        }
       />
     )
   }

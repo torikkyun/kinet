@@ -29,7 +29,7 @@ export function AccountPage() {
       <PageHeader title={t("account.title")} description={t("account.description")} />
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <ProfileForm me={me.data} />
-        <PasswordForm />
+        <PasswordForm email={me.data.email} />
       </div>
     </div>
   )

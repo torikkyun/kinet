@@ -18,8 +18,8 @@ describe("apiErrorMessage", () => {
     expect(apiErrorMessage(new ApiError(418, "SOMETHING_NEW"), t)).toBe(t("errors.UNKNOWN"))
   })
 
-  it("dùng errors.UNKNOWN cho lỗi không phải ApiError", () => {
-    expect(apiErrorMessage(new Error("boom"), t)).toBe(t("errors.UNKNOWN"))
-    expect(apiErrorMessage("boom", t)).toBe(t("errors.UNKNOWN"))
+  it("dùng errors.NETWORK cho lỗi không phải ApiError", () => {
+    expect(apiErrorMessage(new Error("Failed to fetch"), t)).toBe(t("errors.NETWORK"))
+    expect(apiErrorMessage("network error", t)).toBe(t("errors.NETWORK"))
   })
 })

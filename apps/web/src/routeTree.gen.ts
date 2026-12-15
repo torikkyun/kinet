@@ -29,6 +29,7 @@ import { Route as AppWWorkspaceSlugAuditRouteImport } from './routes/_app/w/$wor
 import { Route as AppWWorkspaceSlugMembersRouteImport } from './routes/_app/w/$workspaceSlug/members'
 import { Route as AppWWorkspaceSlugRolesRouteImport } from './routes/_app/w/$workspaceSlug/roles'
 import { Route as AppWWorkspaceSlugSettingsRouteImport } from './routes/_app/w/$workspaceSlug/settings'
+import { Route as AppWWorkspaceSlugPProjectKeySettingsRouteImport } from './routes/_app/w/$workspaceSlug/p/$projectKey/settings'
 
 const AppRouteRoute = AppRouteRouteImport.update({
   id: '/_app',
@@ -131,6 +132,12 @@ const AppWWorkspaceSlugSettingsRoute =
     path: '/settings',
     getParentRoute: () => AppWWorkspaceSlugRouteRoute,
   } as any)
+const AppWWorkspaceSlugPProjectKeySettingsRoute =
+  AppWWorkspaceSlugPProjectKeySettingsRouteImport.update({
+    id: '/p/$projectKey/settings',
+    path: '/p/$projectKey/settings',
+    getParentRoute: () => AppWWorkspaceSlugRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -152,6 +159,7 @@ export interface FileRoutesByFullPath {
   '/w/$workspaceSlug/roles': typeof AppWWorkspaceSlugRolesRoute
   '/w/$workspaceSlug/settings': typeof AppWWorkspaceSlugSettingsRoute
   '/w/$workspaceSlug/': typeof AppWWorkspaceSlugIndexRoute
+  '/w/$workspaceSlug/p/$projectKey/settings': typeof AppWWorkspaceSlugPProjectKeySettingsRoute
 }
 export interface FileRoutesByTo {
   '/activate': typeof ActivateRoute
@@ -172,6 +180,7 @@ export interface FileRoutesByTo {
   '/w/$workspaceSlug/roles': typeof AppWWorkspaceSlugRolesRoute
   '/w/$workspaceSlug/settings': typeof AppWWorkspaceSlugSettingsRoute
   '/w/$workspaceSlug': typeof AppWWorkspaceSlugIndexRoute
+  '/w/$workspaceSlug/p/$projectKey/settings': typeof AppWWorkspaceSlugPProjectKeySettingsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -195,6 +204,7 @@ export interface FileRoutesById {
   '/_app/w/$workspaceSlug/roles': typeof AppWWorkspaceSlugRolesRoute
   '/_app/w/$workspaceSlug/settings': typeof AppWWorkspaceSlugSettingsRoute
   '/_app/w/$workspaceSlug/': typeof AppWWorkspaceSlugIndexRoute
+  '/_app/w/$workspaceSlug/p/$projectKey/settings': typeof AppWWorkspaceSlugPProjectKeySettingsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -218,6 +228,7 @@ export interface FileRouteTypes {
     | '/w/$workspaceSlug/roles'
     | '/w/$workspaceSlug/settings'
     | '/w/$workspaceSlug/'
+    | '/w/$workspaceSlug/p/$projectKey/settings'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/activate'
@@ -238,6 +249,7 @@ export interface FileRouteTypes {
     | '/w/$workspaceSlug/roles'
     | '/w/$workspaceSlug/settings'
     | '/w/$workspaceSlug'
+    | '/w/$workspaceSlug/p/$projectKey/settings'
   id:
     | '__root__'
     | '/_app'
@@ -260,6 +272,7 @@ export interface FileRouteTypes {
     | '/_app/w/$workspaceSlug/roles'
     | '/_app/w/$workspaceSlug/settings'
     | '/_app/w/$workspaceSlug/'
+    | '/_app/w/$workspaceSlug/p/$projectKey/settings'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -413,6 +426,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppWWorkspaceSlugSettingsRouteImport
       parentRoute: typeof AppWWorkspaceSlugRouteRoute
     }
+    '/_app/w/$workspaceSlug/p/$projectKey/settings': {
+      id: '/_app/w/$workspaceSlug/p/$projectKey/settings'
+      path: '/p/$projectKey/settings'
+      fullPath: '/w/$workspaceSlug/p/$projectKey/settings'
+      preLoaderRoute: typeof AppWWorkspaceSlugPProjectKeySettingsRouteImport
+      parentRoute: typeof AppWWorkspaceSlugRouteRoute
+    }
   }
 }
 
@@ -442,6 +462,7 @@ interface AppWWorkspaceSlugRouteRouteChildren {
   AppWWorkspaceSlugRolesRoute: typeof AppWWorkspaceSlugRolesRoute
   AppWWorkspaceSlugSettingsRoute: typeof AppWWorkspaceSlugSettingsRoute
   AppWWorkspaceSlugIndexRoute: typeof AppWWorkspaceSlugIndexRoute
+  AppWWorkspaceSlugPProjectKeySettingsRoute: typeof AppWWorkspaceSlugPProjectKeySettingsRoute
 }
 
 const AppWWorkspaceSlugRouteRouteChildren: AppWWorkspaceSlugRouteRouteChildren =
@@ -451,6 +472,8 @@ const AppWWorkspaceSlugRouteRouteChildren: AppWWorkspaceSlugRouteRouteChildren =
     AppWWorkspaceSlugRolesRoute: AppWWorkspaceSlugRolesRoute,
     AppWWorkspaceSlugSettingsRoute: AppWWorkspaceSlugSettingsRoute,
     AppWWorkspaceSlugIndexRoute: AppWWorkspaceSlugIndexRoute,
+    AppWWorkspaceSlugPProjectKeySettingsRoute:
+      AppWWorkspaceSlugPProjectKeySettingsRoute,
   }
 
 const AppWWorkspaceSlugRouteRouteWithChildren =

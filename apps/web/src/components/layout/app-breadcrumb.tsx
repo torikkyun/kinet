@@ -23,11 +23,18 @@ export function AppBreadcrumb() {
     if (parts[1]) crumbs.push(t(`godNav.${parts[1]}`, { defaultValue: t("notFound.title") }))
   } else if (parts[0] === "w") {
     crumbs.push(workspace?.name ?? t("breadcrumb.workspace"))
-    crumbs.push(
-      parts[2]
-        ? t(`workspaceNav.${parts[2]}`, { defaultValue: t("notFound.title") })
-        : t("workspaceNav.project")
-    )
+    if (parts[2] === "p" && parts[3]) {
+      crumbs.push(parts[3])
+      crumbs.push(
+        t(parts[4] === "settings" ? "projectSettings.title" : "notFound.title")
+      )
+    } else {
+      crumbs.push(
+        parts[2]
+          ? t(`workspaceNav.${parts[2]}`, { defaultValue: t("notFound.title") })
+          : t("workspaceNav.project")
+      )
+    }
   } else if (parts[0] === "account") {
     crumbs.push(t("account.title"))
   } else {

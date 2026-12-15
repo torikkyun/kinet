@@ -7,5 +7,5 @@ export function apiErrorMessage(error: unknown, t: TFunction): string {
   if (error instanceof ApiError) {
     return t(`errors.${error.code}`, { defaultValue: t("errors.UNKNOWN") })
   }
-  return t("errors.UNKNOWN")
+  return t("errors.NETWORK")
 }

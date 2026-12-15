@@ -18,7 +18,7 @@ import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password"
 import { ErrorAlert } from "@/components/error-alert"
 import { useChangePassword } from "@/features/account/hooks/use-change-password"
 
-export function PasswordForm() {
+export function PasswordForm({ email }: { email: string }) {
   const { t } = useTranslation()
   const changePassword = useChangePassword()
   const [currentPassword, setCurrentPassword] = useState("")
@@ -73,6 +73,16 @@ export function PasswordForm() {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit}>
+          <input
+            type="text"
+            name="username"
+            autoComplete="username"
+            value={email}
+            className="sr-only"
+            tabIndex={-1}
+            readOnly
+            aria-hidden="true"
+          />
           <FieldGroup>
             <Field data-invalid={invalidCurrentPassword || undefined}>
               <FieldLabel htmlFor="current-password">{t("account.currentPassword")}</FieldLabel>

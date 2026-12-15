@@ -2,7 +2,7 @@ import { useEffect } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 
-import { UNAUTHORIZED_EVENT } from "@/api/client"
+import { UNAUTHORIZED_EVENT, WORKSPACE_ACCESS_ERROR_EVENT } from "@/api/client"
 import { queryKeys } from "@/api/query-keys"
 import { isAuthPath } from "@/lib/redirect"
 
@@ -12,6 +12,10 @@ export function SessionListener() {
   const queryClient = useQueryClient()
 
   useEffect(() => {
+    const onWorkspaceAccessError = () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.workspaces, exact: true })
+    }
+
     const onUnauthorized = () => {
       if (isAuthPath(window.location.pathname)) return
       // R2: bỏ `me` trước khi chuyển trang, nếu không trang login thấy người cũ và đẩy ngược lại.
@@ -29,7 +33,11 @@ export function SessionListener() {
     }
 
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
-    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
+    window.addEventListener(WORKSPACE_ACCESS_ERROR_EVENT, onWorkspaceAccessError)
+    return () => {
+      window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
+      window.removeEventListener(WORKSPACE_ACCESS_ERROR_EVENT, onWorkspaceAccessError)
+    }
   }, [navigate, queryClient])
 
   return null
