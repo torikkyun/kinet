@@ -1,11 +1,10 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { CheckIcon, MinusIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type {
   PermissionCatalogEntry,
   RoleGrant,
-  WorkspaceRole,
 } from "@/api/endpoints/roles";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -47,6 +46,10 @@ const FIELD_GROUPS = [
 type FieldGroup = (typeof FIELD_GROUPS)[number];
 type PermissionResource = PermissionCatalogEntry["resource"];
 
+export type RoleGrantDraft = Omit<RoleGrant, "field_groups"> & {
+  field_groups: RoleGrant["field_groups"] | null;
+};
+
 const RESOURCE_SECTIONS = [
   { key: "workspace", resources: ["workspace", "role"] },
   { key: "both", resources: ["member", "audit_log"] },
@@ -75,11 +78,13 @@ const RESOURCE_NOTES: Partial<Record<PermissionResource, string>> = {
 
 type RoleGrantMatrixProps = {
   catalog: PermissionCatalogEntry[];
-  grants: WorkspaceRole["grants"];
+  grants: RoleGrantDraft[];
   editable?: boolean;
+  disabled?: boolean;
+  fieldGroupsError?: string;
   onGrantChange?: (
-    next: RoleGrant | null,
-    previous: RoleGrant | undefined,
+    next: RoleGrantDraft | null,
+    previous: RoleGrantDraft | undefined,
   ) => void;
 };
 
@@ -91,11 +96,13 @@ function GrantCell({
   permission,
   grant,
   editable,
+  disabled,
   onGrantChange,
 }: {
   permission: PermissionCatalogEntry;
-  grant: RoleGrant | undefined;
+  grant: RoleGrantDraft | undefined;
   editable: boolean;
+  disabled: boolean;
   onGrantChange?: RoleGrantMatrixProps["onGrantChange"];
 }) {
   const { t } = useTranslation();
@@ -125,6 +132,7 @@ function GrantCell({
       <div className="flex min-w-32 flex-wrap items-center gap-2">
         <Checkbox
           checked={grant !== undefined}
+          disabled={disabled}
           aria-label={grantLabel}
           onCheckedChange={(checked) =>
             onGrantChange(
@@ -146,7 +154,12 @@ function GrantCell({
         )}
         {grant && permission.scopes.length > 0 && (
           <Select
+            items={permission.scopes.filter(isScope).map((scope) => ({
+              label: t(`roles.scopes.${scope}`),
+              value: scope,
+            }))}
             value={grant.scope}
+            disabled={disabled}
             onValueChange={(value) => {
               if (value && isScope(value))
                 onGrantChange({ ...grant, scope: value }, grant);
@@ -208,26 +221,34 @@ function GrantCell({
 function FieldGroups({
   grant,
   editable,
+  disabled,
+  error,
   onGrantChange,
 }: {
-  grant: RoleGrant;
+  grant: RoleGrantDraft;
   editable: boolean;
+  disabled: boolean;
+  error?: string;
   onGrantChange?: RoleGrantMatrixProps["onGrantChange"];
 }) {
   const { t } = useTranslation();
-  const allSelected = grant.field_groups.length === 0;
+  const allSelected = grant.field_groups?.length === 0;
 
   function toggleFieldGroup(group: FieldGroup, checked: boolean) {
     if (!onGrantChange) return;
-    const selected = allSelected ? [...FIELD_GROUPS] : grant.field_groups;
+    const selected = allSelected ? [...FIELD_GROUPS] : (grant.field_groups ?? []);
     const next = FIELD_GROUPS.filter((item) =>
       item === group ? checked : selected.includes(item),
     );
-    if (next.length === 0) return;
     onGrantChange(
       {
         ...grant,
-        field_groups: next.length === FIELD_GROUPS.length ? [] : next,
+        field_groups:
+          next.length === 0
+            ? null
+            : next.length === FIELD_GROUPS.length
+              ? []
+              : next,
       },
       grant,
     );
@@ -238,32 +259,42 @@ function FieldGroups({
       <FieldLegend variant="label">
         {allSelected
           ? t("roles.fieldGroupsAll")
-          : t("roles.fieldGroupsPartial", { count: grant.field_groups.length })}
+          : t("roles.fieldGroupsPartial", {
+              count: grant.field_groups?.length ?? 0,
+            })}
       </FieldLegend>
       <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
         {FIELD_GROUPS.map((group) => {
-          const checked = allSelected || grant.field_groups.includes(group);
+          const checked =
+            allSelected || grant.field_groups?.includes(group) === true;
           const label = t(`roles.fieldGroups.${group}`);
           const id = `role-field-group-${grant.resource}-${group}`;
+          let control: ReactNode;
+          if (editable && onGrantChange) {
+            control = (
+              <Checkbox
+                id={id}
+                checked={checked}
+                disabled={disabled}
+                aria-label={label}
+                onCheckedChange={(value) =>
+                  toggleFieldGroup(group, value === true)
+                }
+              />
+            );
+          } else if (checked) {
+            control = <CheckIcon aria-label={t("roles.granted")} />;
+          } else {
+            control = (
+              <MinusIcon
+                aria-label={t("roles.notGranted")}
+                className="text-muted-foreground"
+              />
+            );
+          }
           return (
             <Field key={group} orientation="horizontal">
-              {editable && onGrantChange ? (
-                <Checkbox
-                  id={id}
-                  checked={checked}
-                  aria-label={label}
-                  onCheckedChange={(value) =>
-                    toggleFieldGroup(group, value === true)
-                  }
-                />
-              ) : checked ? (
-                <CheckIcon aria-label={t("roles.granted")} />
-              ) : (
-                <MinusIcon
-                  aria-label={t("roles.notGranted")}
-                  className="text-muted-foreground"
-                />
-              )}
+              {control}
               <FieldContent className="min-w-0">
                 <FieldLabel
                   htmlFor={editable && onGrantChange ? id : undefined}
@@ -278,6 +309,11 @@ function FieldGroups({
           );
         })}
       </div>
+      {(grant.field_groups === null || error) && (
+        <p className="text-sm text-destructive" role="alert">
+          {error ?? t("roles.fieldGroupsRequired")}
+        </p>
+      )}
     </FieldSet>
   );
 }
@@ -286,6 +322,8 @@ export function RoleGrantMatrix({
   catalog,
   grants,
   editable = false,
+  disabled = false,
+  fieldGroupsError,
   onGrantChange,
 }: RoleGrantMatrixProps) {
   const { t } = useTranslation();
@@ -391,6 +429,7 @@ export function RoleGrantMatrix({
                                 permission={permission}
                                 grant={grant}
                                 editable={editable}
+                                disabled={disabled}
                                 onGrantChange={onGrantChange}
                               />
                             ) : (
@@ -415,6 +454,8 @@ export function RoleGrantMatrix({
                           <FieldGroups
                             grant={updateGrant}
                             editable={editable}
+                            disabled={disabled}
+                            error={fieldGroupsError}
                             onGrantChange={onGrantChange}
                           />
                         </TableCell>

@@ -11,6 +11,55 @@ const mocks = vi.hoisted(() => ({
   catalog: [] as unknown[],
   roles: [] as unknown[],
   workspace: null as unknown,
+  route: {
+    options: null as unknown,
+    status: "idle" as "idle" | "blocked",
+    proceed: vi.fn(),
+    reset: vi.fn(),
+  },
+  mutations: {
+    create: {
+      mutateAsync: vi.fn(),
+      isPending: false,
+      error: null as unknown,
+      reset: vi.fn(),
+    },
+    update: {
+      mutateAsync: vi.fn(),
+      isPending: false,
+      error: null as unknown,
+      reset: vi.fn(),
+    },
+    clone: {
+      mutateAsync: vi.fn(),
+      isPending: false,
+      error: null as unknown,
+      reset: vi.fn(),
+    },
+    remove: {
+      mutateAsync: vi.fn(),
+      isPending: false,
+      error: null as unknown,
+      reset: vi.fn(),
+    },
+    grants: {
+      mutateAsync: vi.fn(),
+      isPending: false,
+      error: null as unknown,
+      reset: vi.fn(),
+    },
+  },
+}));
+
+vi.mock("@tanstack/react-router", () => ({
+  useBlocker: (options: unknown) => {
+    mocks.route.options = options;
+    return {
+      status: mocks.route.status,
+      proceed: mocks.route.proceed,
+      reset: mocks.route.reset,
+    };
+  },
 }));
 
 vi.mock("@/hooks/use-current-workspace", () => ({
@@ -33,6 +82,11 @@ vi.mock("@/features/roles/hooks/use-roles", () => ({
     isError: false,
     refetch: vi.fn(),
   }),
+  useCreateRole: () => mocks.mutations.create,
+  useUpdateRole: () => mocks.mutations.update,
+  useCloneRole: () => mocks.mutations.clone,
+  useDeleteRole: () => mocks.mutations.remove,
+  useReplaceRoleGrants: () => mocks.mutations.grants,
 }));
 
 vi.mock("@/components/not-found", () => ({
@@ -43,6 +97,7 @@ import type {
   PermissionCatalogEntry,
   WorkspaceRole,
 } from "@/api/endpoints/roles";
+import { ApiError } from "@/api/client";
 import { RolesPage } from "@/features/roles/roles-page";
 import { i18n } from "@/lib/i18n";
 
@@ -220,6 +275,17 @@ function role(index: number, name: string): WorkspaceRole {
 
 describe("RolesPage", () => {
   beforeEach(() => {
+    mocks.route.options = null;
+    mocks.route.status = "idle";
+    mocks.route.proceed.mockReset();
+    mocks.route.reset.mockReset();
+    for (const mutation of Object.values(mocks.mutations)) {
+      mutation.mutateAsync.mockReset();
+      mutation.mutateAsync.mockResolvedValue({});
+      mutation.reset.mockReset();
+      mutation.error = null;
+      mutation.isPending = false;
+    }
     i18n.changeLanguage("en");
     mocks.workspace = {
       can: { read_roles: true },
@@ -348,5 +414,440 @@ describe("RolesPage", () => {
       screen.getByRole("heading", { name: "Page not found" }),
     ).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Owner" })).toBeNull();
+  });
+
+  it("enables matrix editing only for a role and workspace that allow it", () => {
+    mocks.workspace = {
+      can: { read_roles: true, manage_roles: true },
+      name: "Acme",
+      slug: "acme",
+    };
+    mocks.roles = [
+      {
+        ...role(0, "Owner"),
+        can: { clone: true, delete: true, update: true },
+      },
+    ];
+
+    render(<RolesPage workspaceSlug="acme" />);
+
+    expect(screen.getByRole("button", { name: "Create role" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Rename" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Clone" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeTruthy();
+    expect(
+      screen.getByRole("checkbox", { name: "Workspace: Read" }).hasAttribute("disabled"),
+    ).toBe(false);
+    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(
+      true,
+    );
+  });
+
+  it("asks before switching roles with unsaved changes and keeps the matrix if canceled", () => {
+    mocks.workspace = {
+      can: { read_roles: true, manage_roles: true },
+      name: "Acme",
+      slug: "acme",
+    };
+    mocks.roles = [
+      {
+        ...role(0, "Owner"),
+        can: { clone: true, delete: true, update: true },
+      },
+      role(1, "Viewer"),
+    ];
+    render(<RolesPage workspaceSlug="acme" />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Workspace: Read" }));
+    fireEvent.click(screen.getByRole("button", { name: /Viewer/ }));
+
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
+    expect(screen.getByText("Discard unsaved changes?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Stay" }));
+
+    expect(
+      screen.getByText("Owner", { selector: '[data-slot="card-title"]' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("checkbox", { name: "Workspace: Read" }).getAttribute("aria-checked"),
+    ).toBe("false");
+  });
+
+  it("blocks saving when all field groups are cleared and sends full grants after restoring them", async () => {
+    mocks.workspace = {
+      can: { read_roles: true, manage_roles: true },
+      name: "Acme",
+      slug: "acme",
+    };
+    mocks.roles = [
+      {
+        ...role(0, "Owner"),
+        can: { clone: true, delete: true, update: true },
+      },
+    ];
+    mocks.mutations.grants.mutateAsync.mockResolvedValue({});
+    render(<RolesPage workspaceSlug="acme" />);
+
+    for (const label of [
+      "Content",
+      "State",
+      "Schedule",
+      "Assignment",
+      "Classification",
+      "Structure",
+    ]) {
+      fireEvent.click(screen.getByRole("checkbox", { name: label }));
+    }
+    expect(screen.getByText("Select at least one field group to continue.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(
+      true,
+    );
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Content" }));
+    for (const label of [
+      "State",
+      "Schedule",
+      "Assignment",
+      "Classification",
+      "Structure",
+    ]) {
+      fireEvent.click(screen.getByRole("checkbox", { name: label }));
+    }
+    fireEvent.click(
+      screen.getByRole("combobox", { name: "Scope for Work item: Read" }),
+    );
+    const ownOption = screen.getByRole("option", { name: "Own" });
+    fireEvent.pointerDown(ownOption, { pointerType: "mouse" });
+    fireEvent.click(ownOption);
+    await vi.waitFor(() => {
+      expect(
+        screen
+          .getByRole("combobox", { name: "Scope for Work item: Read" })
+          .textContent?.trim(),
+      ).toContain("Own");
+      expect(
+        screen.getByRole("button", { name: "Save" }).hasAttribute("disabled"),
+      ).toBe(false);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(mocks.mutations.grants.mutateAsync).toHaveBeenCalled());
+    const request = mocks.mutations.grants.mutateAsync.mock.calls[0]?.[0] as {
+      grants: Array<{
+        action: string;
+        field_groups: string[];
+        resource: string;
+        scope: string;
+      }>;
+    };
+    expect(request.grants).toHaveLength(grants.length);
+    expect(
+      request.grants.find(
+        (grant) => grant.resource === "work_item" && grant.action === "update",
+      )?.field_groups,
+    ).toEqual([]);
+    expect(
+      request.grants.find(
+        (grant) => grant.resource === "work_item" && grant.action === "read",
+      )?.scope,
+    ).toBe("own");
+  });
+
+  it("uses the router blocker for external navigation and tab-close prompts", () => {
+    mocks.workspace = {
+      can: { read_roles: true, manage_roles: true },
+      name: "Acme",
+      slug: "acme",
+    };
+    mocks.roles = [
+      {
+        ...role(0, "Owner"),
+        can: { clone: true, delete: true, update: true },
+      },
+    ];
+    const view = render(<RolesPage workspaceSlug="acme" />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Workspace: Read" }));
+    const options = mocks.route.options as {
+      enableBeforeUnload: boolean;
+      shouldBlockFn: (args: {
+        current: { pathname: string };
+        next: { pathname: string };
+      }) => boolean;
+    };
+    expect(options.enableBeforeUnload).toBe(true);
+    expect(
+      options.shouldBlockFn({
+        current: { pathname: "/w/acme/roles" },
+        next: { pathname: "/w/acme/members" },
+      }),
+    ).toBe(true);
+
+    mocks.route.status = "blocked";
+    view.rerender(<RolesPage workspaceSlug="acme" />);
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(mocks.route.proceed).toHaveBeenCalled();
+  });
+
+  it("keeps the form open and marks the name on ROLE_NAME_TAKEN", async () => {
+    mocks.workspace = {
+      can: { read_roles: true, manage_roles: true },
+      name: "Acme",
+      slug: "acme",
+    };
+    mocks.roles = [
+      {
+        ...role(0, "Owner"),
+        can: { clone: true, delete: true, update: true },
+      },
+    ];
+    mocks.mutations.create.mutateAsync.mockRejectedValue(
+      new ApiError(409, "ROLE_NAME_TAKEN"),
+    );
+    const view = render(<RolesPage workspaceSlug="acme" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Create role" }));
+    const name = screen.getByRole("textbox", { name: "Role name" });
+    fireEvent.change(name, { target: { value: "Owner" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create role" }));
+    await vi.waitFor(() =>
+      expect(mocks.mutations.create.mutateAsync).toHaveBeenCalled(),
+    );
+    mocks.mutations.create.error = new ApiError(409, "ROLE_NAME_TAKEN");
+    view.rerender(<RolesPage workspaceSlug="acme" />);
+
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(
+      (screen.getByRole("textbox", { name: "Role name" }) as HTMLInputElement)
+        .value,
+    ).toBe("Owner");
+    expect(screen.getByText("That role name is already used in this workspace.")).toBeTruthy();
+  });
+
+  it("shows ROLE_IN_USE in the delete dialog without closing it", async () => {
+    mocks.workspace = {
+      can: { read_roles: true, manage_roles: true },
+      name: "Acme",
+      slug: "acme",
+    };
+    mocks.roles = [
+      {
+        ...role(0, "Owner"),
+        can: { clone: true, delete: true, update: true },
+      },
+    ];
+    mocks.mutations.remove.mutateAsync.mockRejectedValue(
+      new ApiError(409, "ROLE_IN_USE"),
+    );
+    const view = render(<RolesPage workspaceSlug="acme" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await vi.waitFor(() =>
+      expect(mocks.mutations.remove.mutateAsync).toHaveBeenCalledWith("role-0"),
+    );
+    mocks.mutations.remove.error = new ApiError(409, "ROLE_IN_USE");
+    view.rerender(<RolesPage workspaceSlug="acme" />);
+
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
+    expect(screen.getByText("Could not delete Owner")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Workspace assignments: 1; project-specific assignments: 0. Reassign these people before deleting the role.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("keeps grant edits visible after a GRANT_INVALID validation error", async () => {
+    mocks.workspace = {
+      can: { read_roles: true, manage_roles: true },
+      name: "Acme",
+      slug: "acme",
+    };
+    mocks.roles = [
+      {
+        ...role(0, "Owner"),
+        can: { clone: true, delete: true, update: true },
+      },
+    ];
+    mocks.mutations.grants.mutateAsync.mockRejectedValue(
+      new ApiError(422, "GRANT_INVALID", {
+        errors: [{ loc: ["body", "grants", 0, "field_groups"] }],
+      }),
+    );
+    const view = render(<RolesPage workspaceSlug="acme" />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Workspace: Read" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() =>
+      expect(mocks.mutations.grants.mutateAsync).toHaveBeenCalled(),
+    );
+    mocks.mutations.grants.error = new ApiError(422, "GRANT_INVALID", {
+      errors: [{ loc: ["body", "grants", 0, "field_groups"] }],
+    });
+    view.rerender(<RolesPage workspaceSlug="acme" />);
+
+    expect(
+      screen.getByRole("checkbox", { name: "Workspace: Read" }).getAttribute("aria-checked"),
+    ).toBe("false");
+    expect(
+      screen.getByText("Check these fields: grants.0.field_groups."),
+    ).toBeTruthy();
+    expect(screen.getByText(/selected field groups/i)).toBeTruthy();
+  });
+
+  it("keeps the form open with entered values after ARCHIVED", async () => {
+    mocks.workspace = {
+      can: { read_roles: true, manage_roles: true },
+      name: "Acme",
+      slug: "acme",
+    };
+    mocks.roles = [
+      {
+        ...role(0, "Owner"),
+        can: { clone: true, delete: true, update: true },
+      },
+    ];
+    mocks.mutations.create.mutateAsync.mockRejectedValue(
+      new ApiError(409, "ARCHIVED"),
+    );
+    const view = render(<RolesPage workspaceSlug="acme" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Create role" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Role name" }), {
+      target: { value: "Analyst" },
+    });
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Create role",
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(mocks.mutations.create.mutateAsync).toHaveBeenCalled(),
+    );
+    mocks.mutations.create.error = new ApiError(409, "ARCHIVED");
+    view.rerender(<RolesPage workspaceSlug="acme" />);
+
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(
+      (screen.getByRole("textbox", { name: "Role name" }) as HTMLInputElement)
+        .value,
+    ).toBe("Analyst");
+    expect(
+      screen.getByText(
+        "This workspace or project is archived and cannot be changed.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("maps VALIDATION_FAILED field locations to the role name", async () => {
+    mocks.workspace = {
+      can: { read_roles: true, manage_roles: true },
+      name: "Acme",
+      slug: "acme",
+    };
+    mocks.roles = [
+      {
+        ...role(0, "Owner"),
+        can: { clone: true, delete: true, update: true },
+      },
+    ];
+    mocks.mutations.create.mutateAsync.mockRejectedValue(
+      new ApiError(422, "VALIDATION_FAILED", {
+        errors: [{ loc: ["body", "name"], type: "value_error" }],
+      }),
+    );
+    const view = render(<RolesPage workspaceSlug="acme" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Create role" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Role name" }), {
+      target: { value: "Analyst" },
+    });
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Create role",
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(mocks.mutations.create.mutateAsync).toHaveBeenCalled(),
+    );
+    mocks.mutations.create.error = new ApiError(422, "VALIDATION_FAILED", {
+      errors: [{ loc: ["body", "name"], type: "value_error" }],
+    });
+    view.rerender(<RolesPage workspaceSlug="acme" />);
+
+    expect(
+      screen.getByRole("textbox", { name: "Role name" }).getAttribute("aria-invalid"),
+    ).toBe("true");
+    expect(screen.getByText("The submitted data is invalid. Check the fields.")).toBeTruthy();
+  });
+
+  it("reports NOT_FOUND after a role target disappears", async () => {
+    mocks.workspace = {
+      can: { read_roles: true, manage_roles: true },
+      name: "Acme",
+      slug: "acme",
+    };
+    mocks.roles = [
+      {
+        ...role(0, "Owner"),
+        can: { clone: true, delete: true, update: true },
+      },
+    ];
+    mocks.mutations.create.mutateAsync.mockRejectedValue(
+      new ApiError(404, "NOT_FOUND"),
+    );
+    const view = render(<RolesPage workspaceSlug="acme" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Create role" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Role name" }), {
+      target: { value: "Analyst" },
+    });
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Create role",
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(mocks.mutations.create.mutateAsync).toHaveBeenCalled(),
+    );
+    view.rerender(<RolesPage workspaceSlug="acme" />);
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("Resource not found.")).toBeTruthy();
+  });
+
+  it("does not submit a second time while the API is slow", async () => {
+    mocks.workspace = {
+      can: { read_roles: true, manage_roles: true },
+      name: "Acme",
+      slug: "acme",
+    };
+    mocks.roles = [
+      {
+        ...role(0, "Owner"),
+        can: { clone: true, delete: true, update: true },
+      },
+    ];
+    let resolveMutation: (value: WorkspaceRole) => void = () => {};
+    mocks.mutations.create.mutateAsync.mockReturnValue(
+      new Promise<WorkspaceRole>((resolve) => {
+        resolveMutation = resolve;
+      }),
+    );
+    render(<RolesPage workspaceSlug="acme" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Create role" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Role name" }), {
+      target: { value: "Analyst" },
+    });
+    const form = dialog.querySelector("form");
+    if (!form) throw new Error("Role form was not rendered");
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+
+    expect(mocks.mutations.create.mutateAsync).toHaveBeenCalledTimes(1);
+    resolveMutation(role(20, "Analyst"));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });
