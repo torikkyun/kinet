@@ -49,7 +49,7 @@ export function invalidateRoleAccessQueries(
   ]);
 }
 
-function invalidateRolesOnNotFound(
+function invalidateRoleQueriesOnError(
   queryClient: QueryClient,
   workspaceSlug: string,
   error: unknown,
@@ -57,6 +57,15 @@ function invalidateRolesOnNotFound(
   if (error instanceof ApiError && error.status === 404) {
     return queryClient.invalidateQueries({
       queryKey: queryKeys.workspaceRoles(workspaceSlug),
+      exact: true,
+    });
+  }
+  if (
+    error instanceof ApiError &&
+    (error.status === 403 || error.code === "ARCHIVED")
+  ) {
+    return queryClient.invalidateQueries({
+      queryKey: queryKeys.workspaces,
       exact: true,
     });
   }
@@ -77,7 +86,7 @@ export function useCreateRole(workspaceSlug: string) {
     mutationFn: (input: RoleCreate) => createRole(workspaceSlug, input),
     onSuccess: () => invalidateRoleAccessQueries(queryClient, workspaceSlug),
     onError: (error) =>
-      invalidateRolesOnNotFound(queryClient, workspaceSlug, error),
+      invalidateRoleQueriesOnError(queryClient, workspaceSlug, error),
   });
 }
 
@@ -89,7 +98,7 @@ export function useUpdateRole(workspaceSlug: string) {
       updateRole(workspaceSlug, roleId, input),
     onSuccess: () => invalidateRoleAccessQueries(queryClient, workspaceSlug),
     onError: (error) =>
-      invalidateRolesOnNotFound(queryClient, workspaceSlug, error),
+      invalidateRoleQueriesOnError(queryClient, workspaceSlug, error),
   });
 }
 
@@ -106,7 +115,7 @@ export function useCloneRole(workspaceSlug: string) {
     }) => cloneRole(workspaceSlug, roleId, input),
     onSuccess: () => invalidateRoleAccessQueries(queryClient, workspaceSlug),
     onError: (error) =>
-      invalidateRolesOnNotFound(queryClient, workspaceSlug, error),
+      invalidateRoleQueriesOnError(queryClient, workspaceSlug, error),
   });
 }
 
@@ -117,7 +126,7 @@ export function useDeleteRole(workspaceSlug: string) {
     mutationFn: (roleId: string) => deleteRole(workspaceSlug, roleId),
     onSuccess: () => invalidateRoleAccessQueries(queryClient, workspaceSlug),
     onError: (error) =>
-      invalidateRolesOnNotFound(queryClient, workspaceSlug, error),
+      invalidateRoleQueriesOnError(queryClient, workspaceSlug, error),
   });
 }
 
@@ -134,7 +143,7 @@ export function useReplaceRoleGrants(workspaceSlug: string) {
     }) => replaceRoleGrants(workspaceSlug, roleId, grants),
     onSuccess: () => invalidateRoleAccessQueries(queryClient, workspaceSlug),
     onError: (error) =>
-      invalidateRolesOnNotFound(queryClient, workspaceSlug, error),
+      invalidateRoleQueriesOnError(queryClient, workspaceSlug, error),
   });
 }
 

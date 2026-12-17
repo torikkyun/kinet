@@ -83,4 +83,34 @@ describe("role mutations", () => {
     expect(queryClient.getQueryState(rolesKey)?.isInvalidated).toBe(true);
     queryClient.clear();
   });
+
+  it.each([
+    ["ARCHIVED", new ApiError(409, "ARCHIVED")],
+    ["403", new ApiError(403, "FORBIDDEN")],
+  ])("invalidates only the workspace list after %s", async (_label, error) => {
+    apiMocks.createRole.mockRejectedValue(error);
+    const queryClient = createQueryClient();
+    const workspacesKey = queryKeys.workspaces;
+    const workspaceKey = queryKeys.workspace("acme");
+    queryClient.setQueryData(workspacesKey, []);
+    queryClient.setQueryData(workspaceKey, {});
+
+    const { result } = renderHook(() => useCreateRole("acme"), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      ),
+    });
+
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ name: "Analyst" }),
+      ).rejects.toBe(error);
+    });
+
+    expect(queryClient.getQueryState(workspacesKey)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(workspaceKey)?.isInvalidated).toBe(false);
+    queryClient.clear();
+  });
 });
