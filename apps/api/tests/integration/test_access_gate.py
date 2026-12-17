@@ -1233,7 +1233,15 @@ def test_workspace_can_matches_the_workspace_route_gates(client, db_session):
                         invite_response.json()["error"]["code"] == "SMTP_NOT_CONFIGURED"
                     )
                 else:
-                    assert invite_response.status_code in (403, 404, 409)
+                    assert invite_response.status_code == _expected_access_status(
+                        actor,
+                        workspace_access,
+                        resource="member",
+                        action="create",
+                        read_resource="member",
+                        archived=workspace_archived,
+                        success_status=-1,
+                    ), invite_response.json()
                 updated_member = client.patch(
                     f"/api/v1/workspaces/acme/members/{target.user_id}",
                     json={"role_id": None},
