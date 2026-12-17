@@ -63,4 +63,5 @@ def handle_password_reset(session: Session, payload: dict[str, Any]) -> None:
             "reset_url": f"{settings.public_url}/reset#token={token}",
             "expires_at": expires_at.strftime("%Y-%m-%d %H:%M UTC"),
         },
+        secrets=[token],
     )

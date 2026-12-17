@@ -23,6 +23,7 @@ from src.main import app
 from src.modules.access.models import Role, RoleGrant
 from src.modules.audit.models import AuditLog
 from src.modules.identity.models import AppUser, UserSession
+from src.modules.instance import email as smtp_email
 from src.modules.instance.models import InstanceSettings, SmtpSettings
 from src.modules.outbox.models import Outbox
 from src.modules.workspaces import email as invite_email
@@ -620,12 +621,12 @@ def test_invite_failure_rolls_back_token_and_reports_retry(client, monkeypatch):
 
     leaked_tokens = []
 
-    def fail(*args):
-        token = args[4]["activation_url"].split("#token=", 1)[1]
+    def fail(smtp, recipient, subject, body):
+        token = re.search(r"#token=([A-Za-z0-9_-]+)", body).group(1)
         leaked_tokens.append(token)
         raise RuntimeError(f"SMTP error: {token}")
 
-    monkeypatch.setattr(invite_email, "send_email", fail)
+    monkeypatch.setattr(smtp_email, "send_smtp", fail)
     with SessionLocal() as session:
         assert process_once(session) == 1
         invitation = session.get(Invitation, (user_id, workspace_id))

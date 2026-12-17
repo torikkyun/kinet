@@ -22,6 +22,7 @@ from src.main import app
 from src.modules.audit.models import AuditLog
 from src.modules.identity import email as identity_email
 from src.modules.identity.models import AppUser, PasswordResetToken, UserSession
+from src.modules.instance import email as smtp_email
 from src.modules.instance.models import SmtpSettings
 from src.modules.outbox import service as outbox
 from src.modules.outbox.models import Outbox
@@ -222,6 +223,7 @@ def test_worker_completes_unknown_invited_and_disabled_reset_jobs_without_email(
 
 def test_worker_rolls_back_reset_row_when_sending_fails(client, monkeypatch):
     _create_user("active@example.com")
+    _configure_smtp()
     assert (
         client.post(
             "/api/v1/auth/forgot-password",
@@ -230,10 +232,14 @@ def test_worker_rolls_back_reset_row_when_sending_fails(client, monkeypatch):
         == 204
     )
 
-    def fail_send(*args, **kwargs):
-        raise RuntimeError("SMTP failed after token row creation")
+    leaked_tokens = []
 
-    monkeypatch.setattr(identity_email, "send_email", fail_send)
+    def fail_send(smtp, recipient, subject, body):
+        token = re.search(r"#token=([A-Za-z0-9_-]+)", body).group(1)
+        leaked_tokens.append(token)
+        raise RuntimeError(f"SMTP failed for token {token}")
+
+    monkeypatch.setattr(smtp_email, "send_smtp", fail_send)
     with SessionLocal() as session:
         assert process_once(session) == 1
 
@@ -241,6 +247,8 @@ def test_worker_rolls_back_reset_row_when_sending_fails(client, monkeypatch):
     assert job.status == "pending"
     assert job.attempts == 1
     assert job.payload == {"email": "active@example.com"}
+    assert leaked_tokens[0] not in job.last_error
+    assert "[redacted]" in job.last_error
     assert _rows(PasswordResetToken) == []
 
 

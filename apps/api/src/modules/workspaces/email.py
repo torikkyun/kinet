@@ -47,20 +47,18 @@ def handle_invite(session: Session, payload: dict[str, Any]) -> None:
     invitation.expires_at = utcnow() + timedelta(days=7)
     session.flush()
     timezone = ZoneInfo(get_instance_settings(session).timezone)
-    try:
-        send_email(
-            session,
-            "invite",
-            invitation.locale,
-            user.email,
-            {
-                "inviter_name": inviter.name,
-                "workspace_name": workspace.name,
-                "activation_url": f"{settings.public_url}/activate#token={token}",
-                "expires_at": invitation.expires_at.astimezone(timezone).strftime(
-                    "%Y-%m-%d %H:%M %Z"
-                ),
-            },
-        )
-    except RuntimeError as exc:
-        raise RuntimeError(str(exc).replace(token, "[redacted]")) from None
+    send_email(
+        session,
+        "invite",
+        invitation.locale,
+        user.email,
+        {
+            "inviter_name": inviter.name,
+            "workspace_name": workspace.name,
+            "activation_url": f"{settings.public_url}/activate#token={token}",
+            "expires_at": invitation.expires_at.astimezone(timezone).strftime(
+                "%Y-%m-%d %H:%M %Z"
+            ),
+        },
+        secrets=[token],
+    )

@@ -1,5 +1,6 @@
 """Instance configuration and email delivery service."""
 
+from collections.abc import Sequence
 from uuid import UUID
 
 from sqlalchemy import and_, or_, select, text
@@ -160,6 +161,7 @@ def send_email(
     locale: Locale,
     recipient: str,
     variables: dict[str, object],
+    secrets: Sequence[str] = (),
 ) -> None:
     """Render and send a configured template without knowing its business event."""
     smtp = session.get(SmtpSettings, 1)
@@ -171,7 +173,14 @@ def send_email(
     subject, body = email.render_template(
         template_key, template.subject, template.body, variables
     )
-    email.send_smtp(smtp, recipient, subject, body)
+    try:
+        email.send_smtp(smtp, recipient, subject, body)
+    except RuntimeError as exc:
+        message = str(exc)
+        for secret in secrets:
+            if secret:
+                message = message.replace(secret, "[redacted]")
+        raise RuntimeError(message) from None
 
 
 def _cursor_id(cursor: str) -> UUID:
