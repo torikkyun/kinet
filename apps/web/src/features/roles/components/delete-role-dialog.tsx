@@ -1,9 +1,9 @@
-import { useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next"
 
-import { ApiError } from "@/api/client";
-import type { WorkspaceRole } from "@/api/endpoints/roles";
-import { ErrorAlert } from "@/components/error-alert";
-import { Button } from "@/components/ui/button";
+import { ApiError } from "@/api/client"
+import type { WorkspaceRole } from "@/api/endpoints/roles"
+import { ErrorAlert } from "@/components/error-alert"
+import { Button } from "@/components/ui/button"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -12,7 +12,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+} from "@/components/ui/alert-dialog"
 
 export function DeleteRoleDialog({
   role,
@@ -21,20 +21,20 @@ export function DeleteRoleDialog({
   onClose,
   onConfirm,
 }: {
-  role: WorkspaceRole;
-  error: unknown;
-  pending: boolean;
-  onClose: () => void;
-  onConfirm: () => void;
+  role: WorkspaceRole
+  error: unknown
+  pending: boolean
+  onClose: () => void
+  onConfirm: () => void
 }) {
-  const { t } = useTranslation();
-  const roleInUse = error instanceof ApiError && error.code === "ROLE_IN_USE";
+  const { t } = useTranslation()
+  const roleInUse = error instanceof ApiError && error.code === "ROLE_IN_USE"
 
   return (
     <AlertDialog
       open
       onOpenChange={(open) => {
-        if (!open && !pending) onClose();
+        if (!open && !pending) onClose()
       }}
     >
       <AlertDialogContent>
@@ -74,5 +74,5 @@ export function DeleteRoleDialog({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  );
+  )
 }

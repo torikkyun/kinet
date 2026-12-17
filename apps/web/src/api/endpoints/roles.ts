@@ -1,33 +1,33 @@
-import { api } from "@/api/client";
-import { loadAllPages } from "@/api/cursor";
-import type { components } from "@/api/schema.gen";
+import { api } from "@/api/client"
+import { loadAllPages } from "@/api/cursor"
+import type { components } from "@/api/schema.gen"
 
-export type WorkspaceRole = components["schemas"]["RoleRead"];
-export type RoleGrant = components["schemas"]["RoleGrantRead"];
-export type RoleGrantInput = components["schemas"]["RoleGrantInput"];
-export type RoleCreate = components["schemas"]["RoleCreate"];
-export type RoleUpdate = components["schemas"]["RoleUpdate"];
-export type RoleClone = components["schemas"]["RoleClone"];
+export type WorkspaceRole = components["schemas"]["RoleRead"]
+export type RoleGrant = components["schemas"]["RoleGrantRead"]
+export type RoleGrantInput = components["schemas"]["RoleGrantInput"]
+export type RoleCreate = components["schemas"]["RoleCreate"]
+export type RoleUpdate = components["schemas"]["RoleUpdate"]
+export type RoleClone = components["schemas"]["RoleClone"]
 export type PermissionCatalogEntry =
-  components["schemas"]["PermissionCatalogRead"];
+  components["schemas"]["PermissionCatalogRead"]
 
 function rolesPath(workspaceSlug: string): string {
-  return `/workspaces/${encodeURIComponent(workspaceSlug)}/roles`;
+  return `/workspaces/${encodeURIComponent(workspaceSlug)}/roles`
 }
 
 function listQuery(cursor: string | null): string {
-  const params = new URLSearchParams({ limit: "200" });
-  if (cursor) params.set("cursor", cursor);
-  return `?${params.toString()}`;
+  const params = new URLSearchParams({ limit: "200" })
+  if (cursor) params.set("cursor", cursor)
+  return `?${params.toString()}`
 }
 
 export async function listRoles(
   workspaceSlug: string,
 ): Promise<WorkspaceRole[]> {
-  const path = rolesPath(workspaceSlug);
+  const path = rolesPath(workspaceSlug)
   return loadAllPages<WorkspaceRole>((cursor) =>
     api<components["schemas"]["RoleList"]>(`${path}${listQuery(cursor)}`),
-  );
+  )
 }
 
 export async function listPermissionCatalog(): Promise<
@@ -37,7 +37,7 @@ export async function listPermissionCatalog(): Promise<
     api<components["schemas"]["PermissionCatalogList"]>(
       `/permission-catalog${listQuery(cursor)}`,
     ),
-  );
+  )
 }
 
 export function createRole(
@@ -47,7 +47,7 @@ export function createRole(
   return api<WorkspaceRole>(rolesPath(workspaceSlug), {
     method: "POST",
     body: JSON.stringify(input),
-  });
+  })
 }
 
 export function updateRole(
@@ -61,7 +61,7 @@ export function updateRole(
       method: "PATCH",
       body: JSON.stringify(input),
     },
-  );
+  )
 }
 
 export function cloneRole(
@@ -75,14 +75,17 @@ export function cloneRole(
       method: "POST",
       body: JSON.stringify(input),
     },
-  );
+  )
 }
 
-export function deleteRole(workspaceSlug: string, roleId: string): Promise<void> {
+export function deleteRole(
+  workspaceSlug: string,
+  roleId: string,
+): Promise<void> {
   return api<void>(
     `${rolesPath(workspaceSlug)}/${encodeURIComponent(roleId)}`,
     { method: "DELETE" },
-  );
+  )
 }
 
 export function replaceRoleGrants(
@@ -96,5 +99,5 @@ export function replaceRoleGrants(
       method: "PUT",
       body: JSON.stringify({ grants }),
     },
-  );
+  )
 }

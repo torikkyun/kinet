@@ -1,9 +1,9 @@
-import { useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next"
 
-import type { WorkspaceRole } from "@/api/endpoints/roles";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
+import type { WorkspaceRole } from "@/api/endpoints/roles"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Field, FieldLabel } from "@/components/ui/field"
 import {
   Select,
   SelectContent,
@@ -11,22 +11,22 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/components/ui/select"
 
 export function RoleList({
   roles,
   selectedRole,
   onSelect,
 }: {
-  roles: WorkspaceRole[];
-  selectedRole: WorkspaceRole;
-  onSelect: (roleId: string) => void;
+  roles: WorkspaceRole[]
+  selectedRole: WorkspaceRole
+  onSelect: (roleId: string) => void
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation()
   const roleOptions = roles.map((role) => ({
     value: role.id,
     label: role.name,
-  }));
+  }))
 
   return (
     <>
@@ -75,5 +75,5 @@ export function RoleList({
         </ul>
       </nav>
     </>
-  );
+  )
 }

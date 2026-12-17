@@ -4,8 +4,8 @@ import {
   render,
   screen,
   within,
-} from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+} from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
   catalog: [] as unknown[],
@@ -49,25 +49,25 @@ const mocks = vi.hoisted(() => ({
       reset: vi.fn(),
     },
   },
-}));
+}))
 
 vi.mock("@tanstack/react-router", () => ({
   useBlocker: (options: unknown) => {
-    mocks.route.options = options;
+    mocks.route.options = options
     return {
       status: mocks.route.status,
       proceed: mocks.route.proceed,
       reset: mocks.route.reset,
-    };
+    }
   },
-}));
+}))
 
 vi.mock("@/hooks/use-current-workspace", () => ({
   useCurrentWorkspace: () => ({
     workspace: mocks.workspace,
     workspaces: { isError: false, isLoading: false },
   }),
-}));
+}))
 
 vi.mock("@/features/roles/hooks/use-roles", () => ({
   usePermissionCatalog: () => ({
@@ -87,21 +87,21 @@ vi.mock("@/features/roles/hooks/use-roles", () => ({
   useCloneRole: () => mocks.mutations.clone,
   useDeleteRole: () => mocks.mutations.remove,
   useReplaceRoleGrants: () => mocks.mutations.grants,
-}));
+}))
 
 vi.mock("@/components/not-found", () => ({
   NotFound: () => <h1>Page not found</h1>,
-}));
+}))
 
 import type {
   PermissionCatalogEntry,
   WorkspaceRole,
-} from "@/api/endpoints/roles";
-import { ApiError } from "@/api/client";
-import { RolesPage } from "@/features/roles/roles-page";
-import { i18n } from "@/lib/i18n";
+} from "@/api/endpoints/roles"
+import { ApiError } from "@/api/client"
+import { RolesPage } from "@/features/roles/roles-page"
+import { i18n } from "@/lib/i18n"
 
-afterEach(cleanup);
+afterEach(cleanup)
 
 const permissions: PermissionCatalogEntry[] = [
   {
@@ -230,7 +230,7 @@ const permissions: PermissionCatalogEntry[] = [
     resource: "dashboard",
     scopes: ["all"],
   },
-];
+]
 
 const grants: WorkspaceRole["grants"] = [
   { action: "read", field_groups: [], resource: "workspace", scope: "all" },
@@ -256,7 +256,7 @@ const grants: WorkspaceRole["grants"] = [
     scope: "assigned",
   },
   { action: "update", field_groups: [], resource: "work_item", scope: "all" },
-];
+]
 
 function role(index: number, name: string): WorkspaceRole {
   return {
@@ -270,28 +270,28 @@ function role(index: number, name: string): WorkspaceRole {
     override_count: index,
     updated_at: "2026-01-01T00:00:00Z",
     workspace_member_count: index + 1,
-  };
+  }
 }
 
 describe("RolesPage", () => {
   beforeEach(() => {
-    mocks.route.options = null;
-    mocks.route.status = "idle";
-    mocks.route.proceed.mockReset();
-    mocks.route.reset.mockReset();
+    mocks.route.options = null
+    mocks.route.status = "idle"
+    mocks.route.proceed.mockReset()
+    mocks.route.reset.mockReset()
     for (const mutation of Object.values(mocks.mutations)) {
-      mutation.mutateAsync.mockReset();
-      mutation.mutateAsync.mockResolvedValue({});
-      mutation.reset.mockReset();
-      mutation.error = null;
-      mutation.isPending = false;
+      mutation.mutateAsync.mockReset()
+      mutation.mutateAsync.mockResolvedValue({})
+      mutation.reset.mockReset()
+      mutation.error = null
+      mutation.isPending = false
     }
-    i18n.changeLanguage("en");
+    i18n.changeLanguage("en")
     mocks.workspace = {
       can: { read_roles: true },
       name: "Acme",
       slug: "acme",
-    };
+    }
     mocks.roles = [
       role(0, "Owner"),
       role(1, "Viewer"),
@@ -302,27 +302,27 @@ describe("RolesPage", () => {
       ...Array.from({ length: 9 }, (_, index) =>
         role(index + 3, `Role ${index + 4}`),
       ),
-    ];
-    mocks.catalog = permissions;
-  });
+    ]
+    mocks.catalog = permissions
+  })
 
   it("shows all roles and a read-only permission matrix", () => {
-    render(<RolesPage workspaceSlug="acme" />);
+    render(<RolesPage workspaceSlug="acme" />)
 
     const roleList = within(
       screen.getByRole("navigation", { name: "Role list" }),
-    );
-    expect(roleList.getAllByRole("button")).toHaveLength(12);
-    expect(roleList.queryByText(/override/)).toBeNull();
+    )
+    expect(roleList.getAllByRole("button")).toHaveLength(12)
+    expect(roleList.queryByText(/override/)).toBeNull()
     expect(
       roleList.getByRole("button", {
         name: /Project-specific permission role for mobile viewport overflow checks and labels/,
       }),
-    ).toBeTruthy();
-    const table = within(screen.getByRole("table"));
-    const notApplicableMark = table.getAllByText("—")[0]!;
-    expect(notApplicableMark.getAttribute("aria-hidden")).toBe("true");
-    expect(table.getAllByText("Not applicable").length).toBeGreaterThan(0);
+    ).toBeTruthy()
+    const table = within(screen.getByRole("table"))
+    const notApplicableMark = table.getAllByText("—")[0]!
+    expect(notApplicableMark.getAttribute("aria-hidden")).toBe("true")
+    expect(table.getAllByText("Not applicable").length).toBeGreaterThan(0)
     expect(
       table
         .getAllByRole("rowheader")
@@ -339,43 +339,43 @@ describe("RolesPage", () => {
       "Label",
       "Timeline",
       "Dashboard",
-    ]);
+    ])
     expect(
       screen.getByText("Owner", { selector: '[data-slot="card-title"]' }),
-    ).toBeTruthy();
-    expect(screen.getByText("1 person")).toBeTruthy();
-    expect(screen.getByText("Assigned to 1 person")).toBeTruthy();
-    expect(screen.getByText("0 overrides")).toBeTruthy();
-    expect(screen.getByText("Member-admin role")).toBeTruthy();
-    expect(screen.getByText("Assigned")).toBeTruthy();
+    ).toBeTruthy()
+    expect(screen.getByText("1 person")).toBeTruthy()
+    expect(screen.getByText("Assigned to 1 person")).toBeTruthy()
+    expect(screen.getByText("0 overrides")).toBeTruthy()
+    expect(screen.getByText("Member-admin role")).toBeTruthy()
+    expect(screen.getByText("Assigned")).toBeTruthy()
     expect(
       screen.getByText("When editing a work item, all fields can be changed"),
-    ).toBeTruthy();
-    expect(screen.getByText("Parent work item, links")).toBeTruthy();
-    expect(screen.getByText("Both levels")).toBeTruthy();
-    expect(screen.getByText("Invite")).toBeTruthy();
-    expect(screen.getByText("Change role")).toBeTruthy();
-    expect(screen.getByText("Revoke")).toBeTruthy();
-    expect(screen.getByText("Archive")).toBeTruthy();
-    expect(table.getAllByText("Workspace level")).toHaveLength(2);
+    ).toBeTruthy()
+    expect(screen.getByText("Parent work item, links")).toBeTruthy()
+    expect(screen.getByText("Both levels")).toBeTruthy()
+    expect(screen.getByText("Invite")).toBeTruthy()
+    expect(screen.getByText("Change role")).toBeTruthy()
+    expect(screen.getByText("Revoke")).toBeTruthy()
+    expect(screen.getByText("Archive")).toBeTruthy()
+    expect(table.getAllByText("Workspace level")).toHaveLength(2)
     const workspaceRow = screen
       .getByRole("rowheader", { name: "Workspace" })
-      .closest("tr")!;
+      .closest("tr")!
     expect(
       within(workspaceRow).queryByText("All", {
         selector: '[data-slot="badge"]',
       }),
-    ).toBeNull();
+    ).toBeNull()
     expect(
       screen
         .getByRole("checkbox", {
           name: "Not granted: Project: Delete",
         })
         .getAttribute("aria-disabled"),
-    ).toBe("true");
-    expect(screen.queryByText("Not granted")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Create role" })).toBeNull();
-  });
+    ).toBe("true")
+    expect(screen.queryByText("Not granted")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Create role" })).toBeNull()
+  })
 
   it("does not describe a role with overrides as unassigned", () => {
     mocks.roles = [
@@ -384,14 +384,14 @@ describe("RolesPage", () => {
         override_count: 3,
         workspace_member_count: 0,
       },
-    ];
+    ]
 
-    render(<RolesPage workspaceSlug="acme" />);
+    render(<RolesPage workspaceSlug="acme" />)
 
-    expect(screen.getByText("Not assigned in this workspace")).toBeTruthy();
-    expect(screen.queryByText("Not assigned to anyone")).toBeNull();
-    expect(screen.getByText("3 overrides")).toBeTruthy();
-  });
+    expect(screen.getByText("Not assigned in this workspace")).toBeTruthy()
+    expect(screen.queryByText("Not assigned to anyone")).toBeNull()
+    expect(screen.getByText("3 overrides")).toBeTruthy()
+  })
 
   it("describes a partial field-group grant", () => {
     mocks.roles = [
@@ -403,129 +403,127 @@ describe("RolesPage", () => {
             : grant,
         ),
       },
-    ];
+    ]
 
-    render(<RolesPage workspaceSlug="acme" />);
+    render(<RolesPage workspaceSlug="acme" />)
 
     expect(
       screen.getByText(
         "When editing a work item, 2/6 field groups can be changed",
       ),
-    ).toBeTruthy();
-  });
+    ).toBeTruthy()
+  })
 
   it("switches the selected role and handles a long role name", () => {
-    render(<RolesPage workspaceSlug="acme" />);
+    render(<RolesPage workspaceSlug="acme" />)
 
-    fireEvent.click(screen.getByRole("button", { name: /Viewer/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Viewer/ }))
     expect(
       screen.getByText("Viewer", { selector: '[data-slot="card-title"]' }),
-    ).toBeTruthy();
+    ).toBeTruthy()
 
     const longName =
-      "Project-specific permission role for mobile viewport overflow checks and labels.";
-    fireEvent.click(screen.getByRole("button", { name: new RegExp(longName) }));
+      "Project-specific permission role for mobile viewport overflow checks and labels."
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(longName) }))
     expect(
       screen.getByText(longName, { selector: '[data-slot="card-title"]' }),
-    ).toBeTruthy();
-  });
+    ).toBeTruthy()
+  })
 
   it("does not render roles for a member without role:read", () => {
     mocks.workspace = {
       can: { read_roles: false },
       name: "Acme",
       slug: "acme",
-    };
+    }
 
-    render(<RolesPage workspaceSlug="acme" />);
+    render(<RolesPage workspaceSlug="acme" />)
 
-    expect(
-      screen.getByRole("heading", { name: "Page not found" }),
-    ).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Owner" })).toBeNull();
-  });
+    expect(screen.getByRole("heading", { name: "Page not found" })).toBeTruthy()
+    expect(screen.queryByRole("heading", { name: "Owner" })).toBeNull()
+  })
 
   it("enables matrix editing only for a role and workspace that allow it", () => {
     mocks.workspace = {
       can: { read_roles: true, manage_roles: true },
       name: "Acme",
       slug: "acme",
-    };
+    }
     mocks.roles = [
       {
         ...role(0, "Owner"),
         can: { clone: true, delete: true, update: true },
       },
-    ];
+    ]
 
-    render(<RolesPage workspaceSlug="acme" />);
+    render(<RolesPage workspaceSlug="acme" />)
 
-    expect(screen.getByRole("button", { name: "Create role" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Rename" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Clone" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Delete" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Create role" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Rename" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Clone" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Delete" })).toBeTruthy()
     expect(
       screen
         .getByRole("checkbox", { name: "Workspace: Read" })
         .hasAttribute("disabled"),
-    ).toBe(false);
+    ).toBe(false)
     expect(
       screen.queryByRole("combobox", { name: "Scope for Workspace: Read" }),
-    ).toBeNull();
+    ).toBeNull()
     expect(
       screen.getByRole("combobox", { name: "Scope for Work item: Read" }),
-    ).toBeTruthy();
+    ).toBeTruthy()
     expect(
       screen.getByRole("button", { name: "Save" }).hasAttribute("disabled"),
-    ).toBe(true);
-  });
+    ).toBe(true)
+  })
 
   it("asks before switching roles with unsaved changes and keeps the matrix if canceled", () => {
     mocks.workspace = {
       can: { read_roles: true, manage_roles: true },
       name: "Acme",
       slug: "acme",
-    };
+    }
     mocks.roles = [
       {
         ...role(0, "Owner"),
         can: { clone: true, delete: true, update: true },
       },
       role(1, "Viewer"),
-    ];
-    render(<RolesPage workspaceSlug="acme" />);
+    ]
+    render(<RolesPage workspaceSlug="acme" />)
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Workspace: Read" }));
-    fireEvent.click(screen.getByRole("button", { name: /Viewer/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Workspace: Read" }))
+    fireEvent.click(screen.getByRole("button", { name: /Viewer/ }))
 
-    expect(screen.getByRole("alertdialog")).toBeTruthy();
-    expect(screen.getByText("Discard unsaved changes?")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Stay" }));
+    expect(screen.getByRole("alertdialog")).toBeTruthy()
+    expect(screen.getByText("Discard unsaved changes?")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Stay" }))
 
     expect(
       screen.getByText("Owner", { selector: '[data-slot="card-title"]' }),
-    ).toBeTruthy();
+    ).toBeTruthy()
     expect(
       screen
         .getByRole("checkbox", { name: "Workspace: Read" })
         .getAttribute("aria-checked"),
-    ).toBe("false");
-  });
+    ).toBe("false")
+  })
 
   it("blocks saving when all field groups are cleared and sends full grants after restoring them", async () => {
     mocks.workspace = {
       can: { read_roles: true, manage_roles: true },
       name: "Acme",
       slug: "acme",
-    };
+    }
     mocks.roles = [
       {
         ...role(0, "Owner"),
         can: { clone: true, delete: true, update: true },
       },
-    ];
-    mocks.mutations.grants.mutateAsync.mockResolvedValue({});
-    render(<RolesPage workspaceSlug="acme" />);
+    ]
+    mocks.mutations.grants.mutateAsync.mockResolvedValue({})
+    render(<RolesPage workspaceSlug="acme" />)
 
     for (const label of [
       "Content",
@@ -535,16 +533,16 @@ describe("RolesPage", () => {
       "Classification",
       "Structure",
     ]) {
-      fireEvent.click(screen.getByRole("checkbox", { name: label }));
+      fireEvent.click(screen.getByRole("checkbox", { name: label }))
     }
     expect(
       screen.getByText("Select at least one field group to continue."),
-    ).toBeTruthy();
+    ).toBeTruthy()
     expect(
       screen.getByRole("button", { name: "Save" }).hasAttribute("disabled"),
-    ).toBe(true);
+    ).toBe(true)
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Content" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Content" }))
     for (const label of [
       "State",
       "Schedule",
@@ -552,428 +550,426 @@ describe("RolesPage", () => {
       "Classification",
       "Structure",
     ]) {
-      fireEvent.click(screen.getByRole("checkbox", { name: label }));
+      fireEvent.click(screen.getByRole("checkbox", { name: label }))
     }
     fireEvent.click(
       screen.getByRole("combobox", { name: "Scope for Work item: Read" }),
-    );
-    const ownOption = screen.getByRole("option", { name: "Own" });
-    fireEvent.pointerDown(ownOption, { pointerType: "mouse" });
-    fireEvent.click(ownOption);
+    )
+    const ownOption = screen.getByRole("option", { name: "Own" })
+    fireEvent.pointerDown(ownOption, { pointerType: "mouse" })
+    fireEvent.click(ownOption)
     await vi.waitFor(() => {
       expect(
         screen
           .getByRole("combobox", { name: "Scope for Work item: Read" })
           .textContent?.trim(),
-      ).toContain("Own");
+      ).toContain("Own")
       expect(
         screen.getByRole("button", { name: "Save" }).hasAttribute("disabled"),
-      ).toBe(false);
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      ).toBe(false)
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
     await vi.waitFor(() =>
       expect(mocks.mutations.grants.mutateAsync).toHaveBeenCalled(),
-    );
+    )
     const request = mocks.mutations.grants.mutateAsync.mock.calls[0]?.[0] as {
       grants: Array<{
-        action: string;
-        field_groups: string[];
-        resource: string;
-        scope: string;
-      }>;
-    };
-    expect(request.grants).toHaveLength(grants.length);
+        action: string
+        field_groups: string[]
+        resource: string
+        scope: string
+      }>
+    }
+    expect(request.grants).toHaveLength(grants.length)
     expect(
       request.grants.find(
         (grant) => grant.resource === "work_item" && grant.action === "update",
       )?.field_groups,
-    ).toEqual([]);
+    ).toEqual([])
     expect(
       request.grants.find(
         (grant) => grant.resource === "work_item" && grant.action === "read",
       )?.scope,
-    ).toBe("own");
-  });
+    ).toBe("own")
+  })
 
   it("does not send duplicate grant requests while the first save is pending", async () => {
     mocks.workspace = {
       can: { read_roles: true, manage_roles: true },
       name: "Acme",
       slug: "acme",
-    };
+    }
     mocks.roles = [
       {
         ...role(0, "Owner"),
         can: { clone: true, delete: true, update: true },
       },
-    ];
-    let resolveMutation: (value: unknown) => void = () => {};
+    ]
+    let resolveMutation: (value: unknown) => void = () => {}
     mocks.mutations.grants.mutateAsync.mockReturnValue(
       new Promise((resolve) => {
-        resolveMutation = resolve;
+        resolveMutation = resolve
       }),
-    );
-    render(<RolesPage workspaceSlug="acme" />);
+    )
+    render(<RolesPage workspaceSlug="acme" />)
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Workspace: Read" }));
-    const saveButton = screen.getByRole("button", { name: "Save" });
-    fireEvent.click(saveButton);
-    fireEvent.click(saveButton);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Workspace: Read" }))
+    const saveButton = screen.getByRole("button", { name: "Save" })
+    fireEvent.click(saveButton)
+    fireEvent.click(saveButton)
 
-    expect(mocks.mutations.grants.mutateAsync).toHaveBeenCalledTimes(1);
-    resolveMutation({});
+    expect(mocks.mutations.grants.mutateAsync).toHaveBeenCalledTimes(1)
+    resolveMutation({})
     await vi.waitFor(() =>
       expect(screen.getByText("No changes yet.")).toBeTruthy(),
-    );
-  });
+    )
+  })
 
   it("does not send duplicate delete requests while the first delete is pending", async () => {
     mocks.workspace = {
       can: { read_roles: true, manage_roles: true },
       name: "Acme",
       slug: "acme",
-    };
+    }
     mocks.roles = [
       {
         ...role(0, "Owner"),
         can: { clone: true, delete: true, update: true },
       },
-    ];
-    let resolveMutation: (value: unknown) => void = () => {};
+    ]
+    let resolveMutation: (value: unknown) => void = () => {}
     mocks.mutations.remove.mutateAsync.mockReturnValue(
       new Promise((resolve) => {
-        resolveMutation = resolve;
+        resolveMutation = resolve
       }),
-    );
-    render(<RolesPage workspaceSlug="acme" />);
+    )
+    render(<RolesPage workspaceSlug="acme" />)
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]!)
     const deleteButton = within(screen.getByRole("alertdialog")).getByRole(
       "button",
       { name: "Delete" },
-    );
-    fireEvent.click(deleteButton);
-    fireEvent.click(deleteButton);
+    )
+    fireEvent.click(deleteButton)
+    fireEvent.click(deleteButton)
 
-    expect(mocks.mutations.remove.mutateAsync).toHaveBeenCalledTimes(1);
-    resolveMutation({});
-    await vi.waitFor(() =>
-      expect(screen.queryByRole("alertdialog")).toBeNull(),
-    );
-  });
+    expect(mocks.mutations.remove.mutateAsync).toHaveBeenCalledTimes(1)
+    resolveMutation({})
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+  })
 
   it("uses the router blocker for external navigation and tab-close prompts", () => {
     mocks.workspace = {
       can: { read_roles: true, manage_roles: true },
       name: "Acme",
       slug: "acme",
-    };
+    }
     mocks.roles = [
       {
         ...role(0, "Owner"),
         can: { clone: true, delete: true, update: true },
       },
-    ];
-    const view = render(<RolesPage workspaceSlug="acme" />);
+    ]
+    const view = render(<RolesPage workspaceSlug="acme" />)
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Workspace: Read" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Workspace: Read" }))
     const options = mocks.route.options as {
-      enableBeforeUnload: boolean;
+      enableBeforeUnload: boolean
       shouldBlockFn: (args: {
-        current: { pathname: string };
-        next: { pathname: string };
-      }) => boolean;
-    };
-    expect(options.enableBeforeUnload).toBe(true);
+        current: { pathname: string }
+        next: { pathname: string }
+      }) => boolean
+    }
+    expect(options.enableBeforeUnload).toBe(true)
     expect(
       options.shouldBlockFn({
         current: { pathname: "/w/acme/roles" },
         next: { pathname: "/w/acme/members" },
       }),
-    ).toBe(true);
+    ).toBe(true)
 
-    mocks.route.status = "blocked";
-    view.rerender(<RolesPage workspaceSlug="acme" />);
-    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
-    expect(mocks.route.proceed).toHaveBeenCalled();
-  });
+    mocks.route.status = "blocked"
+    view.rerender(<RolesPage workspaceSlug="acme" />)
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }))
+    expect(mocks.route.proceed).toHaveBeenCalled()
+  })
 
   it("keeps the form open and marks the name on ROLE_NAME_TAKEN", async () => {
     mocks.workspace = {
       can: { read_roles: true, manage_roles: true },
       name: "Acme",
       slug: "acme",
-    };
+    }
     mocks.roles = [
       {
         ...role(0, "Owner"),
         can: { clone: true, delete: true, update: true },
       },
-    ];
+    ]
     mocks.mutations.create.mutateAsync.mockRejectedValue(
       new ApiError(409, "ROLE_NAME_TAKEN"),
-    );
-    const view = render(<RolesPage workspaceSlug="acme" />);
+    )
+    const view = render(<RolesPage workspaceSlug="acme" />)
 
-    fireEvent.click(screen.getByRole("button", { name: "Create role" }));
-    const name = screen.getByRole("textbox", { name: "Role name" });
-    fireEvent.change(name, { target: { value: "Owner" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create role" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create role" }))
+    const name = screen.getByRole("textbox", { name: "Role name" })
+    fireEvent.change(name, { target: { value: "Owner" } })
+    fireEvent.click(screen.getByRole("button", { name: "Create role" }))
     await vi.waitFor(() =>
       expect(mocks.mutations.create.mutateAsync).toHaveBeenCalled(),
-    );
-    mocks.mutations.create.error = new ApiError(409, "ROLE_NAME_TAKEN");
-    view.rerender(<RolesPage workspaceSlug="acme" />);
+    )
+    mocks.mutations.create.error = new ApiError(409, "ROLE_NAME_TAKEN")
+    view.rerender(<RolesPage workspaceSlug="acme" />)
 
-    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByRole("dialog")).toBeTruthy()
     expect(
       (screen.getByRole("textbox", { name: "Role name" }) as HTMLInputElement)
         .value,
-    ).toBe("Owner");
+    ).toBe("Owner")
     expect(
       screen.getByText("That role name is already used in this workspace."),
-    ).toBeTruthy();
-  });
+    ).toBeTruthy()
+  })
 
   it("shows ROLE_IN_USE in the delete dialog without closing it", async () => {
     mocks.workspace = {
       can: { read_roles: true, manage_roles: true },
       name: "Acme",
       slug: "acme",
-    };
+    }
     mocks.roles = [
       {
         ...role(0, "Owner"),
         can: { clone: true, delete: true, update: true },
       },
-    ];
+    ]
     mocks.mutations.remove.mutateAsync.mockRejectedValue(
       new ApiError(409, "ROLE_IN_USE"),
-    );
-    const view = render(<RolesPage workspaceSlug="acme" />);
+    )
+    const view = render(<RolesPage workspaceSlug="acme" />)
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }))
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }))
     await vi.waitFor(() =>
       expect(mocks.mutations.remove.mutateAsync).toHaveBeenCalledWith("role-0"),
-    );
-    mocks.mutations.remove.error = new ApiError(409, "ROLE_IN_USE");
-    view.rerender(<RolesPage workspaceSlug="acme" />);
+    )
+    mocks.mutations.remove.error = new ApiError(409, "ROLE_IN_USE")
+    view.rerender(<RolesPage workspaceSlug="acme" />)
 
-    expect(screen.getByRole("alertdialog")).toBeTruthy();
-    expect(screen.getByText("Could not delete Owner")).toBeTruthy();
+    expect(screen.getByRole("alertdialog")).toBeTruthy()
+    expect(screen.getByText("Could not delete Owner")).toBeTruthy()
     expect(
       screen.getByText(
         "Workspace assignments: 1; project-specific assignments: 0. Reassign these people before deleting the role.",
       ),
-    ).toBeTruthy();
-  });
+    ).toBeTruthy()
+  })
 
   it("shows translated grant validation errors without technical paths", async () => {
     mocks.workspace = {
       can: { read_roles: true, manage_roles: true },
       name: "Acme",
       slug: "acme",
-    };
+    }
     mocks.roles = [
       {
         ...role(0, "Owner"),
         can: { clone: true, delete: true, update: true },
       },
-    ];
+    ]
     mocks.mutations.grants.mutateAsync.mockRejectedValue(
       new ApiError(422, "VALIDATION_FAILED", {
         errors: [{ loc: ["body", "grants", 0, "field_groups"] }],
       }),
-    );
-    const view = render(<RolesPage workspaceSlug="acme" />);
+    )
+    const view = render(<RolesPage workspaceSlug="acme" />)
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Workspace: Read" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Workspace: Read" }))
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
     await vi.waitFor(() =>
       expect(mocks.mutations.grants.mutateAsync).toHaveBeenCalled(),
-    );
+    )
     mocks.mutations.grants.error = new ApiError(422, "VALIDATION_FAILED", {
       errors: [{ loc: ["body", "grants", 0, "field_groups"] }],
-    });
-    view.rerender(<RolesPage workspaceSlug="acme" />);
+    })
+    view.rerender(<RolesPage workspaceSlug="acme" />)
 
     expect(
       screen
         .getByRole("checkbox", { name: "Workspace: Read" })
         .getAttribute("aria-checked"),
-    ).toBe("false");
-    expect(screen.getByText("Check the selected field groups.")).toBeTruthy();
-    expect(screen.queryByText(/grants\.0\.field_groups/)).toBeNull();
+    ).toBe("false")
+    expect(screen.getByText("Check the selected field groups.")).toBeTruthy()
+    expect(screen.queryByText(/grants\.0\.field_groups/)).toBeNull()
 
-    mocks.mutations.grants.error = new ApiError(422, "GRANT_INVALID");
-    view.rerender(<RolesPage workspaceSlug="acme" />);
+    mocks.mutations.grants.error = new ApiError(422, "GRANT_INVALID")
+    view.rerender(<RolesPage workspaceSlug="acme" />)
     expect(
       screen.getByText("The grant is not valid for the permission catalog."),
-    ).toBeTruthy();
-    expect(screen.queryByText(/grants\.0\.field_groups/)).toBeNull();
-  });
+    ).toBeTruthy()
+    expect(screen.queryByText(/grants\.0\.field_groups/)).toBeNull()
+  })
 
   it("keeps the form open with entered values after ARCHIVED", async () => {
     mocks.workspace = {
       can: { read_roles: true, manage_roles: true },
       name: "Acme",
       slug: "acme",
-    };
+    }
     mocks.roles = [
       {
         ...role(0, "Owner"),
         can: { clone: true, delete: true, update: true },
       },
-    ];
+    ]
     mocks.mutations.create.mutateAsync.mockRejectedValue(
       new ApiError(409, "ARCHIVED"),
-    );
-    const view = render(<RolesPage workspaceSlug="acme" />);
+    )
+    const view = render(<RolesPage workspaceSlug="acme" />)
 
-    fireEvent.click(screen.getByRole("button", { name: "Create role" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create role" }))
     fireEvent.change(screen.getByRole("textbox", { name: "Role name" }), {
       target: { value: "Analyst" },
-    });
+    })
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {
         name: "Create role",
       }),
-    );
+    )
     await vi.waitFor(() =>
       expect(mocks.mutations.create.mutateAsync).toHaveBeenCalled(),
-    );
-    mocks.mutations.create.error = new ApiError(409, "ARCHIVED");
-    view.rerender(<RolesPage workspaceSlug="acme" />);
+    )
+    mocks.mutations.create.error = new ApiError(409, "ARCHIVED")
+    view.rerender(<RolesPage workspaceSlug="acme" />)
 
-    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByRole("dialog")).toBeTruthy()
     expect(
       (screen.getByRole("textbox", { name: "Role name" }) as HTMLInputElement)
         .value,
-    ).toBe("Analyst");
+    ).toBe("Analyst")
     expect(
       screen.getByText(
         "This workspace or project is archived and cannot be changed.",
       ),
-    ).toBeTruthy();
-  });
+    ).toBeTruthy()
+  })
 
   it("maps VALIDATION_FAILED field locations to the role name", async () => {
     mocks.workspace = {
       can: { read_roles: true, manage_roles: true },
       name: "Acme",
       slug: "acme",
-    };
+    }
     mocks.roles = [
       {
         ...role(0, "Owner"),
         can: { clone: true, delete: true, update: true },
       },
-    ];
+    ]
     mocks.mutations.create.mutateAsync.mockRejectedValue(
       new ApiError(422, "VALIDATION_FAILED", {
         errors: [{ loc: ["body", "name"], type: "value_error" }],
       }),
-    );
-    const view = render(<RolesPage workspaceSlug="acme" />);
+    )
+    const view = render(<RolesPage workspaceSlug="acme" />)
 
-    fireEvent.click(screen.getByRole("button", { name: "Create role" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create role" }))
     fireEvent.change(screen.getByRole("textbox", { name: "Role name" }), {
       target: { value: "Analyst" },
-    });
+    })
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {
         name: "Create role",
       }),
-    );
+    )
     await vi.waitFor(() =>
       expect(mocks.mutations.create.mutateAsync).toHaveBeenCalled(),
-    );
+    )
     mocks.mutations.create.error = new ApiError(422, "VALIDATION_FAILED", {
       errors: [{ loc: ["body", "name"], type: "value_error" }],
-    });
-    view.rerender(<RolesPage workspaceSlug="acme" />);
+    })
+    view.rerender(<RolesPage workspaceSlug="acme" />)
 
     expect(
       screen
         .getByRole("textbox", { name: "Role name" })
         .getAttribute("aria-invalid"),
-    ).toBe("true");
+    ).toBe("true")
     expect(
       screen.getByText("The submitted data is invalid. Check the fields."),
-    ).toBeTruthy();
-  });
+    ).toBeTruthy()
+  })
 
   it("reports NOT_FOUND after a role target disappears", async () => {
     mocks.workspace = {
       can: { read_roles: true, manage_roles: true },
       name: "Acme",
       slug: "acme",
-    };
+    }
     mocks.roles = [
       {
         ...role(0, "Owner"),
         can: { clone: true, delete: true, update: true },
       },
-    ];
+    ]
     mocks.mutations.create.mutateAsync.mockRejectedValue(
       new ApiError(404, "NOT_FOUND"),
-    );
-    const view = render(<RolesPage workspaceSlug="acme" />);
+    )
+    const view = render(<RolesPage workspaceSlug="acme" />)
 
-    fireEvent.click(screen.getByRole("button", { name: "Create role" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create role" }))
     fireEvent.change(screen.getByRole("textbox", { name: "Role name" }), {
       target: { value: "Analyst" },
-    });
+    })
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {
         name: "Create role",
       }),
-    );
+    )
     await vi.waitFor(() =>
       expect(mocks.mutations.create.mutateAsync).toHaveBeenCalled(),
-    );
-    view.rerender(<RolesPage workspaceSlug="acme" />);
+    )
+    view.rerender(<RolesPage workspaceSlug="acme" />)
 
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByText("Resource not found.")).toBeTruthy();
-  });
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(screen.getByText("Resource not found.")).toBeTruthy()
+  })
 
   it("does not submit a second time while the API is slow", async () => {
     mocks.workspace = {
       can: { read_roles: true, manage_roles: true },
       name: "Acme",
       slug: "acme",
-    };
+    }
     mocks.roles = [
       {
         ...role(0, "Owner"),
         can: { clone: true, delete: true, update: true },
       },
-    ];
-    let resolveMutation: (value: WorkspaceRole) => void = () => {};
+    ]
+    let resolveMutation: (value: WorkspaceRole) => void = () => {}
     mocks.mutations.create.mutateAsync.mockReturnValue(
       new Promise<WorkspaceRole>((resolve) => {
-        resolveMutation = resolve;
+        resolveMutation = resolve
       }),
-    );
-    render(<RolesPage workspaceSlug="acme" />);
+    )
+    render(<RolesPage workspaceSlug="acme" />)
 
-    fireEvent.click(screen.getByRole("button", { name: "Create role" }));
-    const dialog = screen.getByRole("dialog");
+    fireEvent.click(screen.getByRole("button", { name: "Create role" }))
+    const dialog = screen.getByRole("dialog")
     fireEvent.change(
       within(dialog).getByRole("textbox", { name: "Role name" }),
       {
         target: { value: "Analyst" },
       },
-    );
-    const form = dialog.querySelector("form");
-    if (!form) throw new Error("Role form was not rendered");
-    fireEvent.submit(form);
-    fireEvent.submit(form);
+    )
+    const form = dialog.querySelector("form")
+    if (!form) throw new Error("Role form was not rendered")
+    fireEvent.submit(form)
+    fireEvent.submit(form)
 
-    expect(mocks.mutations.create.mutateAsync).toHaveBeenCalledTimes(1);
-    resolveMutation(role(20, "Analyst"));
-    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  });
-});
+    expect(mocks.mutations.create.mutateAsync).toHaveBeenCalledTimes(1)
+    resolveMutation(role(20, "Analyst"))
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  })
+})

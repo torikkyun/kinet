@@ -1,10 +1,10 @@
-import { Fragment, type ReactNode } from "react";
-import { CheckIcon, MinusIcon } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { Fragment, type ReactNode } from "react"
+import { CheckIcon, MinusIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
-import type { PermissionCatalogEntry, RoleGrant } from "@/api/endpoints/roles";
-import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
+import type { PermissionCatalogEntry, RoleGrant } from "@/api/endpoints/roles"
+import { Badge } from "@/components/ui/badge"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Field,
   FieldContent,
@@ -12,7 +12,7 @@ import {
   FieldLabel,
   FieldLegend,
   FieldSet,
-} from "@/components/ui/field";
+} from "@/components/ui/field"
 import {
   Select,
   SelectContent,
@@ -20,7 +20,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
+} from "@/components/ui/select"
 import {
   Table,
   TableBody,
@@ -28,9 +28,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table";
+} from "@/components/ui/table"
 
-const ACTION_ORDER = ["read", "create", "update", "delete"];
+const ACTION_ORDER = ["read", "create", "update", "delete"]
 const FIELD_GROUPS = [
   "content",
   "state",
@@ -38,14 +38,14 @@ const FIELD_GROUPS = [
   "assignment",
   "classification",
   "structure",
-] as const satisfies readonly RoleGrant["field_groups"][number][];
+] as const satisfies readonly RoleGrant["field_groups"][number][]
 
-type FieldGroup = (typeof FIELD_GROUPS)[number];
-type PermissionResource = PermissionCatalogEntry["resource"];
+type FieldGroup = (typeof FIELD_GROUPS)[number]
+type PermissionResource = PermissionCatalogEntry["resource"]
 
 export type RoleGrantDraft = Omit<RoleGrant, "field_groups"> & {
-  field_groups: RoleGrant["field_groups"] | null;
-};
+  field_groups: RoleGrant["field_groups"] | null
+}
 
 const RESOURCE_SECTIONS = [
   { key: "workspace", resources: ["workspace", "role"] },
@@ -63,30 +63,30 @@ const RESOURCE_SECTIONS = [
     ],
   },
 ] as const satisfies readonly {
-  key: string;
-  resources: readonly PermissionResource[];
-}[];
+  key: string
+  resources: readonly PermissionResource[]
+}[]
 
 const RESOURCE_NOTES: Partial<Record<PermissionResource, string>> = {
   role: "roles.resourceNotes.role",
   member: "roles.resourceNotes.member",
   comment: "roles.resourceNotes.comment",
-};
+}
 
 type RoleGrantMatrixProps = {
-  catalog: PermissionCatalogEntry[];
-  grants: RoleGrantDraft[];
-  editable?: boolean;
-  disabled?: boolean;
-  fieldGroupsError?: string;
+  catalog: PermissionCatalogEntry[]
+  grants: RoleGrantDraft[]
+  editable?: boolean
+  disabled?: boolean
+  fieldGroupsError?: string
   onGrantChange?: (
     next: RoleGrantDraft | null,
     previous: RoleGrantDraft | undefined,
-  ) => void;
-};
+  ) => void
+}
 
 function isScope(value: string): value is RoleGrant["scope"] {
-  return value === "all" || value === "own" || value === "assigned";
+  return value === "all" || value === "own" || value === "assigned"
 }
 
 function GrantCell({
@@ -96,35 +96,35 @@ function GrantCell({
   disabled,
   onGrantChange,
 }: {
-  permission: PermissionCatalogEntry;
-  grant: RoleGrantDraft | undefined;
-  editable: boolean;
-  disabled: boolean;
-  onGrantChange?: RoleGrantMatrixProps["onGrantChange"];
+  permission: PermissionCatalogEntry
+  grant: RoleGrantDraft | undefined
+  editable: boolean
+  disabled: boolean
+  onGrantChange?: RoleGrantMatrixProps["onGrantChange"]
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation()
   const resourceLabel = t(`roles.resources.${permission.resource}`, {
     defaultValue: permission.resource,
-  });
+  })
   const actionLabel = t(`roles.actions.${permission.action}`, {
     defaultValue: permission.action,
-  });
-  const grantLabel = `${resourceLabel}: ${actionLabel}`;
-  let actionNote: string | undefined;
+  })
+  const grantLabel = `${resourceLabel}: ${actionLabel}`
+  let actionNote: string | undefined
   if (permission.resource === "member" && permission.action !== "read") {
-    actionNote = t(`roles.memberActions.${permission.action}`);
+    actionNote = t(`roles.memberActions.${permission.action}`)
   } else if (
     permission.resource === "project" &&
     permission.action === "delete"
   ) {
-    actionNote = t("roles.archiveAction");
+    actionNote = t("roles.archiveAction")
   }
   const hasWorkspaceScope =
-    permission.resource === "project" && permission.action === "create";
-  const canEdit = editable && onGrantChange !== undefined;
+    permission.resource === "project" && permission.action === "create"
+  const canEdit = editable && onGrantChange !== undefined
 
   if (canEdit) {
-    const defaultScope = permission.scopes.find(isScope) ?? "all";
+    const defaultScope = permission.scopes.find(isScope) ?? "all"
     return (
       <div className="flex min-w-32 flex-wrap items-center gap-2">
         <Checkbox
@@ -159,7 +159,7 @@ function GrantCell({
             disabled={disabled}
             onValueChange={(value) => {
               if (value && isScope(value))
-                onGrantChange({ ...grant, scope: value }, grant);
+                onGrantChange({ ...grant, scope: value }, grant)
             }}
           >
             <SelectTrigger
@@ -180,7 +180,7 @@ function GrantCell({
           </Select>
         )}
       </div>
-    );
+    )
   }
 
   if (!grant) {
@@ -196,7 +196,7 @@ function GrantCell({
           <Badge variant="outline">{t("roles.projectCreateScope")}</Badge>
         )}
       </div>
-    );
+    )
   }
 
   return (
@@ -212,7 +212,7 @@ function GrantCell({
         </Badge>
       )}
     </div>
-  );
+  )
 }
 
 function FieldGroups({
@@ -222,23 +222,23 @@ function FieldGroups({
   error,
   onGrantChange,
 }: {
-  grant: RoleGrantDraft;
-  editable: boolean;
-  disabled: boolean;
-  error?: string;
-  onGrantChange?: RoleGrantMatrixProps["onGrantChange"];
+  grant: RoleGrantDraft
+  editable: boolean
+  disabled: boolean
+  error?: string
+  onGrantChange?: RoleGrantMatrixProps["onGrantChange"]
 }) {
-  const { t } = useTranslation();
-  const allSelected = grant.field_groups?.length === 0;
+  const { t } = useTranslation()
+  const allSelected = grant.field_groups?.length === 0
 
   function toggleFieldGroup(group: FieldGroup, checked: boolean) {
-    if (!onGrantChange) return;
+    if (!onGrantChange) return
     const selected = allSelected
       ? [...FIELD_GROUPS]
-      : (grant.field_groups ?? []);
+      : (grant.field_groups ?? [])
     const next = FIELD_GROUPS.filter((item) =>
       item === group ? checked : selected.includes(item),
-    );
+    )
     onGrantChange(
       {
         ...grant,
@@ -250,7 +250,7 @@ function FieldGroups({
               : next,
       },
       grant,
-    );
+    )
   }
 
   return (
@@ -265,10 +265,10 @@ function FieldGroups({
       <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
         {FIELD_GROUPS.map((group) => {
           const checked =
-            allSelected || grant.field_groups?.includes(group) === true;
-          const label = t(`roles.fieldGroups.${group}`);
-          const id = `role-field-group-${grant.resource}-${group}`;
-          let control: ReactNode;
+            allSelected || grant.field_groups?.includes(group) === true
+          const label = t(`roles.fieldGroups.${group}`)
+          const id = `role-field-group-${grant.resource}-${group}`
+          let control: ReactNode
           if (editable && onGrantChange) {
             control = (
               <Checkbox
@@ -280,16 +280,16 @@ function FieldGroups({
                   toggleFieldGroup(group, value === true)
                 }
               />
-            );
+            )
           } else if (checked) {
-            control = <CheckIcon aria-label={t("roles.granted")} />;
+            control = <CheckIcon aria-label={t("roles.granted")} />
           } else {
             control = (
               <MinusIcon
                 aria-label={t("roles.notGranted")}
                 className="text-muted-foreground"
               />
-            );
+            )
           }
           return (
             <Field key={group} orientation="horizontal">
@@ -305,7 +305,7 @@ function FieldGroups({
                 </FieldDescription>
               </FieldContent>
             </Field>
-          );
+          )
         })}
       </div>
       {(grant.field_groups === null || error) && (
@@ -314,7 +314,7 @@ function FieldGroups({
         </p>
       )}
     </FieldSet>
-  );
+  )
 }
 
 export function RoleGrantMatrix({
@@ -325,23 +325,23 @@ export function RoleGrantMatrix({
   fieldGroupsError,
   onGrantChange,
 }: RoleGrantMatrixProps) {
-  const { t } = useTranslation();
+  const { t } = useTranslation()
   const actionNames = [
     ...new Set(catalog.map((permission) => permission.action)),
   ].sort((left, right) => {
-    const leftOrder = ACTION_ORDER.indexOf(left);
-    const rightOrder = ACTION_ORDER.indexOf(right);
+    const leftOrder = ACTION_ORDER.indexOf(left)
+    const rightOrder = ACTION_ORDER.indexOf(right)
     if (leftOrder === -1)
-      return rightOrder === -1 ? left.localeCompare(right) : 1;
-    if (rightOrder === -1) return -1;
-    return leftOrder - rightOrder;
-  });
+      return rightOrder === -1 ? left.localeCompare(right) : 1
+    if (rightOrder === -1) return -1
+    return leftOrder - rightOrder
+  })
   const permissionsByResource = catalog.reduce((groups, permission) => {
-    const group = groups.get(permission.resource) ?? [];
-    group.push(permission);
-    groups.set(permission.resource, group);
-    return groups;
-  }, new Map<PermissionResource, PermissionCatalogEntry[]>());
+    const group = groups.get(permission.resource) ?? []
+    group.push(permission)
+    groups.set(permission.resource, group)
+    return groups
+  }, new Map<PermissionResource, PermissionCatalogEntry[]>())
 
   return (
     <div className="min-w-0">
@@ -363,10 +363,10 @@ export function RoleGrantMatrix({
         </TableHeader>
         {RESOURCE_SECTIONS.map((section) => {
           const sectionResources = section.resources.flatMap((resource) => {
-            const permissions = permissionsByResource.get(resource);
-            return permissions ? [{ resource, permissions }] : [];
-          });
-          if (sectionResources.length === 0) return null;
+            const permissions = permissionsByResource.get(resource)
+            return permissions ? [{ resource, permissions }] : []
+          })
+          if (sectionResources.length === 0) return null
 
           return (
             <TableBody key={section.key}>
@@ -389,12 +389,12 @@ export function RoleGrantMatrix({
                   (permission) =>
                     permission.action === "update" &&
                     permission.has_field_groups,
-                );
+                )
                 const updateGrant = grants.find(
                   (grant) =>
                     grant.resource === resource && grant.action === "update",
-                );
-                const noteKey = RESOURCE_NOTES[resource];
+                )
+                const noteKey = RESOURCE_NOTES[resource]
 
                 return (
                   <Fragment key={resource}>
@@ -415,12 +415,12 @@ export function RoleGrantMatrix({
                       {actionNames.map((action) => {
                         const permission = permissions.find(
                           (item) => item.action === action,
-                        );
+                        )
                         const grant = grants.find(
                           (item) =>
                             item.resource === resource &&
                             item.action === action,
-                        );
+                        )
                         return (
                           <TableCell key={action}>
                             {permission ? (
@@ -445,7 +445,7 @@ export function RoleGrantMatrix({
                               </>
                             )}
                           </TableCell>
-                        );
+                        )
                       })}
                     </TableRow>
                     {updatePermission && updateGrant && (
@@ -466,12 +466,12 @@ export function RoleGrantMatrix({
                       </TableRow>
                     )}
                   </Fragment>
-                );
+                )
               })}
             </TableBody>
-          );
+          )
         })}
       </Table>
     </div>
-  );
+  )
 }

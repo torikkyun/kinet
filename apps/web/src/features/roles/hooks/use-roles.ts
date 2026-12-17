@@ -1,7 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { QueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import type { QueryClient } from "@tanstack/react-query"
 
-import { ApiError } from "@/api/client";
+import { ApiError } from "@/api/client"
 import {
   cloneRole,
   createRole,
@@ -10,14 +10,14 @@ import {
   listRoles,
   replaceRoleGrants,
   updateRole,
-} from "@/api/endpoints/roles";
+} from "@/api/endpoints/roles"
 import type {
   RoleClone,
   RoleCreate,
   RoleGrantInput,
   RoleUpdate,
-} from "@/api/endpoints/roles";
-import { queryKeys } from "@/api/query-keys";
+} from "@/api/endpoints/roles"
+import { queryKeys } from "@/api/query-keys"
 
 export function invalidateRoleAccessQueries(
   queryClient: QueryClient,
@@ -31,7 +31,7 @@ export function invalidateRoleAccessQueries(
       queryKey: queryKeys.workspaces,
       exact: true,
     }),
-  ]);
+  ])
 }
 
 function invalidateRoleQueriesOnError(
@@ -43,7 +43,7 @@ function invalidateRoleQueriesOnError(
     return queryClient.invalidateQueries({
       queryKey: queryKeys.workspaceRoles(workspaceSlug),
       exact: true,
-    });
+    })
   }
   if (
     error instanceof ApiError &&
@@ -52,7 +52,7 @@ function invalidateRoleQueriesOnError(
     return queryClient.invalidateQueries({
       queryKey: queryKeys.workspaces,
       exact: true,
-    });
+    })
   }
 }
 
@@ -61,22 +61,22 @@ export function useRoles(workspaceSlug: string, enabled = true) {
     queryKey: queryKeys.workspaceRoles(workspaceSlug),
     queryFn: () => listRoles(workspaceSlug),
     enabled,
-  });
+  })
 }
 
 export function useCreateRole(workspaceSlug: string) {
-  const queryClient = useQueryClient();
+  const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: (input: RoleCreate) => createRole(workspaceSlug, input),
     onSuccess: () => invalidateRoleAccessQueries(queryClient, workspaceSlug),
     onError: (error) =>
       invalidateRoleQueriesOnError(queryClient, workspaceSlug, error),
-  });
+  })
 }
 
 export function useUpdateRole(workspaceSlug: string) {
-  const queryClient = useQueryClient();
+  const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: ({ roleId, input }: { roleId: string; input: RoleUpdate }) =>
@@ -84,11 +84,11 @@ export function useUpdateRole(workspaceSlug: string) {
     onSuccess: () => invalidateRoleAccessQueries(queryClient, workspaceSlug),
     onError: (error) =>
       invalidateRoleQueriesOnError(queryClient, workspaceSlug, error),
-  });
+  })
 }
 
 export function useCloneRole(workspaceSlug: string) {
-  const queryClient = useQueryClient();
+  const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: ({ roleId, input }: { roleId: string; input: RoleClone }) =>
@@ -96,35 +96,35 @@ export function useCloneRole(workspaceSlug: string) {
     onSuccess: () => invalidateRoleAccessQueries(queryClient, workspaceSlug),
     onError: (error) =>
       invalidateRoleQueriesOnError(queryClient, workspaceSlug, error),
-  });
+  })
 }
 
 export function useDeleteRole(workspaceSlug: string) {
-  const queryClient = useQueryClient();
+  const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: (roleId: string) => deleteRole(workspaceSlug, roleId),
     onSuccess: () => invalidateRoleAccessQueries(queryClient, workspaceSlug),
     onError: (error) =>
       invalidateRoleQueriesOnError(queryClient, workspaceSlug, error),
-  });
+  })
 }
 
 export function useReplaceRoleGrants(workspaceSlug: string) {
-  const queryClient = useQueryClient();
+  const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: ({
       roleId,
       grants,
     }: {
-      roleId: string;
-      grants: RoleGrantInput[];
+      roleId: string
+      grants: RoleGrantInput[]
     }) => replaceRoleGrants(workspaceSlug, roleId, grants),
     onSuccess: () => invalidateRoleAccessQueries(queryClient, workspaceSlug),
     onError: (error) =>
       invalidateRoleQueriesOnError(queryClient, workspaceSlug, error),
-  });
+  })
 }
 
 export function usePermissionCatalog(enabled = true) {
@@ -132,5 +132,5 @@ export function usePermissionCatalog(enabled = true) {
     queryKey: queryKeys.permissionCatalog,
     queryFn: listPermissionCatalog,
     enabled,
-  });
+  })
 }

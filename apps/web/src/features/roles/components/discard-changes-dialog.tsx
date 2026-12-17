@@ -1,6 +1,6 @@
-import { useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next"
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui/button"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -9,18 +9,18 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+} from "@/components/ui/alert-dialog"
 
 export function DiscardChangesDialog({
   open,
   onStay,
   onDiscard,
 }: {
-  open: boolean;
-  onStay: () => void;
-  onDiscard: () => void;
+  open: boolean
+  onStay: () => void
+  onDiscard: () => void
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation()
 
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && onStay()}>
@@ -41,5 +41,5 @@ export function DiscardChangesDialog({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  );
+  )
 }

@@ -1,48 +1,48 @@
-import { useRef, useState } from "react";
-import { useBlocker } from "@tanstack/react-router";
+import { useRef, useState } from "react"
+import { useBlocker } from "@tanstack/react-router"
 import {
   CopyIcon,
   PencilIcon,
   PlusIcon,
   ShieldCheckIcon,
   Trash2Icon,
-} from "lucide-react";
-import { useTranslation } from "react-i18next";
+} from "lucide-react"
+import { useTranslation } from "react-i18next"
 
-import { ApiError } from "@/api/client";
-import { getApiFieldErrors } from "@/api/field-errors";
+import { ApiError } from "@/api/client"
+import { getApiFieldErrors } from "@/api/field-errors"
 import type {
   PermissionCatalogEntry,
   RoleGrantInput,
   WorkspaceRole,
-} from "@/api/endpoints/roles";
-import { ErrorAlert } from "@/components/error-alert";
-import { NotFound } from "@/components/not-found";
-import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { CardDescription, CardTitle } from "@/components/ui/card";
+} from "@/api/endpoints/roles"
+import { ErrorAlert } from "@/components/error-alert"
+import { NotFound } from "@/components/not-found"
+import { PageHeader } from "@/components/page-header"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { CardDescription, CardTitle } from "@/components/ui/card"
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@/components/ui/empty";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useCurrentWorkspace } from "@/hooks/use-current-workspace";
-import type { Workspace } from "@/api/endpoints/workspaces";
+} from "@/components/ui/empty"
+import { Skeleton } from "@/components/ui/skeleton"
+import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
+import type { Workspace } from "@/api/endpoints/workspaces"
 
-import { DeleteRoleDialog } from "./components/delete-role-dialog";
-import { DiscardChangesDialog } from "./components/discard-changes-dialog";
-import { RoleGrantMatrix } from "./components/role-grant-matrix";
-import type { RoleGrantDraft } from "./components/role-grant-matrix";
-import { RoleFormDialog } from "./components/role-form-dialog";
+import { DeleteRoleDialog } from "./components/delete-role-dialog"
+import { DiscardChangesDialog } from "./components/discard-changes-dialog"
+import { RoleGrantMatrix } from "./components/role-grant-matrix"
+import type { RoleGrantDraft } from "./components/role-grant-matrix"
+import { RoleFormDialog } from "./components/role-form-dialog"
 import type {
   RoleFormMode,
   RoleFormValues,
-} from "./components/role-form-dialog";
-import { RoleList } from "./components/role-list";
+} from "./components/role-form-dialog"
+import { RoleList } from "./components/role-list"
 import {
   useCloneRole,
   useCreateRole,
@@ -51,15 +51,15 @@ import {
   useReplaceRoleGrants,
   useRoles,
   useUpdateRole,
-} from "./hooks/use-roles";
+} from "./hooks/use-roles"
 
-type RoleDialogMode = RoleFormMode | "delete";
+type RoleDialogMode = RoleFormMode | "delete"
 type DiscardIntent =
   | { type: "select-role"; roleId: string }
-  | { type: "open-dialog"; dialog: RoleDialogMode };
+  | { type: "open-dialog"; dialog: RoleDialogMode }
 
 function isNotFound(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 404;
+  return error instanceof ApiError && error.status === 404
 }
 
 function grantSnapshot(grants: RoleGrantDraft[]): string {
@@ -75,7 +75,7 @@ function grantSnapshot(grants: RoleGrantDraft[]): string {
           left.resource.localeCompare(right.resource) ||
           left.action.localeCompare(right.action),
       ),
-  );
+  )
 }
 
 function changedGrantCount(
@@ -84,20 +84,20 @@ function changedGrantCount(
 ): number {
   const beforeByKey = new Map(
     before.map((grant) => [`${grant.resource}:${grant.action}`, grant]),
-  );
+  )
   const afterByKey = new Map(
     after.map((grant) => [`${grant.resource}:${grant.action}`, grant]),
-  );
-  const keys = new Set([...beforeByKey.keys(), ...afterByKey.keys()]);
+  )
+  const keys = new Set([...beforeByKey.keys(), ...afterByKey.keys()])
   return [...keys].filter((key) => {
-    const oldGrant = beforeByKey.get(key);
-    const newGrant = afterByKey.get(key);
+    const oldGrant = beforeByKey.get(key)
+    const newGrant = afterByKey.get(key)
     return (
       oldGrant === undefined ||
       newGrant === undefined ||
       grantSnapshot([oldGrant]) !== grantSnapshot([newGrant])
-    );
-  }).length;
+    )
+  }).length
 }
 
 function RolesContent({
@@ -106,113 +106,111 @@ function RolesContent({
   roles,
   catalog,
 }: {
-  workspaceSlug: string;
-  workspace: Workspace;
-  roles: WorkspaceRole[];
-  catalog: PermissionCatalogEntry[];
+  workspaceSlug: string
+  workspace: Workspace
+  roles: WorkspaceRole[]
+  catalog: PermissionCatalogEntry[]
 }) {
-  const { t } = useTranslation();
-  const [selectedRoleId, setSelectedRoleId] = useState<string>();
+  const { t } = useTranslation()
+  const [selectedRoleId, setSelectedRoleId] = useState<string>()
   const [draftState, setDraftState] = useState<{
-    roleId: string;
-    grants: RoleGrantDraft[];
-  } | null>(null);
-  const [dialog, setDialog] = useState<RoleDialogMode | null>(null);
-  const [discardIntent, setDiscardIntent] = useState<DiscardIntent | null>(
-    null,
-  );
-  const [pageError, setPageError] = useState<unknown>(null);
-  const deleteInFlight = useRef(false);
-  const saveInFlight = useRef(false);
-  const createMutation = useCreateRole(workspaceSlug);
-  const updateMutation = useUpdateRole(workspaceSlug);
-  const cloneMutation = useCloneRole(workspaceSlug);
-  const deleteMutation = useDeleteRole(workspaceSlug);
-  const grantsMutation = useReplaceRoleGrants(workspaceSlug);
+    roleId: string
+    grants: RoleGrantDraft[]
+  } | null>(null)
+  const [dialog, setDialog] = useState<RoleDialogMode | null>(null)
+  const [discardIntent, setDiscardIntent] = useState<DiscardIntent | null>(null)
+  const [pageError, setPageError] = useState<unknown>(null)
+  const deleteInFlight = useRef(false)
+  const saveInFlight = useRef(false)
+  const createMutation = useCreateRole(workspaceSlug)
+  const updateMutation = useUpdateRole(workspaceSlug)
+  const cloneMutation = useCloneRole(workspaceSlug)
+  const deleteMutation = useDeleteRole(workspaceSlug)
+  const grantsMutation = useReplaceRoleGrants(workspaceSlug)
   const selectedRole =
-    roles.find((role) => role.id === selectedRoleId) ?? roles[0];
-  let assignmentLabel = t("roles.notAssigned");
+    roles.find((role) => role.id === selectedRoleId) ?? roles[0]
+  let assignmentLabel = t("roles.notAssigned")
   if (selectedRole?.workspace_member_count) {
     assignmentLabel = t("roles.assignedCount", {
       count: selectedRole.workspace_member_count,
-    });
+    })
   } else if (selectedRole?.override_count) {
-    assignmentLabel = t("roles.notAssignedInWorkspace");
+    assignmentLabel = t("roles.notAssignedInWorkspace")
   }
   const draftGrants =
     selectedRole && draftState?.roleId === selectedRole.id
       ? draftState.grants
-      : null;
+      : null
   const isDirty =
     selectedRole !== undefined &&
     draftGrants !== null &&
     grantSnapshot(draftGrants) !==
-      grantSnapshot(selectedRole.grants as RoleGrantDraft[]);
+      grantSnapshot(selectedRole.grants as RoleGrantDraft[])
   const canEdit =
     selectedRole !== undefined &&
     workspace.can.manage_roles &&
-    selectedRole.can.update;
+    selectedRole.can.update
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next }) =>
       isDirty && current.pathname !== next.pathname,
     enableBeforeUnload: isDirty,
     withResolver: true,
-  });
-  const isBlockingNavigation = blocker.status === "blocked";
-  const showDiscardDialog = isBlockingNavigation || discardIntent !== null;
-  const selectedRolePaths = getApiFieldErrors(grantsMutation.error);
+  })
+  const isBlockingNavigation = blocker.status === "blocked"
+  const showDiscardDialog = isBlockingNavigation || discardIntent !== null
+  const selectedRolePaths = getApiFieldErrors(grantsMutation.error)
   const fieldGroupsError = [...selectedRolePaths].some(
     (path) => path.startsWith("grants.") && path.includes("field_groups"),
   )
     ? t("roles.fieldGroupsValidation")
-    : undefined;
+    : undefined
 
   function openRoleDialog(nextDialog: RoleDialogMode) {
     if (isDirty) {
-      setDiscardIntent({ type: "open-dialog", dialog: nextDialog });
-      return;
+      setDiscardIntent({ type: "open-dialog", dialog: nextDialog })
+      return
     }
-    setPageError(null);
-    if (nextDialog === "create") createMutation.reset();
-    if (nextDialog === "rename") updateMutation.reset();
-    if (nextDialog === "clone") cloneMutation.reset();
-    if (nextDialog === "delete") deleteMutation.reset();
-    setDialog(nextDialog);
+    setPageError(null)
+    if (nextDialog === "create") createMutation.reset()
+    if (nextDialog === "rename") updateMutation.reset()
+    if (nextDialog === "clone") cloneMutation.reset()
+    if (nextDialog === "delete") deleteMutation.reset()
+    setDialog(nextDialog)
   }
 
   function selectRole(roleId: string) {
-    if (!selectedRole || roleId === selectedRole.id) return;
+    if (!selectedRole || roleId === selectedRole.id) return
     if (isDirty) {
-      setDiscardIntent({ type: "select-role", roleId });
-      return;
+      setDiscardIntent({ type: "select-role", roleId })
+      return
     }
-    setSelectedRoleId(roleId);
-    setDraftState(null);
-    setPageError(null);
-    grantsMutation.reset();
+    setSelectedRoleId(roleId)
+    setDraftState(null)
+    setPageError(null)
+    grantsMutation.reset()
   }
 
   function cancelDiscard() {
-    setDiscardIntent(null);
-    if (blocker.status === "blocked") blocker.reset?.();
+    setDiscardIntent(null)
+    if (blocker.status === "blocked") blocker.reset?.()
   }
 
   function discardAndContinue() {
-    const intent = discardIntent;
-    setDraftState(null);
-    grantsMutation.reset();
-    setDiscardIntent(null);
+    const intent = discardIntent
+    setDraftState(null)
+    grantsMutation.reset()
+    setDiscardIntent(null)
     if (intent?.type === "select-role") {
-      setSelectedRoleId(intent.roleId);
+      setSelectedRoleId(intent.roleId)
     } else if (intent?.type === "open-dialog") {
-      setPageError(null);
-      if (intent.dialog === "create") createMutation.reset();
-      if (intent.dialog === "rename") updateMutation.reset();
-      if (intent.dialog === "clone") cloneMutation.reset();
-      if (intent.dialog === "delete") deleteMutation.reset();
-      setDialog(intent.dialog);
+      setPageError(null)
+      if (intent.dialog === "create") createMutation.reset()
+      if (intent.dialog === "rename") updateMutation.reset()
+      if (intent.dialog === "clone") cloneMutation.reset()
+      if (intent.dialog === "delete") deleteMutation.reset()
+      setDialog(intent.dialog)
     } else {
-      blocker.proceed?.();
+      blocker.proceed?.()
     }
   }
 
@@ -220,76 +218,76 @@ function RolesContent({
     next: RoleGrantDraft | null,
     previous: RoleGrantDraft | undefined,
   ) {
-    if (!selectedRole) return;
-    grantsMutation.reset();
-    setPageError(null);
+    if (!selectedRole) return
+    grantsMutation.reset()
+    setPageError(null)
     setDraftState((current) => {
       const currentGrants =
         current?.roleId === selectedRole.id
           ? current.grants
-          : (selectedRole.grants as RoleGrantDraft[]);
-      const changed = next ?? previous;
-      if (!changed) return current;
-      const key = `${changed.resource}:${changed.action}`;
+          : (selectedRole.grants as RoleGrantDraft[])
+      const changed = next ?? previous
+      if (!changed) return current
+      const key = `${changed.resource}:${changed.action}`
       const index = currentGrants.findIndex(
         (grant) => `${grant.resource}:${grant.action}` === key,
-      );
-      const updated = [...currentGrants];
-      if (next && index >= 0) updated[index] = next;
-      else if (next) updated.push(next);
-      else if (index >= 0) updated.splice(index, 1);
-      return { roleId: selectedRole.id, grants: updated };
-    });
+      )
+      const updated = [...currentGrants]
+      if (next && index >= 0) updated[index] = next
+      else if (next) updated.push(next)
+      else if (index >= 0) updated.splice(index, 1)
+      return { roleId: selectedRole.id, grants: updated }
+    })
   }
 
   function handleNotFound(error: unknown) {
-    if (!isNotFound(error)) return false;
-    setPageError(error);
-    setSelectedRoleId(undefined);
-    setDraftState(null);
-    grantsMutation.reset();
-    setDialog(null);
-    return true;
+    if (!isNotFound(error)) return false
+    setPageError(error)
+    setSelectedRoleId(undefined)
+    setDraftState(null)
+    grantsMutation.reset()
+    setDialog(null)
+    return true
   }
 
   async function submitRoleForm(values: RoleFormValues) {
-    setPageError(null);
+    setPageError(null)
     try {
       if (dialog === "create") {
-        const created = await createMutation.mutateAsync(values);
-        setSelectedRoleId(created.id);
+        const created = await createMutation.mutateAsync(values)
+        setSelectedRoleId(created.id)
       } else if (dialog === "rename" && selectedRole) {
         await updateMutation.mutateAsync({
           roleId: selectedRole.id,
           input: values,
-        });
+        })
       } else if (dialog === "clone" && selectedRole) {
         const created = await cloneMutation.mutateAsync({
           roleId: selectedRole.id,
           input: { name: values.name },
-        });
-        setSelectedRoleId(created.id);
+        })
+        setSelectedRoleId(created.id)
       }
-      setDraftState(null);
-      setDialog(null);
+      setDraftState(null)
+      setDialog(null)
     } catch (error) {
-      handleNotFound(error);
+      handleNotFound(error)
     }
   }
 
   async function confirmDelete() {
-    if (!selectedRole || deleteInFlight.current) return;
-    deleteInFlight.current = true;
-    setPageError(null);
+    if (!selectedRole || deleteInFlight.current) return
+    deleteInFlight.current = true
+    setPageError(null)
     try {
-      await deleteMutation.mutateAsync(selectedRole.id);
-      setSelectedRoleId(undefined);
-      setDraftState(null);
-      setDialog(null);
+      await deleteMutation.mutateAsync(selectedRole.id)
+      setSelectedRoleId(undefined)
+      setDraftState(null)
+      setDialog(null)
     } catch (error) {
-      handleNotFound(error);
+      handleNotFound(error)
     } finally {
-      deleteInFlight.current = false;
+      deleteInFlight.current = false
     }
   }
 
@@ -301,21 +299,21 @@ function RolesContent({
       draftGrants.some((grant) => grant.field_groups === null) ||
       saveInFlight.current
     ) {
-      return;
+      return
     }
-    saveInFlight.current = true;
+    saveInFlight.current = true
     const grants: RoleGrantInput[] = draftGrants.map((grant) => ({
       ...grant,
       field_groups: grant.field_groups ?? [],
-    }));
-    setPageError(null);
+    }))
+    setPageError(null)
     try {
-      await grantsMutation.mutateAsync({ roleId: selectedRole.id, grants });
-      setDraftState(null);
+      await grantsMutation.mutateAsync({ roleId: selectedRole.id, grants })
+      setDraftState(null)
     } catch (error) {
-      handleNotFound(error);
+      handleNotFound(error)
     } finally {
-      saveInFlight.current = false;
+      saveInFlight.current = false
     }
   }
 
@@ -324,7 +322,7 @@ function RolesContent({
       ? createMutation
       : dialog === "rename"
         ? updateMutation
-        : cloneMutation;
+        : cloneMutation
 
   return (
     <>
@@ -469,8 +467,8 @@ function RolesContent({
                             variant="outline"
                             disabled={!isDirty || grantsMutation.isPending}
                             onClick={() => {
-                              setDraftState(null);
-                              grantsMutation.reset();
+                              setDraftState(null)
+                              grantsMutation.reset()
                             }}
                           >
                             {t("roles.cancelChanges")}
@@ -505,8 +503,8 @@ function RolesContent({
           pending={formMutation.isPending}
           error={formMutation.error}
           onClose={() => {
-            formMutation.reset();
-            setDialog(null);
+            formMutation.reset()
+            setDialog(null)
           }}
           onErrorReset={formMutation.reset}
           onSubmit={submitRoleForm}
@@ -518,8 +516,8 @@ function RolesContent({
           error={deleteMutation.error}
           pending={deleteMutation.isPending}
           onClose={() => {
-            deleteMutation.reset();
-            setDialog(null);
+            deleteMutation.reset()
+            setDialog(null)
           }}
           onConfirm={() => void confirmDelete()}
         />
@@ -530,19 +528,19 @@ function RolesContent({
         onDiscard={discardAndContinue}
       />
     </>
-  );
+  )
 }
 
 export function RolesPage({ workspaceSlug }: { workspaceSlug: string }) {
-  const { t } = useTranslation();
-  const { workspace, workspaces } = useCurrentWorkspace();
+  const { t } = useTranslation()
+  const { workspace, workspaces } = useCurrentWorkspace()
   const canReadRoles =
-    workspace?.slug === workspaceSlug && workspace.can.read_roles;
-  const rolesQuery = useRoles(workspaceSlug, canReadRoles);
-  const catalogQuery = usePermissionCatalog(canReadRoles);
+    workspace?.slug === workspaceSlug && workspace.can.read_roles
+  const rolesQuery = useRoles(workspaceSlug, canReadRoles)
+  const catalogQuery = usePermissionCatalog(canReadRoles)
 
   if (!workspace) {
-    if (workspaces.isLoading) return <Skeleton className="h-64 w-full" />;
+    if (workspaces.isLoading) return <Skeleton className="h-64 w-full" />
     if (workspaces.isError) {
       return (
         <div className="flex flex-col items-start gap-3">
@@ -551,33 +549,33 @@ export function RolesPage({ workspaceSlug }: { workspaceSlug: string }) {
             {t("common.retry")}
           </Button>
         </div>
-      );
+      )
     }
-    return <NotFound />;
+    return <NotFound />
   }
   if (workspace.slug !== workspaceSlug || !workspace.can.read_roles)
-    return <NotFound />;
+    return <NotFound />
 
-  const queryError = rolesQuery.error ?? catalogQuery.error;
+  const queryError = rolesQuery.error ?? catalogQuery.error
   if (queryError) {
-    if (isNotFound(queryError)) return <NotFound />;
+    if (isNotFound(queryError)) return <NotFound />
     return (
       <div className="flex flex-col items-start gap-3">
         <ErrorAlert error={queryError} />
         <Button
           variant="outline"
           onClick={() => {
-            void rolesQuery.refetch();
-            void catalogQuery.refetch();
+            void rolesQuery.refetch()
+            void catalogQuery.refetch()
           }}
         >
           {t("common.retry")}
         </Button>
       </div>
-    );
+    )
   }
   if (!rolesQuery.data || !catalogQuery.data)
-    return <Skeleton className="h-64 w-full" />;
+    return <Skeleton className="h-64 w-full" />
 
   return (
     <RolesContent
@@ -587,5 +585,5 @@ export function RolesPage({ workspaceSlug }: { workspaceSlug: string }) {
       roles={rolesQuery.data}
       catalog={catalogQuery.data}
     />
-  );
+  )
 }
