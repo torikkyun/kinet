@@ -73,7 +73,11 @@ def _setup(client, *, smtp=True):
 def test_invite_resend_and_worker_states(client, monkeypatch):
     _, workspace_id = _setup(client)
     sent = []
-    monkeypatch.setattr(invite_email, "send_email", lambda *args: sent.append(args))
+    monkeypatch.setattr(
+        invite_email,
+        "send_email",
+        lambda *args, **kwargs: sent.append(args),
+    )
     response = client.post(
         "/api/v1/workspaces/example/members",
         json={"email": "NEW@example.com", "locale": "en"},
@@ -152,7 +156,7 @@ def test_worker_sets_invitation_expiry_seven_days_after_sending(client, monkeypa
     _, workspace_id = _setup(client)
     sent_at = utcnow()
     monkeypatch.setattr(invite_email, "utcnow", lambda: sent_at)
-    monkeypatch.setattr(invite_email, "send_email", lambda *args: None)
+    monkeypatch.setattr(invite_email, "send_email", lambda *args, **kwargs: None)
     response = client.post(
         "/api/v1/workspaces/example/members",
         json={"email": "new@example.com"},
@@ -480,7 +484,11 @@ def test_invite_authorization_escalation_and_privacy(client):
 def test_worker_ignores_invalidated_invites_and_reports_failure(client, monkeypatch):
     _, workspace_id = _setup(client)
     sent = []
-    monkeypatch.setattr(invite_email, "send_email", lambda *args: sent.append(args))
+    monkeypatch.setattr(
+        invite_email,
+        "send_email",
+        lambda *args, **kwargs: sent.append(args),
+    )
     for state in ("used", "active", "revoked"):
         response = client.post(
             "/api/v1/workspaces/example/members", json={"email": f"{state}@example.com"}

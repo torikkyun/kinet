@@ -255,7 +255,11 @@ def test_worker_rolls_back_reset_row_when_sending_fails(client, monkeypatch):
 def test_worker_sends_only_one_reset_email_within_five_minutes(client, monkeypatch):
     _create_user("active@example.com")
     sent = []
-    monkeypatch.setattr(identity_email, "send_email", lambda *args: sent.append(args))
+    monkeypatch.setattr(
+        identity_email,
+        "send_email",
+        lambda *args, **kwargs: sent.append(args),
+    )
 
     for _ in range(2):
         assert (
@@ -285,7 +289,7 @@ def test_reset_token_ttl_is_exactly_one_hour_after_worker_send(client, monkeypat
     )
     sent_at = utcnow()
     monkeypatch.setattr(identity_email, "utcnow", lambda: sent_at)
-    monkeypatch.setattr(identity_email, "send_email", lambda *args: None)
+    monkeypatch.setattr(identity_email, "send_email", lambda *args, **kwargs: None)
 
     with SessionLocal() as session:
         assert process_once(session, now=sent_at + timedelta(seconds=1)) == 1
@@ -299,7 +303,11 @@ def test_reset_cooldown_allows_a_new_email_after_five_minutes(client, monkeypatc
     sent = []
     now = [utcnow()]
     monkeypatch.setattr(identity_email, "utcnow", lambda: now[0])
-    monkeypatch.setattr(identity_email, "send_email", lambda *args: sent.append(args))
+    monkeypatch.setattr(
+        identity_email,
+        "send_email",
+        lambda *args, **kwargs: sent.append(args),
+    )
 
     assert (
         client.post(
@@ -617,7 +625,11 @@ def test_concurrent_forgot_requests_queue_jobs_but_worker_sends_once(
         return real_enqueue(session, kind, payload)
 
     monkeypatch.setattr(outbox, "enqueue", slow_enqueue)
-    monkeypatch.setattr(identity_email, "send_email", lambda *args: sent.append(args))
+    monkeypatch.setattr(
+        identity_email,
+        "send_email",
+        lambda *args, **kwargs: sent.append(args),
+    )
     barrier = threading.Barrier(4)
 
     def request_reset() -> None:
