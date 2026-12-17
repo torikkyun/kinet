@@ -18,6 +18,10 @@ export function useMembers(workspaceSlug: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.workspaceMembers(workspaceSlug),
     queryFn: () => listMembers(workspaceSlug),
+    refetchInterval: (query) =>
+      query.state.data?.items.some((member) => member.invite?.status === "sending")
+        ? 3000
+        : false,
     enabled,
   })
 }
