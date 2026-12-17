@@ -25,8 +25,8 @@ File này giữ quy ước, mã lỗi và luật nghiệp vụ mà OpenAPI khôn
   không nhầm với hết phiên (K14).
 - Login giới hạn 5 lần sai / 15 phút theo email và IP, đồng thời giới hạn 100 lần sai / 15 phút theo
   IP trên mọi email (`429 LOGIN_THROTTLED`). IP `unknown` không tính vào giới hạn theo IP; giới hạn
-  theo email vẫn áp dụng. Worker khóa advisory theo IP trong transaction trước khi đếm và ghi nhận
-  lỗi để các request đồng thời không vượt ngưỡng.
+  theo email vẫn áp dụng. Request login khóa advisory theo IP trong transaction trước khi đếm và ghi
+  nhận lỗi để các request đồng thời không vượt ngưỡng.
 - `POST /auth/forgot-password` luôn trả `204` và chỉ xếp một job `password_reset` với email chuẩn
   hóa; request không tra user. Worker gửi tối đa một email mỗi user trong 5 phút, chỉ user `active`
   mới nhận, và bỏ job quá một giờ tuổi.
