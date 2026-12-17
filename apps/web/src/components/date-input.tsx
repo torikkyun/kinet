@@ -19,7 +19,7 @@ export function DateInput(props: DateInputProps) {
           <DateInputSegment
             key={segment.key}
             segment={segment}
-            className="w-5 min-w-0 border-0 bg-transparent px-0 text-center shadow-none outline-none focus:bg-transparent focus-visible:outline-none focus-visible:ring-0 data-[type=year]:w-10 data-[type=literal]:w-auto"
+            className="min-w-0 field-sizing-content border-0 bg-transparent px-0 text-center tabular-nums shadow-none outline-none focus:bg-transparent focus-visible:outline-none focus-visible:ring-0 data-[type=literal]:w-auto"
           />
         ))
       }
