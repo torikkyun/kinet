@@ -61,8 +61,8 @@ Ví dụ workspace: `{"read": true, "update": false, "archive": false, "create_p
   member được thêm ngay, không qua email. Member `invited` mà link kích hoạt đã bị hủy (disable rồi
   enable, hoặc mời lúc user đang disabled) cũng có `invite: null`; FE dựa vào `can.resend_invite` để
   hiện "cần gửi lại".
-- `can.resend_invite` yêu cầu `member:create`, user đang `invited`, workspace chưa archive và SMTP
-  đã cấu hình; không yêu cầu `member:read`.
+- Gửi lại cần `member:create` và `member:read` (L12). `can.resend_invite` còn yêu cầu user đang
+  `invited`, workspace chưa archive và SMTP đã cấu hình.
 - `RoleRead` trả `workspace_member_count`, `override_count` (số override trong cả workspace) và
   `is_member_admin` (có grant `member:create/update/delete`).
 - `AuditLogList.names` chỉ chứa ID **xuất hiện trong `items` của chính response đó** (người thực

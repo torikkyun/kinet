@@ -2280,7 +2280,7 @@ def test_member_write_can_flags_require_member_read(client, db_session):
     )[world.empty.id]
     assert member_can.update is False
     assert member_can.delete is False
-    assert member_can.resend_invite is True
+    assert member_can.resend_invite is False
 
     override_can = can_for_project_members(
         db_session,

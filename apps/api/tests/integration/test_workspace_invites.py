@@ -146,6 +146,73 @@ def test_invite_resend_and_worker_states(client, monkeypatch):
     assert len(sent) == 3
 
 
+def test_resend_invite_requires_member_read_before_member_lookup(client):
+    _, workspace_id = _setup(client)
+    with SessionLocal() as session:
+        actor = AppUser(email="inviter@example.com", name="Inviter", status="active")
+        role = Role(workspace_id=workspace_id, name="Inviter")
+        active = AppUser(email="private-active@example.com", name="Active")
+        invited = AppUser(
+            email="private-invited@example.com", name="Invited", status="invited"
+        )
+        session.add_all([actor, role, active, invited])
+        session.flush()
+        session.add_all(
+            [
+                RoleGrant(role_id=role.id, resource="workspace", action="read"),
+                RoleGrant(role_id=role.id, resource="member", action="create"),
+                WorkspaceMembership(
+                    user_id=actor.id, workspace_id=workspace_id, role_id=role.id
+                ),
+                WorkspaceMembership(user_id=active.id, workspace_id=workspace_id),
+                WorkspaceMembership(user_id=invited.id, workspace_id=workspace_id),
+            ]
+        )
+        actor_token = uuid4().hex
+        session.add(
+            UserSession(
+                user_id=actor.id,
+                token_hash=hash_token(actor_token),
+                expires_at=utcnow() + timedelta(days=1),
+            )
+        )
+        session.commit()
+        member_ids = {"random": uuid4(), "active": active.id, "invited": invited.id}
+
+    with urllib.request.urlopen(
+        "http://mailpit-test:8025/api/v1/messages", timeout=5
+    ) as response:
+        existing_messages = {
+            message.get("ID") or message.get("id")
+            for message in json.load(response)["messages"]
+        }
+
+    client.cookies.set("kinet_session", actor_token)
+    responses = {
+        label: client.post(
+            f"/api/v1/workspaces/example/members/{user_id}/resend-invite"
+        )
+        for label, user_id in member_ids.items()
+    }
+    assert {response.status_code for response in responses.values()} == {404}
+    bodies = []
+    for response in responses.values():
+        body = response.json()
+        body["error"].pop("request_id", None)
+        bodies.append(body)
+    assert bodies[0] == bodies[1] == bodies[2]
+    with SessionLocal() as session:
+        assert session.scalars(select(Outbox)).all() == []
+    with urllib.request.urlopen(
+        "http://mailpit-test:8025/api/v1/messages", timeout=5
+    ) as response:
+        new_messages = {
+            message.get("ID") or message.get("id")
+            for message in json.load(response)["messages"]
+        }
+    assert new_messages == existing_messages
+
+
 def test_invite_existing_user_and_smtp_requirement(client):
     _setup(client, smtp=False)
     with SessionLocal() as session:

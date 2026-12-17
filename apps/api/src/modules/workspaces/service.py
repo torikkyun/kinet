@@ -838,7 +838,7 @@ def resend_member_invite(
         resource="member",
         action="create",
         read_resource="member",
-        read_required=False,
+        read_required=True,
     )
     if workspace.archived_at is not None:
         raise AppError(ErrorCode.ARCHIVED)

@@ -308,6 +308,7 @@ def member_can(
             writable
             and is_invited
             and _permits(actor_workspace_grants, "member", "create")
+            and can_read_members
         ),
     )
 
