@@ -1,7 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute } from "@tanstack/react-router";
 
-import { ComingSoonPage } from "@/features/coming-soon/coming-soon-page"
+import { RolesPage } from "@/features/roles/roles-page";
 
 export const Route = createFileRoute("/_app/w/$workspaceSlug/roles")({
-  component: () => <ComingSoonPage titleKey="workspaceNav.roles" />,
-})
+  component: RolesRoute,
+});
+
+function RolesRoute() {
+  const { workspaceSlug } = Route.useParams();
+  return <RolesPage workspaceSlug={workspaceSlug} />;
+}

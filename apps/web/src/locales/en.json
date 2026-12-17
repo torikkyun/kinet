@@ -268,6 +268,67 @@
       "memberRevoked": "{{name}} was removed from the workspace."
     }
   },
+  "roles": {
+    "title": "Roles",
+    "description": "Permissions for each role in {{workspace}}.",
+    "readOnly": "Read only",
+    "roleList": "Role list",
+    "currentRole": "Role being viewed",
+    "resource": "Resource",
+    "memberCount_one": "{{count}} member",
+    "memberCount_other": "{{count}} members",
+    "overrideCount_one": "{{count}} override",
+    "overrideCount_other": "{{count}} overrides",
+    "memberAdmin": "Member admin",
+    "noDescription": "No description.",
+    "emptyTitle": "No roles in this workspace",
+    "emptyDescription": "There are no roles to view.",
+    "notGranted": "Not granted",
+    "notApplicable": "Not applicable",
+    "granted": "Granted",
+    "scopeFor": "Scope for {{grant}}",
+    "actions": {
+      "read": "Read",
+      "create": "Create",
+      "update": "Update",
+      "delete": "Delete"
+    },
+    "scopes": {
+      "all": "All",
+      "own": "Own",
+      "assigned": "Assigned"
+    },
+    "resources": {
+      "workspace": "Workspace",
+      "project": "Project",
+      "member": "Member",
+      "role": "Role",
+      "work_item": "Work item",
+      "comment": "Comment",
+      "state": "State",
+      "label": "Label",
+      "timeline": "Timeline",
+      "dashboard": "Dashboard",
+      "audit_log": "Audit log"
+    },
+    "fieldGroupsTitle": "Editable field groups",
+    "fieldGroups": {
+      "content": "Content",
+      "state": "State",
+      "schedule": "Schedule",
+      "assignment": "Assignment",
+      "classification": "Classification",
+      "structure": "Structure"
+    },
+    "fieldGroupFields": {
+      "content": "Title, description",
+      "state": "State",
+      "schedule": "Start date, due date, estimate, priority",
+      "assignment": "Assignee",
+      "classification": "Labels",
+      "structure": "Parent work item, links"
+    }
+  },
   "godNav": {
     "audit": "Audit log",
     "workspaces": "All workspaces",
