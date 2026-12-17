@@ -47,7 +47,10 @@ import type { Workspace } from "@/api/endpoints/workspaces"
 import { DeleteRoleDialog } from "./components/delete-role-dialog"
 import { DiscardChangesDialog } from "./components/discard-changes-dialog"
 import { RoleGrantMatrix } from "./components/role-grant-matrix"
-import type { RoleGrantDraft } from "./components/role-grant-matrix"
+import type {
+  GrantChangeKind,
+  RoleGrantDraft,
+} from "./components/role-grant-matrix"
 import { RoleFormDialog } from "./components/role-form-dialog"
 import type {
   RoleFormMode,
@@ -91,7 +94,7 @@ function grantSnapshot(grants: RoleGrantDraft[]): string {
 
 type GrantChange = {
   key: string
-  kind: "add" | "remove" | "edit"
+  kind: GrantChangeKind
   before?: RoleGrantDraft
   after?: RoleGrantDraft
 }
@@ -257,7 +260,9 @@ function RolesContent({
       ? getGrantChanges(selectedRole.grants as RoleGrantDraft[], draftGrants)
       : []
   const isDirty = changes.length > 0
-  const changedKeys = new Set(changes.map((change) => change.key))
+  const changeKinds = new Map(
+    changes.map(({ key, kind }) => [key, kind] as const),
+  )
   const roleAssignmentCount = selectedRole
     ? selectedRole.workspace_member_count + selectedRole.override_count
     : 0
@@ -554,7 +559,7 @@ function RolesContent({
                       editable={canEdit}
                       disabled={grantsMutation.isPending}
                       fieldGroupsError={fieldGroupsError}
-                      changedGrantKeys={changedKeys}
+                      changeKinds={changeKinds}
                       onGrantChange={canEdit ? changeGrant : undefined}
                     />
                     {canEdit && isDirty && draftGrants && (

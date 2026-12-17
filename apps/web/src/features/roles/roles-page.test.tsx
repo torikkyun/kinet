@@ -452,6 +452,67 @@ describe("RolesPage", () => {
     expect(changeList.textContent).toContain("Comment: Read")
   })
 
+  it("marks added, removed, and edited permission cells accessibly", () => {
+    mocks.workspace = {
+      can: { manage_roles: true, read_roles: true },
+      name: "Acme",
+      slug: "acme",
+    }
+    mocks.roles = [
+      {
+        ...role(0, "Owner"),
+        can: { clone: true, delete: true, update: true },
+      },
+    ]
+
+    render(<RolesPage workspaceSlug="acme" />)
+
+    const commentTrigger = screen.getByRole("button", { name: /Comment/ })
+    const commentMatrix = commentTrigger.parentElement!
+    fireEvent.click(commentTrigger)
+    fireEvent.click(
+      within(commentMatrix).getByRole("checkbox", {
+        name: "Comment: Read",
+      }),
+    )
+    expect(
+      within(commentMatrix).getByText("Added, Unsaved", {
+        selector: "span.sr-only",
+      }),
+    ).toBeTruthy()
+
+    const workspaceTrigger = screen.getByRole("button", { name: /Workspace/ })
+    const workspaceMatrix = workspaceTrigger.parentElement!
+    fireEvent.click(workspaceTrigger)
+    fireEvent.click(
+      within(workspaceMatrix).getByRole("checkbox", {
+        name: "Workspace: Read",
+      }),
+    )
+    expect(
+      within(workspaceMatrix).getByText("Removed, Unsaved", {
+        selector: "span.sr-only",
+      }),
+    ).toBeTruthy()
+
+    const workItemTrigger = screen.getByRole("button", { name: /Work item/ })
+    const workItemMatrix = workItemTrigger.parentElement!
+    fireEvent.click(workItemTrigger)
+    fireEvent.click(
+      within(workItemMatrix).getByRole("combobox", {
+        name: "Scope for Work item: Read",
+      }),
+    )
+    const ownOption = screen.getByRole("option", { name: "Own" })
+    fireEvent.pointerDown(ownOption, { pointerType: "mouse" })
+    fireEvent.click(ownOption)
+    expect(
+      within(workItemMatrix).getByText("Changed, Unsaved", {
+        selector: "span.sr-only",
+      }),
+    ).toBeTruthy()
+  })
+
   it("does not describe a role with overrides as unassigned", () => {
     mocks.roles = [
       {

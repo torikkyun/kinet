@@ -1,5 +1,11 @@
 import { Fragment, useId, type ReactNode } from "react"
-import { CheckIcon, ChevronDownIcon, MinusIcon } from "lucide-react"
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  MinusIcon,
+  PencilIcon,
+  PlusIcon,
+} from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import type { PermissionCatalogEntry, RoleGrant } from "@/api/endpoints/roles"
@@ -54,6 +60,8 @@ export type RoleGrantDraft = Omit<RoleGrant, "field_groups"> & {
   field_groups: RoleGrant["field_groups"] | null
 }
 
+export type GrantChangeKind = "add" | "remove" | "edit"
+
 const RESOURCE_SECTIONS = [
   { key: "workspace", resources: ["workspace", "role"] },
   { key: "both", resources: ["member", "audit_log"] },
@@ -86,7 +94,7 @@ type RoleGrantMatrixProps = {
   editable?: boolean
   disabled?: boolean
   fieldGroupsError?: string
-  changedGrantKeys: ReadonlySet<string>
+  changeKinds: ReadonlyMap<string, GrantChangeKind>
   onGrantChange?: (
     next: RoleGrantDraft | null,
     previous: RoleGrantDraft | undefined,
@@ -97,12 +105,30 @@ function isScope(value: string): value is RoleGrant["scope"] {
   return value === "all" || value === "own" || value === "assigned"
 }
 
+function ChangeMark({ kind }: { kind?: GrantChangeKind }) {
+  const { t } = useTranslation()
+  if (!kind) return null
+  let Icon = PencilIcon
+  if (kind === "add") Icon = PlusIcon
+  if (kind === "remove") Icon = MinusIcon
+
+  return (
+    <Badge variant="outline" className="shrink-0 px-1">
+      <Icon aria-hidden="true" />
+      <span className="sr-only">
+        {t(`roles.changeKinds.${kind}`)}, {t("roles.unsavedBadge")}
+      </span>
+    </Badge>
+  )
+}
+
 function GrantCell({
   permission,
   grant,
   editable,
   disabled,
   showLabel,
+  changeKind,
   onGrantChange,
 }: {
   permission: PermissionCatalogEntry
@@ -110,6 +136,7 @@ function GrantCell({
   editable: boolean
   disabled: boolean
   showLabel?: boolean
+  changeKind?: GrantChangeKind
   onGrantChange?: RoleGrantMatrixProps["onGrantChange"]
 }) {
   const { t } = useTranslation()
@@ -190,6 +217,7 @@ function GrantCell({
             </SelectContent>
           </Select>
         )}
+        <ChangeMark kind={changeKind} />
       </div>
     )
   }
@@ -207,6 +235,7 @@ function GrantCell({
         {hasWorkspaceScope && (
           <Badge variant="outline">{t("roles.projectCreateScope")}</Badge>
         )}
+        <ChangeMark kind={changeKind} />
       </div>
     )
   }
@@ -224,6 +253,7 @@ function GrantCell({
           {t(`roles.scopes.${grant.scope}`)}
         </Badge>
       )}
+      <ChangeMark kind={changeKind} />
     </div>
   )
 }
@@ -413,6 +443,9 @@ function MatrixTable({
                             grant={grant}
                             editable={props.editable ?? false}
                             disabled={props.disabled ?? false}
+                            changeKind={props.changeKinds.get(
+                              `${resource}:${action}`,
+                            )}
                             onGrantChange={props.onGrantChange}
                           />
                         ) : (
@@ -460,7 +493,7 @@ function MatrixTable({
 
 function MatrixList({
   sections,
-  changedGrantKeys,
+  changeKinds,
   ...props
 }: RoleGrantMatrixProps & { sections: PermissionSection[] }) {
   const { t } = useTranslation()
@@ -495,7 +528,7 @@ function MatrixList({
                 ]
               })
               const hasChanges = permissions.some((permission) =>
-                changedGrantKeys.has(`${resource}:${permission.action}`),
+                changeKinds.has(`${resource}:${permission.action}`),
               )
               const noteKey = RESOURCE_NOTES[resource]
 
@@ -551,6 +584,9 @@ function MatrixList({
                               editable={props.editable ?? false}
                               disabled={props.disabled ?? false}
                               showLabel
+                              changeKind={changeKinds.get(
+                                `${resource}:${permission.action}`,
+                              )}
                               onGrantChange={props.onGrantChange}
                             />
                           )
@@ -583,7 +619,7 @@ export function RoleGrantMatrix({
   editable = false,
   disabled = false,
   fieldGroupsError,
-  changedGrantKeys,
+  changeKinds,
   onGrantChange,
 }: RoleGrantMatrixProps) {
   const { t } = useTranslation()
@@ -624,7 +660,7 @@ export function RoleGrantMatrix({
     editable,
     disabled,
     fieldGroupsError,
-    changedGrantKeys,
+    changeKinds,
     onGrantChange,
   }
 
