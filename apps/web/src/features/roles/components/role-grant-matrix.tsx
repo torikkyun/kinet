@@ -152,7 +152,7 @@ function GrantCell({
         {hasWorkspaceScope && (
           <Badge variant="outline">{t("roles.projectCreateScope")}</Badge>
         )}
-        {grant && permission.scopes.length > 0 && (
+        {grant && permission.scopes.length > 1 && (
           <Select
             items={permission.scopes.filter(isScope).map((scope) => ({
               label: t(`roles.scopes.${scope}`),
@@ -209,7 +209,7 @@ function GrantCell({
       {hasWorkspaceScope && (
         <Badge variant="outline">{t("roles.projectCreateScope")}</Badge>
       )}
-      {permission.scopes.length > 0 && (
+      {permission.scopes.length > 1 && (
         <Badge variant={grant.scope === "all" ? "outline" : "secondary"}>
           {t(`roles.scopes.${grant.scope}`)}
         </Badge>

@@ -108,73 +108,73 @@ const permissions: PermissionCatalogEntry[] = [
     action: "read",
     has_field_groups: false,
     resource: "workspace",
-    scopes: [],
+    scopes: ["all"],
   },
   {
     action: "update",
     has_field_groups: false,
     resource: "workspace",
-    scopes: [],
+    scopes: ["all"],
   },
   {
     action: "read",
     has_field_groups: false,
     resource: "role",
-    scopes: [],
+    scopes: ["all"],
   },
   {
     action: "read",
     has_field_groups: false,
     resource: "member",
-    scopes: [],
+    scopes: ["all"],
   },
   {
     action: "create",
     has_field_groups: false,
     resource: "member",
-    scopes: [],
+    scopes: ["all"],
   },
   {
     action: "update",
     has_field_groups: false,
     resource: "member",
-    scopes: [],
+    scopes: ["all"],
   },
   {
     action: "delete",
     has_field_groups: false,
     resource: "member",
-    scopes: [],
+    scopes: ["all"],
   },
   {
     action: "read",
     has_field_groups: false,
     resource: "audit_log",
-    scopes: [],
+    scopes: ["all"],
   },
   {
     action: "read",
     has_field_groups: false,
     resource: "project",
-    scopes: [],
+    scopes: ["all"],
   },
   {
     action: "create",
     has_field_groups: false,
     resource: "project",
-    scopes: [],
+    scopes: ["all"],
   },
   {
     action: "update",
     has_field_groups: false,
     resource: "project",
-    scopes: [],
+    scopes: ["all"],
   },
   {
     action: "delete",
     has_field_groups: false,
     resource: "project",
-    scopes: [],
+    scopes: ["all"],
   },
   {
     action: "read",
@@ -186,19 +186,19 @@ const permissions: PermissionCatalogEntry[] = [
     action: "create",
     has_field_groups: false,
     resource: "work_item",
-    scopes: [],
+    scopes: ["all"],
   },
   {
     action: "update",
     has_field_groups: true,
     resource: "work_item",
-    scopes: ["all"],
+    scopes: ["all", "own", "assigned"],
   },
   {
     action: "delete",
     has_field_groups: false,
     resource: "work_item",
-    scopes: ["all"],
+    scopes: ["all", "own", "assigned"],
   },
   {
     action: "read",
@@ -210,25 +210,25 @@ const permissions: PermissionCatalogEntry[] = [
     action: "read",
     has_field_groups: false,
     resource: "state",
-    scopes: [],
+    scopes: ["all"],
   },
   {
     action: "read",
     has_field_groups: false,
     resource: "label",
-    scopes: [],
+    scopes: ["all"],
   },
   {
     action: "read",
     has_field_groups: false,
     resource: "timeline",
-    scopes: [],
+    scopes: ["all"],
   },
   {
     action: "read",
     has_field_groups: false,
     resource: "dashboard",
-    scopes: [],
+    scopes: ["all"],
   },
 ];
 
@@ -353,6 +353,14 @@ describe("RolesPage", () => {
     expect(screen.getByText("Revoke")).toBeTruthy();
     expect(screen.getByText("Archive")).toBeTruthy();
     expect(table.getAllByText("Workspace level")).toHaveLength(2);
+    const workspaceRow = screen
+      .getByRole("rowheader", { name: "Workspace" })
+      .closest("tr")!;
+    expect(
+      within(workspaceRow).queryByText("All", {
+        selector: '[data-slot="badge"]',
+      }),
+    ).toBeNull();
     expect(
       screen
         .getByRole("checkbox", {
@@ -438,6 +446,12 @@ describe("RolesPage", () => {
     expect(
       screen.getByRole("checkbox", { name: "Workspace: Read" }).hasAttribute("disabled"),
     ).toBe(false);
+    expect(
+      screen.queryByRole("combobox", { name: "Scope for Workspace: Read" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("combobox", { name: "Scope for Work item: Read" }),
+    ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(
       true,
     );
