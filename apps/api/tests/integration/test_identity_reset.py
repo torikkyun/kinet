@@ -27,6 +27,7 @@ from src.modules.instance.models import SmtpSettings
 from src.modules.outbox import service as outbox
 from src.modules.outbox.models import Outbox
 from src.worker import process_once
+from tests.mailpit import MAILPIT_HOST
 
 PASSWORD = "correct horse battery"
 NEW_PASSWORD = "another correct horse"
@@ -105,7 +106,7 @@ def _rows(model):
         return list(session.scalars(select(model)).all())
 
 
-def _configure_smtp(host: str = "mailpit-test") -> None:
+def _configure_smtp(host: str = MAILPIT_HOST) -> None:
     with SessionLocal() as session:
         session.add(
             SmtpSettings(
@@ -122,7 +123,7 @@ def _configure_smtp(host: str = "mailpit-test") -> None:
 
 def _mailpit_messages() -> list[dict]:
     with urllib.request.urlopen(
-        "http://mailpit-test:8025/api/v1/messages", timeout=5
+        f"http://{MAILPIT_HOST}:8025/api/v1/messages", timeout=5
     ) as response:
         return json.load(response)["messages"]
 
@@ -398,7 +399,7 @@ def test_real_worker_process_sends_reset_email_in_both_locales_and_links_work(
                         continue
                     message_id = message.get("ID") or message.get("id")
                     with urllib.request.urlopen(
-                        f"http://mailpit-test:8025/api/v1/message/{message_id}",
+                        f"http://{MAILPIT_HOST}:8025/api/v1/message/{message_id}",
                         timeout=5,
                     ) as response:
                         details[recipient] = json.load(response)
@@ -458,7 +459,7 @@ def test_password_reset_email_uses_the_users_english_locale(client, clean_mailpi
     )
     message_id = message.get("ID") or message.get("id")
     with urllib.request.urlopen(
-        f"http://mailpit-test:8025/api/v1/message/{message_id}", timeout=5
+        f"http://{MAILPIT_HOST}:8025/api/v1/message/{message_id}", timeout=5
     ) as response:
         detail = json.load(response)
     body = "\n".join(

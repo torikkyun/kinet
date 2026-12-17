@@ -19,6 +19,7 @@ from src.modules.instance import email as instance_email
 from src.modules.instance.models import SmtpSettings
 from src.modules.instance.service import send_email, smtp_is_configured
 from src.modules.outbox.models import Outbox
+from tests.mailpit import MAILPIT_HOST
 
 _ADMIN = {
     "email": "instance-admin@example.com",
@@ -27,7 +28,7 @@ _ADMIN = {
     "locale": "en",
 }
 _SMTP = {
-    "host": "mailpit-test",
+    "host": MAILPIT_HOST,
     "port": 1025,
     "username": None,
     "from_address": "kinet@example.com",
@@ -213,7 +214,7 @@ def test_smtp_test_sends_to_mailpit_and_reports_connection_failure(
             },
         )
     with urllib.request.urlopen(
-        "http://mailpit-test:8025/api/v1/messages", timeout=5
+        f"http://{MAILPIT_HOST}:8025/api/v1/messages", timeout=5
     ) as response:
         messages = json.load(response)["messages"]
     assert any(recipient in json.dumps(message) for message in messages)

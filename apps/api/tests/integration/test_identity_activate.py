@@ -20,6 +20,7 @@ from src.modules.workspaces.models import (
     Workspace,
     WorkspaceMembership,
 )
+from tests.mailpit import MAILPIT_HOST
 
 PASSWORD = "correct horse battery"
 NEW_PASSWORD = "another correct horse"
@@ -228,7 +229,7 @@ def test_invalidated_invitation_links_have_identical_error_body(client, change):
             session.add(
                 SmtpSettings(
                     id=1,
-                    host="mailpit-test",
+                    host=MAILPIT_HOST,
                     port=1025,
                     from_address="sender@example.com",
                     from_name="Sender",

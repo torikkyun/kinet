@@ -41,6 +41,7 @@ for label, url in (("app", APP_TEST_URL), ("owner", OWNER_TEST_URL)):
 from src.core.db import SessionLocal, engine  # noqa: E402
 from src.infra.db.seed import seed  # noqa: E402
 from src.main import app  # noqa: E402
+from tests.mailpit import MAILPIT_HOST  # noqa: E402
 
 # Every row outside the seed data. permission_catalog, email_template and
 # instance_settings stay because tests exercise seed-built state (K15).
@@ -124,7 +125,7 @@ def client():
 @pytest.fixture()
 def clean_mailpit():
     request = urllib.request.Request(
-        "http://mailpit-test:8025/api/v1/messages", method="DELETE"
+        f"http://{MAILPIT_HOST}:8025/api/v1/messages", method="DELETE"
     )
     with urllib.request.urlopen(request, timeout=5) as response:
         assert response.status in (200, 204)

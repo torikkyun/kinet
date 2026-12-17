@@ -36,6 +36,7 @@ from src.modules.workspaces.models import (
     WorkspaceMembership,
 )
 from src.worker import process_once
+from tests.mailpit import MAILPIT_HOST
 
 
 def _setup(client, *, smtp=True):
@@ -57,7 +58,7 @@ def _setup(client, *, smtp=True):
         if smtp:
             session.add(
                 SmtpSettings(
-                    host="mailpit-test",
+                    host=MAILPIT_HOST,
                     port=1025,
                     from_address="sender@example.com",
                     from_name="Sender",
@@ -222,7 +223,7 @@ def test_resend_invite_requires_member_read_before_member_lookup(client, clean_m
     with SessionLocal() as session:
         assert session.scalars(select(Outbox)).all() == []
     with urllib.request.urlopen(
-        "http://mailpit-test:8025/api/v1/messages", timeout=5
+        f"http://{MAILPIT_HOST}:8025/api/v1/messages", timeout=5
     ) as response:
         assert json.load(response)["messages"] == []
 
@@ -684,14 +685,14 @@ def test_real_worker_sends_invites_in_both_locales(client, clean_mailpit):
         while time.monotonic() < deadline:
             assert worker.poll() is None
             with urllib.request.urlopen(
-                "http://mailpit-test:8025/api/v1/messages", timeout=5
+                f"http://{MAILPIT_HOST}:8025/api/v1/messages", timeout=5
             ) as response:
                 messages = json.load(response)["messages"]
             for message in messages:
                 for recipient in recipients:
                     if recipient in json.dumps(message):
                         with urllib.request.urlopen(
-                            f"http://mailpit-test:8025/api/v1/message/{message['ID']}",
+                            f"http://{MAILPIT_HOST}:8025/api/v1/message/{message['ID']}",
                             timeout=5,
                         ) as response:
                             details[recipient] = json.load(response)

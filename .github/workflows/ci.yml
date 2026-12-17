@@ -30,7 +30,16 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
+      mailpit:
+        image: axllent/mailpit:latest
+        env:
+          MP_SMTP_AUTH_ACCEPT_ANY: "1"
+          MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+        ports:
+          - 1025:1025
+          - 8025:8025
     env:
+      MAILPIT_HOST: 127.0.0.1
       TEST_DATABASE_URL: postgresql+psycopg://kinet_app:kinet_app_ci@127.0.0.1:5432/kinet_test
       TEST_OWNER_DATABASE_URL: postgresql+psycopg://kinet_owner:kinet_owner_ci@127.0.0.1:5432/kinet_test
       DATABASE_URL: postgresql+psycopg://kinet_app:kinet_app_ci@127.0.0.1:5432/kinet_test
