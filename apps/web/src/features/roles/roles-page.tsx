@@ -529,6 +529,14 @@ function RolesContent({
   const grantsMutation = useReplaceRoleGrants(workspaceSlug);
   const selectedRole =
     roles.find((role) => role.id === selectedRoleId) ?? roles[0];
+  let assignmentLabel = t("roles.notAssigned");
+  if (selectedRole?.workspace_member_count) {
+    assignmentLabel = t("roles.assignedCount", {
+      count: selectedRole.workspace_member_count,
+    });
+  } else if (selectedRole?.override_count) {
+    assignmentLabel = t("roles.notAssignedInWorkspace");
+  }
   const draftGrants =
     selectedRole && draftState?.roleId === selectedRole.id
       ? draftState.grants
@@ -777,11 +785,7 @@ function RolesContent({
                             </Badge>
                           )}
                           <Badge variant="outline">
-                            {selectedRole.workspace_member_count > 0
-                              ? t("roles.assignedCount", {
-                                  count: selectedRole.workspace_member_count,
-                                })
-                              : t("roles.notAssigned")}
+                            {assignmentLabel}
                           </Badge>
                         </div>
                         <CardDescription className="break-words">

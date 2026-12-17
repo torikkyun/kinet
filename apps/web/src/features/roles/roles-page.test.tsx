@@ -372,6 +372,22 @@ describe("RolesPage", () => {
     expect(screen.queryByRole("button", { name: "Create role" })).toBeNull();
   });
 
+  it("does not describe a role with overrides as unassigned", () => {
+    mocks.roles = [
+      {
+        ...role(0, "Guest"),
+        override_count: 3,
+        workspace_member_count: 0,
+      },
+    ];
+
+    render(<RolesPage workspaceSlug="acme" />);
+
+    expect(screen.getByText("Not assigned in this workspace")).toBeTruthy();
+    expect(screen.queryByText("Not assigned to anyone")).toBeNull();
+    expect(screen.getByText("3 overrides")).toBeTruthy();
+  });
+
   it("describes a partial field-group grant", () => {
     mocks.roles = [
       {

@@ -318,6 +318,7 @@
     "assignedCount_one": "Assigned to {{count}} person",
     "assignedCount_other": "Assigned to {{count}} people",
     "notAssigned": "Not assigned to anyone",
+    "notAssignedInWorkspace": "Not assigned in this workspace",
     "memberAdmin": "Member-admin role",
     "noDescription": "No description.",
     "emptyTitle": "No roles in this workspace",

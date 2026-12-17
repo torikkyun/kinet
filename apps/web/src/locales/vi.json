@@ -318,6 +318,7 @@
     "assignedCount_one": "Đang gán cho {{count}} người",
     "assignedCount_other": "Đang gán cho {{count}} người",
     "notAssigned": "Chưa gán cho ai",
+    "notAssignedInWorkspace": "Chưa gán ở workspace",
     "memberAdmin": "Role quản trị member",
     "noDescription": "Chưa có mô tả.",
     "emptyTitle": "Workspace chưa có role",
