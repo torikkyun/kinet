@@ -21,13 +21,7 @@ import { NotFound } from "@/components/not-found";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { CardDescription, CardTitle } from "@/components/ui/card";
 import {
   Empty,
   EmptyDescription,
@@ -369,7 +363,7 @@ function RolesContent({
             </EmptyHeader>
           </Empty>
         ) : (
-          <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+          <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
             {selectedRole && (
               <>
                 <RoleList
@@ -377,8 +371,8 @@ function RolesContent({
                   selectedRole={selectedRole}
                   onSelect={selectRole}
                 />
-                <Card className="min-w-0">
-                  <CardHeader>
+                <div className="min-w-0">
+                  <div className="mb-6">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="grid min-w-0 gap-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -434,8 +428,8 @@ function RolesContent({
                         })}
                       </span>
                     </div>
-                  </CardHeader>
-                  <CardContent className="min-w-0">
+                  </div>
+                  <div className="min-w-0">
                     {grantsMutation.error !== null && (
                       <div className="mb-4">
                         <ErrorAlert error={grantsMutation.error} />
@@ -496,8 +490,8 @@ function RolesContent({
                         </div>
                       </div>
                     )}
-                  </CardContent>
-                </Card>
+                  </div>
+                </div>
               </>
             )}
           </div>
