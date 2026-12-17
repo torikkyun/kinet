@@ -307,6 +307,18 @@
     "unsavedBadge": "Unsaved",
     "noUnsavedChanges": "No changes yet.",
     "noGrantedActions": "No permissions granted.",
+    "viewChanges": "View changes",
+    "applyImmediately_one": "Saving applies immediately to {{count}} person.",
+    "applyImmediately_other": "Saving applies immediately to {{count}} people.",
+    "changeList": "Permission changes",
+    "changeFromTo": "{{before}} → {{after}}",
+    "allFieldGroups": "All fields",
+    "noFieldGroups": "No field groups selected.",
+    "changeKinds": {
+      "add": "Added",
+      "remove": "Removed",
+      "edit": "Changed"
+    },
     "cancelChanges": "Cancel changes",
     "emptyManageDescription": "Create the first role to start assigning permissions.",
     "fieldGroupsRequired": "Select at least one field group to continue.",

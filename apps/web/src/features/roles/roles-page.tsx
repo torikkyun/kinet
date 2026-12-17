@@ -1,6 +1,7 @@
 import { useRef, useState } from "react"
 import { useBlocker } from "@tanstack/react-router"
 import {
+  ChevronDownIcon,
   CopyIcon,
   PencilIcon,
   PlusIcon,
@@ -21,7 +22,17 @@ import { NotFound } from "@/components/not-found"
 import { PageHeader } from "@/components/page-header"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { CardDescription, CardTitle } from "@/components/ui/card"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardTitle,
+} from "@/components/ui/card"
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
 import {
   Empty,
   EmptyDescription,
@@ -78,10 +89,17 @@ function grantSnapshot(grants: RoleGrantDraft[]): string {
   )
 }
 
-function changedGrantKeys(
+type GrantChange = {
+  key: string
+  kind: "add" | "remove" | "edit"
+  before?: RoleGrantDraft
+  after?: RoleGrantDraft
+}
+
+function getGrantChanges(
   before: RoleGrantDraft[],
   after: RoleGrantDraft[],
-): Set<string> {
+): GrantChange[] {
   const beforeByKey = new Map(
     before.map((grant) => [`${grant.resource}:${grant.action}`, grant]),
   )
@@ -89,16 +107,107 @@ function changedGrantKeys(
     after.map((grant) => [`${grant.resource}:${grant.action}`, grant]),
   )
   const keys = new Set([...beforeByKey.keys(), ...afterByKey.keys()])
-  return new Set(
-    [...keys].filter((key) => {
-      const oldGrant = beforeByKey.get(key)
-      const newGrant = afterByKey.get(key)
-      return (
-        oldGrant === undefined ||
-        newGrant === undefined ||
-        grantSnapshot([oldGrant]) !== grantSnapshot([newGrant])
+  const changes: GrantChange[] = []
+  for (const key of keys) {
+    const oldGrant = beforeByKey.get(key)
+    const newGrant = afterByKey.get(key)
+    if (oldGrant === undefined && newGrant !== undefined) {
+      changes.push({ key, kind: "add", after: newGrant })
+    } else if (oldGrant !== undefined && newGrant === undefined) {
+      changes.push({ key, kind: "remove", before: oldGrant })
+    } else if (
+      oldGrant !== undefined &&
+      newGrant !== undefined &&
+      grantSnapshot([oldGrant]) !== grantSnapshot([newGrant])
+    ) {
+      changes.push({ key, kind: "edit", before: oldGrant, after: newGrant })
+    }
+  }
+  return changes
+}
+
+function grantDetails(
+  grant: RoleGrantDraft,
+  permission: PermissionCatalogEntry | undefined,
+  t: ReturnType<typeof useTranslation>["t"],
+): string {
+  const details: string[] = []
+  if (permission && permission.scopes.length > 1) {
+    details.push(t(`roles.scopes.${grant.scope}`))
+  }
+  if (permission?.has_field_groups) {
+    if (grant.field_groups === null) {
+      details.push(t("roles.noFieldGroups"))
+    } else if (grant.field_groups.length === 0) {
+      details.push(t("roles.allFieldGroups"))
+    } else {
+      details.push(
+        grant.field_groups
+          .map((group) => t(`roles.fieldGroups.${group}`))
+          .join(", "),
       )
-    }),
+    }
+  }
+  return details.join(", ")
+}
+
+function GrantChangeList({
+  changes,
+  catalog,
+}: {
+  changes: GrantChange[]
+  catalog: PermissionCatalogEntry[]
+}) {
+  const { t } = useTranslation()
+
+  return (
+    <ul
+      className="grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2"
+      aria-label={t("roles.changeList")}
+    >
+      {changes.map((change) => {
+        const [resource, action] = change.key.split(":")
+        const resourceLabel = t(`roles.resources.${resource}`, {
+          defaultValue: resource,
+        })
+        const actionLabel = t(`roles.actions.${action}`, {
+          defaultValue: action,
+        })
+        const permission = catalog.find(
+          (item) => item.resource === resource && item.action === action,
+        )
+        const before = change.before
+          ? grantDetails(change.before, permission, t)
+          : ""
+        const after = change.after
+          ? grantDetails(change.after, permission, t)
+          : ""
+
+        return (
+          <li key={change.key} className="flex min-w-0 items-start gap-2">
+            <Badge variant="outline">
+              {t(`roles.changeKinds.${change.kind}`)}
+            </Badge>
+            <span className="min-w-0">
+              <span className="font-medium">
+                {resourceLabel}: {actionLabel}
+              </span>
+              {change.kind === "edit" ? (
+                <span className="block text-muted-foreground">
+                  {t("roles.changeFromTo", { before, after })}
+                </span>
+              ) : (
+                (after || before) && (
+                  <span className="block text-muted-foreground">
+                    {after || before}
+                  </span>
+                )
+              )}
+            </span>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
@@ -143,15 +252,15 @@ function RolesContent({
     selectedRole && draftState?.roleId === selectedRole.id
       ? draftState.grants
       : null
-  const isDirty =
-    selectedRole !== undefined &&
-    draftGrants !== null &&
-    grantSnapshot(draftGrants) !==
-      grantSnapshot(selectedRole.grants as RoleGrantDraft[])
-  const changedKeys =
+  const changes =
     selectedRole && draftGrants
-      ? changedGrantKeys(selectedRole.grants as RoleGrantDraft[], draftGrants)
-      : new Set<string>()
+      ? getGrantChanges(selectedRole.grants as RoleGrantDraft[], draftGrants)
+      : []
+  const isDirty = changes.length > 0
+  const changedKeys = new Set(changes.map((change) => change.key))
+  const roleAssignmentCount = selectedRole
+    ? selectedRole.workspace_member_count + selectedRole.override_count
+    : 0
   const canEdit =
     selectedRole !== undefined &&
     workspace.can.manage_roles &&
@@ -448,49 +557,72 @@ function RolesContent({
                       changedGrantKeys={changedKeys}
                       onGrantChange={canEdit ? changeGrant : undefined}
                     />
-                    {canEdit && (
-                      <div
-                        className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"
-                        role={isDirty ? "region" : undefined}
-                        aria-label={
-                          isDirty ? t("roles.unsavedRegion") : undefined
-                        }
+                    {canEdit && isDirty && draftGrants && (
+                      <Card
+                        className="sticky bottom-4 z-10 mt-4"
+                        role="region"
+                        aria-label={t("roles.unsavedRegion")}
                       >
-                        <span
-                          className="text-sm text-muted-foreground"
-                          role="status"
-                        >
-                          {isDirty && draftGrants
-                            ? t("roles.unsavedCount", {
-                                count: changedKeys.size,
-                              })
-                            : t("roles.noUnsavedChanges")}
-                        </span>
-                        <div className="flex gap-2">
-                          <Button
-                            variant="outline"
-                            disabled={!isDirty || grantsMutation.isPending}
-                            onClick={() => {
-                              setDraftState(null)
-                              grantsMutation.reset()
-                            }}
-                          >
-                            {t("roles.cancelChanges")}
-                          </Button>
-                          <Button
-                            disabled={
-                              !isDirty ||
-                              grantsMutation.isPending ||
-                              draftGrants?.some(
-                                (grant) => grant.field_groups === null,
-                              )
-                            }
-                            onClick={() => void saveGrants()}
-                          >
-                            {t("roles.save")}
-                          </Button>
-                        </div>
-                      </div>
+                        <Collapsible>
+                          <CardContent className="grid gap-3">
+                            <CollapsibleContent>
+                              <div className="pb-3">
+                                <GrantChangeList
+                                  changes={changes}
+                                  catalog={catalog}
+                                />
+                              </div>
+                            </CollapsibleContent>
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                                <span className="text-sm" role="status">
+                                  {t("roles.unsavedCount", {
+                                    count: changes.length,
+                                  })}
+                                </span>
+                                <CollapsibleTrigger
+                                  render={
+                                    <Button variant="outline" size="sm" />
+                                  }
+                                >
+                                  {t("roles.viewChanges")}
+                                  <ChevronDownIcon data-icon="inline-end" />
+                                </CollapsibleTrigger>
+                                {roleAssignmentCount > 0 && (
+                                  <span className="text-sm text-muted-foreground">
+                                    {t("roles.applyImmediately", {
+                                      count: roleAssignmentCount,
+                                    })}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex gap-2">
+                                <Button
+                                  variant="outline"
+                                  disabled={grantsMutation.isPending}
+                                  onClick={() => {
+                                    setDraftState(null)
+                                    grantsMutation.reset()
+                                  }}
+                                >
+                                  {t("roles.cancelChanges")}
+                                </Button>
+                                <Button
+                                  disabled={
+                                    grantsMutation.isPending ||
+                                    draftGrants.some(
+                                      (grant) => grant.field_groups === null,
+                                    )
+                                  }
+                                  onClick={() => void saveGrants()}
+                                >
+                                  {t("roles.save")}
+                                </Button>
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Collapsible>
+                      </Card>
                     )}
                   </div>
                 </div>

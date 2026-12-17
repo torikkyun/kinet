@@ -307,6 +307,18 @@
     "unsavedBadge": "Chưa lưu",
     "noUnsavedChanges": "Chưa có thay đổi.",
     "noGrantedActions": "Chưa có quyền nào.",
+    "viewChanges": "Xem thay đổi",
+    "applyImmediately_one": "Lưu là áp dụng ngay cho {{count}} người.",
+    "applyImmediately_other": "Lưu là áp dụng ngay cho {{count}} người.",
+    "changeList": "Thay đổi quyền",
+    "changeFromTo": "{{before}} → {{after}}",
+    "allFieldGroups": "Mọi field",
+    "noFieldGroups": "Chưa chọn nhóm field nào.",
+    "changeKinds": {
+      "add": "Thêm",
+      "remove": "Bỏ",
+      "edit": "Đổi"
+    },
     "cancelChanges": "Hủy thay đổi",
     "emptyManageDescription": "Tạo role đầu tiên để bắt đầu cấp quyền.",
     "fieldGroupsRequired": "Chọn ít nhất một nhóm field để tiếp tục.",

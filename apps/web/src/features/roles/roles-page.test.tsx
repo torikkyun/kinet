@@ -408,6 +408,50 @@ describe("RolesPage", () => {
     expect(updatedTrigger.textContent).toContain("Unsaved")
   })
 
+  it("shows a sticky change list and counts workspace plus project assignments", () => {
+    mocks.workspace = {
+      can: { manage_roles: true, read_roles: true },
+      name: "Acme",
+      slug: "acme",
+    }
+    mocks.roles = [
+      {
+        ...role(0, "Owner"),
+        can: { clone: true, delete: true, update: true },
+        override_count: 3,
+        workspace_member_count: 2,
+      },
+    ]
+
+    render(<RolesPage workspaceSlug="acme" />)
+
+    const commentTrigger = screen.getByRole("button", { name: /Comment/ })
+    fireEvent.click(commentTrigger)
+    const collapsible = commentTrigger.parentElement!
+    fireEvent.click(
+      within(collapsible).getByRole("checkbox", {
+        name: "Comment: Read",
+      }),
+    )
+
+    const changeBar = screen.getByRole("region", { name: "Unsaved changes" })
+    expect(within(changeBar).getByRole("status").textContent).toBe(
+      "1 unsaved change",
+    )
+    expect(changeBar.textContent).toContain(
+      "Saving applies immediately to 5 people.",
+    )
+
+    fireEvent.click(
+      within(changeBar).getByRole("button", { name: "View changes" }),
+    )
+    const changeList = within(changeBar).getByRole("list", {
+      name: "Permission changes",
+    })
+    expect(changeList.textContent).toContain("Added")
+    expect(changeList.textContent).toContain("Comment: Read")
+  })
+
   it("does not describe a role with overrides as unassigned", () => {
     mocks.roles = [
       {
@@ -504,9 +548,11 @@ describe("RolesPage", () => {
     expect(
       screen.getByRole("combobox", { name: "Scope for Work item: Read" }),
     ).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull()
+    fireEvent.click(screen.getByRole("checkbox", { name: "Workspace: Read" }))
     expect(
       screen.getByRole("button", { name: "Save" }).hasAttribute("disabled"),
-    ).toBe(true)
+    ).toBe(false)
   })
 
   it("asks before switching roles with unsaved changes and keeps the matrix if canceled", () => {
@@ -652,7 +698,9 @@ describe("RolesPage", () => {
     expect(mocks.mutations.grants.mutateAsync).toHaveBeenCalledTimes(1)
     resolveMutation({})
     await vi.waitFor(() =>
-      expect(screen.getByText("No changes yet.")).toBeTruthy(),
+      expect(
+        screen.queryByRole("region", { name: "Unsaved changes" }),
+      ).toBeNull(),
     )
   })
 
