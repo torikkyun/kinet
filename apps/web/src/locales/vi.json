@@ -275,18 +275,50 @@
     "roleList": "Danh sách role",
     "currentRole": "Role đang xem",
     "resource": "Đối tượng",
-    "memberCount_one": "{{count}} member",
-    "memberCount_other": "{{count}} member",
-    "overrideCount_one": "{{count}} role riêng",
-    "overrideCount_other": "{{count}} role riêng",
-    "memberAdmin": "Quản trị member",
+    "memberCount_one": "{{count}} người",
+    "memberCount_other": "{{count}} người",
+    "overrideCount_one": "{{count}} override",
+    "overrideCount_other": "{{count}} override",
+    "assignedCount_one": "Đang gán cho {{count}} người",
+    "assignedCount_other": "Đang gán cho {{count}} người",
+    "notAssigned": "Chưa gán cho ai",
+    "memberAdmin": "Role quản trị member",
     "noDescription": "Chưa có mô tả.",
     "emptyTitle": "Workspace chưa có role",
     "emptyDescription": "Chưa có role nào để xem.",
     "notGranted": "Chưa cấp",
     "notApplicable": "Không áp dụng",
     "granted": "Đã cấp",
+    "notGrantedFor": "Chưa cấp quyền: {{grant}}",
+    "grantedFor": "Đã cấp quyền: {{grant}}",
     "scopeFor": "Phạm vi của {{grant}}",
+    "matrixLegend": "Ô trống là quyền chưa cấp. Dấu “—” là việc không áp dụng cho đối tượng đó.",
+    "projectCreateScope": "Cấp workspace",
+    "archiveAction": "Lưu trữ",
+    "memberActions": {
+      "create": "Mời",
+      "update": "Đổi role",
+      "delete": "Thu hồi"
+    },
+    "sections": {
+      "workspace": {
+        "title": "Cấp workspace",
+        "description": "Luôn theo role workspace. Role riêng ở project không thay đổi được."
+      },
+      "both": {
+        "title": "Cả hai cấp",
+        "description": "Gán ở workspace thì có tác dụng ở cả hai cấp. Gán làm role riêng thì chỉ trong project đó."
+      },
+      "project": {
+        "title": "Cấp project",
+        "description": "Theo role riêng của project nếu có, không thì theo role workspace."
+      }
+    },
+    "resourceNotes": {
+      "role": "Tạo và sửa role chỉ dành cho Godmode.",
+      "member": "Ở project: đặt, đổi, gỡ role riêng.",
+      "comment": "Chỉ trên work item xem được."
+    },
     "actions": {
       "read": "Xem",
       "create": "Tạo",
@@ -294,7 +326,7 @@
       "delete": "Xóa"
     },
     "scopes": {
-      "all": "Mọi đối tượng",
+      "all": "Tất cả",
       "own": "Của mình",
       "assigned": "Được giao"
     },
@@ -305,27 +337,28 @@
       "role": "Role",
       "work_item": "Work item",
       "comment": "Comment",
-      "state": "Trạng thái",
-      "label": "Nhãn",
+      "state": "State",
+      "label": "Label",
       "timeline": "Timeline",
       "dashboard": "Dashboard",
       "audit_log": "Audit log"
     },
-    "fieldGroupsTitle": "Nhóm field được sửa",
+    "fieldGroupsAll": "Khi sửa work item, được đổi mọi field",
+    "fieldGroupsPartial": "Khi sửa work item, được đổi {{count}}/6 nhóm field",
     "fieldGroups": {
       "content": "Nội dung",
       "state": "Trạng thái",
-      "schedule": "Lịch trình",
-      "assignment": "Phân công",
+      "schedule": "Lịch",
+      "assignment": "Người được giao",
       "classification": "Phân loại",
       "structure": "Cấu trúc"
     },
     "fieldGroupFields": {
       "content": "Tiêu đề, mô tả",
-      "state": "Trạng thái",
-      "schedule": "Ngày bắt đầu, hạn, estimate, ưu tiên",
-      "assignment": "Người thực hiện",
-      "classification": "Nhãn",
+      "state": "State của work item",
+      "schedule": "Ngày bắt đầu, ngày hạn, estimate, priority",
+      "assignment": "Assignee",
+      "classification": "Label",
       "structure": "Work item cha, liên kết"
     }
   },

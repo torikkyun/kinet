@@ -275,18 +275,50 @@
     "roleList": "Role list",
     "currentRole": "Role being viewed",
     "resource": "Resource",
-    "memberCount_one": "{{count}} member",
-    "memberCount_other": "{{count}} members",
+    "memberCount_one": "{{count}} person",
+    "memberCount_other": "{{count}} people",
     "overrideCount_one": "{{count}} override",
     "overrideCount_other": "{{count}} overrides",
-    "memberAdmin": "Member admin",
+    "assignedCount_one": "Assigned to {{count}} person",
+    "assignedCount_other": "Assigned to {{count}} people",
+    "notAssigned": "Not assigned to anyone",
+    "memberAdmin": "Member-admin role",
     "noDescription": "No description.",
     "emptyTitle": "No roles in this workspace",
     "emptyDescription": "There are no roles to view.",
     "notGranted": "Not granted",
     "notApplicable": "Not applicable",
     "granted": "Granted",
+    "notGrantedFor": "Not granted: {{grant}}",
+    "grantedFor": "Granted: {{grant}}",
     "scopeFor": "Scope for {{grant}}",
+    "matrixLegend": "An empty box means the permission is not granted. “—” means the action does not apply to that resource.",
+    "projectCreateScope": "Workspace level",
+    "archiveAction": "Archive",
+    "memberActions": {
+      "create": "Invite",
+      "update": "Change role",
+      "delete": "Revoke"
+    },
+    "sections": {
+      "workspace": {
+        "title": "Workspace level",
+        "description": "Always follows the workspace role. Project-specific roles cannot change it."
+      },
+      "both": {
+        "title": "Both levels",
+        "description": "Assigned at workspace level, it applies at both levels; assigned as a project role, it applies only in that project."
+      },
+      "project": {
+        "title": "Project level",
+        "description": "Follows the project role if one is assigned; otherwise, the workspace role."
+      }
+    },
+    "resourceNotes": {
+      "role": "Creating and editing roles is reserved for Godmode.",
+      "member": "At project level: assign, change, and remove project-specific roles.",
+      "comment": "Only on work items the viewer can access."
+    },
     "actions": {
       "read": "Read",
       "create": "Create",
@@ -311,7 +343,8 @@
       "dashboard": "Dashboard",
       "audit_log": "Audit log"
     },
-    "fieldGroupsTitle": "Editable field groups",
+    "fieldGroupsAll": "When editing a work item, all fields can be changed",
+    "fieldGroupsPartial": "When editing a work item, {{count}}/6 field groups can be changed",
     "fieldGroups": {
       "content": "Content",
       "state": "State",

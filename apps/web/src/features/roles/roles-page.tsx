@@ -87,27 +87,17 @@ function RoleList({
               <Button
                 variant={role.id === selectedRole.id ? "secondary" : "ghost"}
                 aria-current={role.id === selectedRole.id ? "true" : undefined}
-                className="h-auto min-h-10 w-full justify-start whitespace-normal"
+                className="h-auto min-h-10 w-full justify-between whitespace-normal"
                 onClick={() => onSelect(role.id)}
               >
-                <span className="grid min-w-0 flex-1 gap-1 text-left">
-                  <span className="truncate">{role.name}</span>
-                  <span className="flex flex-wrap gap-x-2 text-xs font-normal text-muted-foreground">
-                    <span>
-                      {t("roles.memberCount", {
-                        count: role.workspace_member_count,
-                      })}
-                    </span>
-                    <span>
-                      {t("roles.overrideCount", { count: role.override_count })}
-                    </span>
-                  </span>
+                <span className="min-w-0 flex-1 truncate text-left">
+                  {role.name}
                 </span>
-                {role.is_member_admin && (
-                  <Badge variant="outline" className="shrink-0">
-                    {t("roles.memberAdmin")}
-                  </Badge>
-                )}
+                <Badge variant="outline" className="shrink-0">
+                  {t("roles.memberCount", {
+                    count: role.workspace_member_count,
+                  })}
+                </Badge>
               </Button>
             </li>
           ))}
@@ -207,27 +197,30 @@ export function RolesPage({ workspaceSlug }: { workspaceSlug: string }) {
           <CardHeader>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="grid min-w-0 gap-1">
-                <CardTitle className="break-words">
-                  {selectedRole.name}
-                </CardTitle>
+                <div className="flex flex-wrap items-center gap-2">
+                  <CardTitle className="break-words">
+                    {selectedRole.name}
+                  </CardTitle>
+                  {selectedRole.is_member_admin && (
+                    <Badge variant="secondary">
+                      <ShieldCheckIcon data-icon="inline-start" />
+                      {t("roles.memberAdmin")}
+                    </Badge>
+                  )}
+                  <Badge variant="outline">
+                    {selectedRole.workspace_member_count > 0
+                      ? t("roles.assignedCount", {
+                          count: selectedRole.workspace_member_count,
+                        })
+                      : t("roles.notAssigned")}
+                  </Badge>
+                </div>
                 <CardDescription className="break-words">
                   {selectedRole.description || t("roles.noDescription")}
                 </CardDescription>
               </div>
-              {selectedRole.is_member_admin && (
-                <Badge variant="secondary">
-                  <ShieldCheckIcon data-icon="inline-start" />
-                  {t("roles.memberAdmin")}
-                </Badge>
-              )}
             </div>
             <div className="flex flex-wrap gap-2 text-sm text-muted-foreground">
-              <span>
-                {t("roles.memberCount", {
-                  count: selectedRole.workspace_member_count,
-                })}
-              </span>
-              <span aria-hidden>·</span>
               <span>
                 {t("roles.overrideCount", {
                   count: selectedRole.override_count,

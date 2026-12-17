@@ -52,8 +52,86 @@ const permissions: PermissionCatalogEntry[] = [
   {
     action: "read",
     has_field_groups: false,
+    resource: "workspace",
+    scopes: [],
+  },
+  {
+    action: "update",
+    has_field_groups: false,
+    resource: "workspace",
+    scopes: [],
+  },
+  {
+    action: "read",
+    has_field_groups: false,
+    resource: "role",
+    scopes: [],
+  },
+  {
+    action: "read",
+    has_field_groups: false,
+    resource: "member",
+    scopes: [],
+  },
+  {
+    action: "create",
+    has_field_groups: false,
+    resource: "member",
+    scopes: [],
+  },
+  {
+    action: "update",
+    has_field_groups: false,
+    resource: "member",
+    scopes: [],
+  },
+  {
+    action: "delete",
+    has_field_groups: false,
+    resource: "member",
+    scopes: [],
+  },
+  {
+    action: "read",
+    has_field_groups: false,
+    resource: "audit_log",
+    scopes: [],
+  },
+  {
+    action: "read",
+    has_field_groups: false,
+    resource: "project",
+    scopes: [],
+  },
+  {
+    action: "create",
+    has_field_groups: false,
+    resource: "project",
+    scopes: [],
+  },
+  {
+    action: "update",
+    has_field_groups: false,
+    resource: "project",
+    scopes: [],
+  },
+  {
+    action: "delete",
+    has_field_groups: false,
+    resource: "project",
+    scopes: [],
+  },
+  {
+    action: "read",
+    has_field_groups: false,
     resource: "work_item",
     scopes: ["all", "own", "assigned"],
+  },
+  {
+    action: "create",
+    has_field_groups: false,
+    resource: "work_item",
+    scopes: [],
   },
   {
     action: "update",
@@ -62,14 +140,60 @@ const permissions: PermissionCatalogEntry[] = [
     scopes: ["all"],
   },
   {
-    action: "create",
+    action: "delete",
     has_field_groups: false,
-    resource: "project",
+    resource: "work_item",
+    scopes: ["all"],
+  },
+  {
+    action: "read",
+    has_field_groups: false,
+    resource: "comment",
+    scopes: ["all", "own", "assigned"],
+  },
+  {
+    action: "read",
+    has_field_groups: false,
+    resource: "state",
+    scopes: [],
+  },
+  {
+    action: "read",
+    has_field_groups: false,
+    resource: "label",
+    scopes: [],
+  },
+  {
+    action: "read",
+    has_field_groups: false,
+    resource: "timeline",
+    scopes: [],
+  },
+  {
+    action: "read",
+    has_field_groups: false,
+    resource: "dashboard",
     scopes: [],
   },
 ];
 
 const grants: WorkspaceRole["grants"] = [
+  { action: "read", field_groups: [], resource: "workspace", scope: "all" },
+  { action: "update", field_groups: [], resource: "workspace", scope: "all" },
+  { action: "read", field_groups: [], resource: "role", scope: "all" },
+  { action: "read", field_groups: [], resource: "member", scope: "all" },
+  { action: "create", field_groups: [], resource: "member", scope: "all" },
+  { action: "update", field_groups: [], resource: "member", scope: "all" },
+  { action: "delete", field_groups: [], resource: "member", scope: "all" },
+  { action: "read", field_groups: [], resource: "audit_log", scope: "all" },
+  { action: "read", field_groups: [], resource: "project", scope: "all" },
+  { action: "update", field_groups: [], resource: "project", scope: "all" },
+  {
+    action: "create",
+    field_groups: [],
+    resource: "project",
+    scope: "all",
+  },
   {
     action: "read",
     field_groups: [],
@@ -77,7 +201,6 @@ const grants: WorkspaceRole["grants"] = [
     scope: "assigned",
   },
   { action: "update", field_groups: [], resource: "work_item", scope: "all" },
-  { action: "create", field_groups: [], resource: "project", scope: "all" },
 ];
 
 function role(index: number, name: string): WorkspaceRole {
@@ -124,20 +247,76 @@ describe("RolesPage", () => {
       screen.getByRole("navigation", { name: "Role list" }),
     );
     expect(roleList.getAllByRole("button")).toHaveLength(12);
+    expect(roleList.queryByText(/override/)).toBeNull();
     expect(
       roleList.getByRole("button", { name: /A role name long enough/ }),
     ).toBeTruthy();
+    const table = within(screen.getByRole("table"));
+    expect(
+      table
+        .getAllByRole("rowheader")
+        .map((cell) => cell.firstChild?.textContent),
+    ).toEqual([
+      "Workspace",
+      "Role",
+      "Member",
+      "Audit log",
+      "Project",
+      "Work item",
+      "Comment",
+      "State",
+      "Label",
+      "Timeline",
+      "Dashboard",
+    ]);
     expect(
       screen.getByText("Owner", { selector: '[data-slot="card-title"]' }),
     ).toBeTruthy();
-    expect(screen.getAllByText("1 member")).toHaveLength(2);
-    expect(screen.getAllByText("0 overrides")).toHaveLength(2);
-    expect(screen.getAllByText("Member admin")).toHaveLength(2);
+    expect(screen.getByText("1 person")).toBeTruthy();
+    expect(screen.getByText("Assigned to 1 person")).toBeTruthy();
+    expect(screen.getByText("0 overrides")).toBeTruthy();
+    expect(screen.getByText("Member-admin role")).toBeTruthy();
     expect(screen.getByText("Assigned")).toBeTruthy();
-    expect(screen.getByText("Editable field groups")).toBeTruthy();
+    expect(
+      screen.getByText("When editing a work item, all fields can be changed"),
+    ).toBeTruthy();
     expect(screen.getByText("Parent work item, links")).toBeTruthy();
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.getByText("Both levels")).toBeTruthy();
+    expect(screen.getByText("Invite")).toBeTruthy();
+    expect(screen.getByText("Change role")).toBeTruthy();
+    expect(screen.getByText("Revoke")).toBeTruthy();
+    expect(screen.getByText("Archive")).toBeTruthy();
+    expect(table.getAllByText("Workspace level")).toHaveLength(2);
+    expect(
+      screen
+        .getByRole("checkbox", {
+          name: "Not granted: Project: Delete",
+        })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
+    expect(screen.queryByText("Not granted")).toBeNull();
     expect(screen.queryByRole("button", { name: "Create role" })).toBeNull();
+  });
+
+  it("describes a partial field-group grant", () => {
+    mocks.roles = [
+      {
+        ...role(0, "Owner"),
+        grants: grants.map((grant) =>
+          grant.resource === "work_item" && grant.action === "update"
+            ? { ...grant, field_groups: ["content", "state"] }
+            : grant,
+        ),
+      },
+    ];
+
+    render(<RolesPage workspaceSlug="acme" />);
+
+    expect(
+      screen.getByText(
+        "When editing a work item, 2/6 field groups can be changed",
+      ),
+    ).toBeTruthy();
   });
 
   it("switches the selected role and handles a long role name", () => {

@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { CheckIcon, MinusIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -44,6 +45,33 @@ const FIELD_GROUPS = [
 ] as const satisfies readonly RoleGrant["field_groups"][number][];
 
 type FieldGroup = (typeof FIELD_GROUPS)[number];
+type PermissionResource = PermissionCatalogEntry["resource"];
+
+const RESOURCE_SECTIONS = [
+  { key: "workspace", resources: ["workspace", "role"] },
+  { key: "both", resources: ["member", "audit_log"] },
+  {
+    key: "project",
+    resources: [
+      "project",
+      "work_item",
+      "comment",
+      "state",
+      "label",
+      "timeline",
+      "dashboard",
+    ],
+  },
+] as const satisfies readonly {
+  key: string;
+  resources: readonly PermissionResource[];
+}[];
+
+const RESOURCE_NOTES: Partial<Record<PermissionResource, string>> = {
+  role: "roles.resourceNotes.role",
+  member: "roles.resourceNotes.member",
+  comment: "roles.resourceNotes.comment",
+};
 
 type RoleGrantMatrixProps = {
   catalog: PermissionCatalogEntry[];
@@ -71,16 +99,33 @@ function GrantCell({
   onGrantChange?: RoleGrantMatrixProps["onGrantChange"];
 }) {
   const { t } = useTranslation();
-  const label = `${t(`roles.resources.${permission.resource}`, { defaultValue: permission.resource })}: ${t(`roles.actions.${permission.action}`, { defaultValue: permission.action })}`;
+  const resourceLabel = t(`roles.resources.${permission.resource}`, {
+    defaultValue: permission.resource,
+  });
+  const actionLabel = t(`roles.actions.${permission.action}`, {
+    defaultValue: permission.action,
+  });
+  const grantLabel = `${resourceLabel}: ${actionLabel}`;
+  let actionNote: string | undefined;
+  if (permission.resource === "member" && permission.action !== "read") {
+    actionNote = t(`roles.memberActions.${permission.action}`);
+  } else if (
+    permission.resource === "project" &&
+    permission.action === "delete"
+  ) {
+    actionNote = t("roles.archiveAction");
+  }
+  const hasWorkspaceScope =
+    permission.resource === "project" && permission.action === "create";
   const canEdit = editable && onGrantChange !== undefined;
 
   if (canEdit) {
     const defaultScope = permission.scopes.find(isScope) ?? "all";
     return (
-      <div className="flex min-w-32 flex-col gap-2">
+      <div className="flex min-w-32 flex-wrap items-center gap-2">
         <Checkbox
           checked={grant !== undefined}
-          aria-label={label}
+          aria-label={grantLabel}
           onCheckedChange={(checked) =>
             onGrantChange(
               checked === true
@@ -95,6 +140,10 @@ function GrantCell({
             )
           }
         />
+        {actionNote && <span>{actionNote}</span>}
+        {hasWorkspaceScope && (
+          <Badge variant="outline">{t("roles.projectCreateScope")}</Badge>
+        )}
         {grant && permission.scopes.length > 0 && (
           <Select
             value={grant.scope}
@@ -104,7 +153,7 @@ function GrantCell({
             }}
           >
             <SelectTrigger
-              aria-label={t("roles.scopeFor", { grant: label })}
+              aria-label={t("roles.scopeFor", { grant: grantLabel })}
               size="sm"
             >
               <SelectValue />
@@ -126,13 +175,27 @@ function GrantCell({
 
   if (!grant) {
     return (
-      <span className="text-muted-foreground">{t("roles.notGranted")}</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <Checkbox
+          checked={false}
+          disabled
+          aria-label={t("roles.notGrantedFor", { grant: grantLabel })}
+        />
+        {actionNote && <span>{actionNote}</span>}
+        {hasWorkspaceScope && (
+          <Badge variant="outline">{t("roles.projectCreateScope")}</Badge>
+        )}
+      </div>
     );
   }
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <CheckIcon aria-label={t("roles.granted")} />
+      <CheckIcon aria-label={t("roles.grantedFor", { grant: grantLabel })} />
+      {actionNote && <span>{actionNote}</span>}
+      {hasWorkspaceScope && (
+        <Badge variant="outline">{t("roles.projectCreateScope")}</Badge>
+      )}
       {permission.scopes.length > 0 && (
         <Badge variant={grant.scope === "all" ? "outline" : "secondary"}>
           {t(`roles.scopes.${grant.scope}`)}
@@ -172,8 +235,10 @@ function FieldGroups({
 
   return (
     <FieldSet className="gap-2">
-      <FieldLegend className="sr-only">
-        {t("roles.fieldGroupsTitle")}
+      <FieldLegend variant="label">
+        {allSelected
+          ? t("roles.fieldGroupsAll")
+          : t("roles.fieldGroupsPartial", { count: grant.field_groups.length })}
       </FieldLegend>
       <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
         {FIELD_GROUPS.map((group) => {
@@ -199,13 +264,13 @@ function FieldGroups({
                   className="text-muted-foreground"
                 />
               )}
-              <FieldContent>
+              <FieldContent className="min-w-0">
                 <FieldLabel
                   htmlFor={editable && onGrantChange ? id : undefined}
                 >
                   {label}
                 </FieldLabel>
-                <FieldDescription className="text-xs">
+                <FieldDescription className="min-w-0 whitespace-normal break-words text-xs">
                   {t(`roles.fieldGroupFields.${group}`)}
                 </FieldDescription>
               </FieldContent>
@@ -234,91 +299,134 @@ export function RoleGrantMatrix({
     if (rightOrder === -1) return -1;
     return leftOrder - rightOrder;
   });
-  const resources = Array.from(
-    catalog.reduce((groups, permission) => {
-      const group = groups.get(permission.resource) ?? [];
-      group.push(permission);
-      groups.set(permission.resource, group);
-      return groups;
-    }, new Map<string, PermissionCatalogEntry[]>()),
-  );
+  const permissionsByResource = catalog.reduce((groups, permission) => {
+    const group = groups.get(permission.resource) ?? [];
+    group.push(permission);
+    groups.set(permission.resource, group);
+    return groups;
+  }, new Map<PermissionResource, PermissionCatalogEntry[]>());
 
   return (
-    <Table className="min-w-[56rem] table-fixed">
-      <TableHeader>
-        <TableRow>
-          <TableHead className="w-48 whitespace-normal">
-            {t("roles.resource")}
-          </TableHead>
-          {actionNames.map((action) => (
-            <TableHead key={action}>
-              {t(`roles.actions.${action}`, { defaultValue: action })}
+    <div className="min-w-0">
+      <p className="mb-3 text-xs text-muted-foreground">
+        {t("roles.matrixLegend")}
+      </p>
+      <Table className="min-w-[56rem] table-fixed">
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-48 whitespace-normal">
+              {t("roles.resource")}
             </TableHead>
-          ))}
-        </TableRow>
-      </TableHeader>
-      {resources.map(([resource, permissions]) => {
-        const updatePermission = permissions.find(
-          (permission) =>
-            permission.action === "update" && permission.has_field_groups,
-        );
-        const updateGrant = grants.find(
-          (grant) => grant.resource === resource && grant.action === "update",
-        );
-
-        return (
-          <TableBody key={resource}>
-            <TableRow>
-              <TableHead scope="row" className="h-auto whitespace-normal">
-                {t(`roles.resources.${resource}`, { defaultValue: resource })}
+            {actionNames.map((action) => (
+              <TableHead key={action}>
+                {t(`roles.actions.${action}`, { defaultValue: action })}
               </TableHead>
-              {actionNames.map((action) => {
-                const permission = permissions.find(
-                  (item) => item.action === action,
-                );
-                const grant = grants.find(
-                  (item) =>
-                    item.resource === resource && item.action === action,
-                );
-                return (
-                  <TableCell key={action}>
-                    {permission ? (
-                      <GrantCell
-                        permission={permission}
-                        grant={grant}
-                        editable={editable}
-                        onGrantChange={onGrantChange}
-                      />
-                    ) : (
-                      <span
-                        className="text-muted-foreground"
-                        aria-label={t("roles.notApplicable")}
-                      >
-                        —
-                      </span>
-                    )}
-                  </TableCell>
-                );
-              })}
-            </TableRow>
-            {updatePermission && updateGrant && (
-              <TableRow className="hover:bg-transparent">
-                <TableCell />
+            ))}
+          </TableRow>
+        </TableHeader>
+        {RESOURCE_SECTIONS.map((section) => {
+          const sectionResources = section.resources.flatMap((resource) => {
+            const permissions = permissionsByResource.get(resource);
+            return permissions ? [{ resource, permissions }] : [];
+          });
+          if (sectionResources.length === 0) return null;
+
+          return (
+            <TableBody key={section.key}>
+              <TableRow className="bg-muted/50 hover:bg-muted/50">
                 <TableCell
-                  colSpan={actionNames.length}
+                  colSpan={actionNames.length + 1}
                   className="whitespace-normal"
                 >
-                  <FieldGroups
-                    grant={updateGrant}
-                    editable={editable}
-                    onGrantChange={onGrantChange}
-                  />
+                  <span className="font-medium">
+                    {t(`roles.sections.${section.key}.title`)}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · {t(`roles.sections.${section.key}.description`)}
+                  </span>
                 </TableCell>
               </TableRow>
-            )}
-          </TableBody>
-        );
-      })}
-    </Table>
+              {sectionResources.map(({ resource, permissions }) => {
+                const updatePermission = permissions.find(
+                  (permission) =>
+                    permission.action === "update" &&
+                    permission.has_field_groups,
+                );
+                const updateGrant = grants.find(
+                  (grant) =>
+                    grant.resource === resource && grant.action === "update",
+                );
+                const noteKey = RESOURCE_NOTES[resource];
+
+                return (
+                  <Fragment key={resource}>
+                    <TableRow>
+                      <TableHead
+                        scope="row"
+                        className="h-auto whitespace-normal"
+                      >
+                        {t(`roles.resources.${resource}`, {
+                          defaultValue: resource,
+                        })}
+                        {noteKey && (
+                          <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                            {t(noteKey)}
+                          </span>
+                        )}
+                      </TableHead>
+                      {actionNames.map((action) => {
+                        const permission = permissions.find(
+                          (item) => item.action === action,
+                        );
+                        const grant = grants.find(
+                          (item) =>
+                            item.resource === resource &&
+                            item.action === action,
+                        );
+                        return (
+                          <TableCell key={action}>
+                            {permission ? (
+                              <GrantCell
+                                permission={permission}
+                                grant={grant}
+                                editable={editable}
+                                onGrantChange={onGrantChange}
+                              />
+                            ) : (
+                              <span
+                                className="text-muted-foreground"
+                                aria-label={t("roles.notApplicable")}
+                              >
+                                —
+                              </span>
+                            )}
+                          </TableCell>
+                        );
+                      })}
+                    </TableRow>
+                    {updatePermission && updateGrant && (
+                      <TableRow className="hover:bg-transparent">
+                        <TableCell />
+                        <TableCell
+                          colSpan={actionNames.length}
+                          className="whitespace-normal"
+                        >
+                          <FieldGroups
+                            grant={updateGrant}
+                            editable={editable}
+                            onGrantChange={onGrantChange}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </TableBody>
+          );
+        })}
+      </Table>
+    </div>
   );
 }
