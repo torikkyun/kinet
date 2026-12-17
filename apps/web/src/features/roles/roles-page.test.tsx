@@ -566,6 +566,71 @@ describe("RolesPage", () => {
     ).toBe("own");
   });
 
+  it("does not send duplicate grant requests while the first save is pending", async () => {
+    mocks.workspace = {
+      can: { read_roles: true, manage_roles: true },
+      name: "Acme",
+      slug: "acme",
+    };
+    mocks.roles = [
+      {
+        ...role(0, "Owner"),
+        can: { clone: true, delete: true, update: true },
+      },
+    ];
+    let resolveMutation: (value: unknown) => void = () => {};
+    mocks.mutations.grants.mutateAsync.mockReturnValue(
+      new Promise((resolve) => {
+        resolveMutation = resolve;
+      }),
+    );
+    render(<RolesPage workspaceSlug="acme" />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Workspace: Read" }));
+    const saveButton = screen.getByRole("button", { name: "Save" });
+    fireEvent.click(saveButton);
+    fireEvent.click(saveButton);
+
+    expect(mocks.mutations.grants.mutateAsync).toHaveBeenCalledTimes(1);
+    resolveMutation({});
+    await vi.waitFor(() =>
+      expect(screen.getByText("No changes yet.")).toBeTruthy(),
+    );
+  });
+
+  it("does not send duplicate delete requests while the first delete is pending", async () => {
+    mocks.workspace = {
+      can: { read_roles: true, manage_roles: true },
+      name: "Acme",
+      slug: "acme",
+    };
+    mocks.roles = [
+      {
+        ...role(0, "Owner"),
+        can: { clone: true, delete: true, update: true },
+      },
+    ];
+    let resolveMutation: (value: unknown) => void = () => {};
+    mocks.mutations.remove.mutateAsync.mockReturnValue(
+      new Promise((resolve) => {
+        resolveMutation = resolve;
+      }),
+    );
+    render(<RolesPage workspaceSlug="acme" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete", exact: true }));
+    const deleteButton = within(screen.getByRole("alertdialog")).getByRole(
+      "button",
+      { name: "Delete", exact: true },
+    );
+    fireEvent.click(deleteButton);
+    fireEvent.click(deleteButton);
+
+    expect(mocks.mutations.remove.mutateAsync).toHaveBeenCalledTimes(1);
+    resolveMutation({});
+    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
   it("uses the router blocker for external navigation and tab-close prompts", () => {
     mocks.workspace = {
       can: { read_roles: true, manage_roles: true },

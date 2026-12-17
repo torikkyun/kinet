@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useBlocker } from "@tanstack/react-router";
 import {
@@ -520,6 +520,8 @@ function RolesContent({
   const [dialog, setDialog] = useState<RoleDialogMode | null>(null);
   const [discardIntent, setDiscardIntent] = useState<DiscardIntent | null>(null);
   const [pageError, setPageError] = useState<unknown>(null);
+  const deleteInFlight = useRef(false);
+  const saveInFlight = useRef(false);
   const createMutation = useCreateRole(workspaceSlug);
   const updateMutation = useUpdateRole(workspaceSlug);
   const cloneMutation = useCloneRole(workspaceSlug);
@@ -667,7 +669,8 @@ function RolesContent({
   }
 
   async function confirmDelete() {
-    if (!selectedRole || deleteMutation.isPending) return;
+    if (!selectedRole || deleteInFlight.current) return;
+    deleteInFlight.current = true;
     setPageError(null);
     try {
       await deleteMutation.mutateAsync(selectedRole.id);
@@ -676,6 +679,8 @@ function RolesContent({
       setDialog(null);
     } catch (error) {
       handleNotFound(error);
+    } finally {
+      deleteInFlight.current = false;
     }
   }
 
@@ -685,10 +690,11 @@ function RolesContent({
       !draftGrants ||
       !isDirty ||
       draftGrants.some((grant) => grant.field_groups === null) ||
-      grantsMutation.isPending
+      saveInFlight.current
     ) {
       return;
     }
+    saveInFlight.current = true;
     const grants: RoleGrantInput[] = draftGrants.map((grant) => ({
       ...grant,
       field_groups: grant.field_groups ?? [],
@@ -699,6 +705,8 @@ function RolesContent({
       setDraftState(null);
     } catch (error) {
       handleNotFound(error);
+    } finally {
+      saveInFlight.current = false;
     }
   }
 
