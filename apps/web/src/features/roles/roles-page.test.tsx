@@ -460,7 +460,9 @@ describe("RolesPage", () => {
     expect(screen.getByRole("button", { name: "Clone" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Delete" })).toBeTruthy();
     expect(
-      screen.getByRole("checkbox", { name: "Workspace: Read" }).hasAttribute("disabled"),
+      screen
+        .getByRole("checkbox", { name: "Workspace: Read" })
+        .hasAttribute("disabled"),
     ).toBe(false);
     expect(
       screen.queryByRole("combobox", { name: "Scope for Workspace: Read" }),
@@ -468,9 +470,9 @@ describe("RolesPage", () => {
     expect(
       screen.getByRole("combobox", { name: "Scope for Work item: Read" }),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(
-      true,
-    );
+    expect(
+      screen.getByRole("button", { name: "Save" }).hasAttribute("disabled"),
+    ).toBe(true);
   });
 
   it("asks before switching roles with unsaved changes and keeps the matrix if canceled", () => {
@@ -499,7 +501,9 @@ describe("RolesPage", () => {
       screen.getByText("Owner", { selector: '[data-slot="card-title"]' }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("checkbox", { name: "Workspace: Read" }).getAttribute("aria-checked"),
+      screen
+        .getByRole("checkbox", { name: "Workspace: Read" })
+        .getAttribute("aria-checked"),
     ).toBe("false");
   });
 
@@ -528,10 +532,12 @@ describe("RolesPage", () => {
     ]) {
       fireEvent.click(screen.getByRole("checkbox", { name: label }));
     }
-    expect(screen.getByText("Select at least one field group to continue.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(
-      true,
-    );
+    expect(
+      screen.getByText("Select at least one field group to continue."),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Save" }).hasAttribute("disabled"),
+    ).toBe(true);
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Content" }));
     for (const label of [
@@ -560,7 +566,9 @@ describe("RolesPage", () => {
       ).toBe(false);
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await vi.waitFor(() => expect(mocks.mutations.grants.mutateAsync).toHaveBeenCalled());
+    await vi.waitFor(() =>
+      expect(mocks.mutations.grants.mutateAsync).toHaveBeenCalled(),
+    );
     const request = mocks.mutations.grants.mutateAsync.mock.calls[0]?.[0] as {
       grants: Array<{
         action: string;
@@ -634,17 +642,19 @@ describe("RolesPage", () => {
     );
     render(<RolesPage workspaceSlug="acme" />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete", exact: true }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]!);
     const deleteButton = within(screen.getByRole("alertdialog")).getByRole(
       "button",
-      { name: "Delete", exact: true },
+      { name: "Delete" },
     );
     fireEvent.click(deleteButton);
     fireEvent.click(deleteButton);
 
     expect(mocks.mutations.remove.mutateAsync).toHaveBeenCalledTimes(1);
     resolveMutation({});
-    await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).toBeNull(),
+    );
   });
 
   it("uses the router blocker for external navigation and tab-close prompts", () => {
@@ -715,7 +725,9 @@ describe("RolesPage", () => {
       (screen.getByRole("textbox", { name: "Role name" }) as HTMLInputElement)
         .value,
     ).toBe("Owner");
-    expect(screen.getByText("That role name is already used in this workspace.")).toBeTruthy();
+    expect(
+      screen.getByText("That role name is already used in this workspace."),
+    ).toBeTruthy();
   });
 
   it("shows ROLE_IN_USE in the delete dialog without closing it", async () => {
@@ -752,7 +764,7 @@ describe("RolesPage", () => {
     ).toBeTruthy();
   });
 
-  it("keeps grant edits visible after a GRANT_INVALID validation error", async () => {
+  it("shows translated grant validation errors without technical paths", async () => {
     mocks.workspace = {
       can: { read_roles: true, manage_roles: true },
       name: "Acme",
@@ -765,7 +777,7 @@ describe("RolesPage", () => {
       },
     ];
     mocks.mutations.grants.mutateAsync.mockRejectedValue(
-      new ApiError(422, "GRANT_INVALID", {
+      new ApiError(422, "VALIDATION_FAILED", {
         errors: [{ loc: ["body", "grants", 0, "field_groups"] }],
       }),
     );
@@ -776,18 +788,25 @@ describe("RolesPage", () => {
     await vi.waitFor(() =>
       expect(mocks.mutations.grants.mutateAsync).toHaveBeenCalled(),
     );
-    mocks.mutations.grants.error = new ApiError(422, "GRANT_INVALID", {
+    mocks.mutations.grants.error = new ApiError(422, "VALIDATION_FAILED", {
       errors: [{ loc: ["body", "grants", 0, "field_groups"] }],
     });
     view.rerender(<RolesPage workspaceSlug="acme" />);
 
     expect(
-      screen.getByRole("checkbox", { name: "Workspace: Read" }).getAttribute("aria-checked"),
+      screen
+        .getByRole("checkbox", { name: "Workspace: Read" })
+        .getAttribute("aria-checked"),
     ).toBe("false");
+    expect(screen.getByText("Check the selected field groups.")).toBeTruthy();
+    expect(screen.queryByText(/grants\.0\.field_groups/)).toBeNull();
+
+    mocks.mutations.grants.error = new ApiError(422, "GRANT_INVALID");
+    view.rerender(<RolesPage workspaceSlug="acme" />);
     expect(
-      screen.getByText("Check these fields: grants.0.field_groups."),
+      screen.getByText("The grant is not valid for the permission catalog."),
     ).toBeTruthy();
-    expect(screen.getByText(/selected field groups/i)).toBeTruthy();
+    expect(screen.queryByText(/grants\.0\.field_groups/)).toBeNull();
   });
 
   it("keeps the form open with entered values after ARCHIVED", async () => {
@@ -871,9 +890,13 @@ describe("RolesPage", () => {
     view.rerender(<RolesPage workspaceSlug="acme" />);
 
     expect(
-      screen.getByRole("textbox", { name: "Role name" }).getAttribute("aria-invalid"),
+      screen
+        .getByRole("textbox", { name: "Role name" })
+        .getAttribute("aria-invalid"),
     ).toBe("true");
-    expect(screen.getByText("The submitted data is invalid. Check the fields.")).toBeTruthy();
+    expect(
+      screen.getByText("The submitted data is invalid. Check the fields."),
+    ).toBeTruthy();
   });
 
   it("reports NOT_FOUND after a role target disappears", async () => {
@@ -933,9 +956,12 @@ describe("RolesPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Create role" }));
     const dialog = screen.getByRole("dialog");
-    fireEvent.change(within(dialog).getByRole("textbox", { name: "Role name" }), {
-      target: { value: "Analyst" },
-    });
+    fireEvent.change(
+      within(dialog).getByRole("textbox", { name: "Role name" }),
+      {
+        target: { value: "Analyst" },
+      },
+    );
     const form = dialog.querySelector("form");
     if (!form) throw new Error("Role form was not rendered");
     fireEvent.submit(form);

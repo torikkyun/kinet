@@ -25,27 +25,12 @@ export function invalidateRoleAccessQueries(
 ) {
   return Promise.all([
     queryClient.invalidateQueries({
-      queryKey: queryKeys.workspaceRoles(workspaceSlug),
+      queryKey: queryKeys.workspace(workspaceSlug),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.workspaces,
       exact: true,
     }),
-    queryClient.invalidateQueries({
-      predicate: ({ queryKey }) =>
-        queryKey[0] === "workspaces" &&
-        queryKey[1] === workspaceSlug &&
-        queryKey[2] === "assignable-roles",
-    }),
-    queryClient.invalidateQueries({
-      queryKey: queryKeys.workspaceMembers(workspaceSlug),
-      exact: true,
-    }),
-    queryClient.invalidateQueries({
-      predicate: ({ queryKey }) =>
-        queryKey[0] === "workspaces" &&
-        queryKey[1] === workspaceSlug &&
-        queryKey[2] === "projects" &&
-        queryKey[4] === "members",
-    }),
-    queryClient.invalidateQueries({ queryKey: queryKeys.workspaces }),
   ]);
 }
 
@@ -106,13 +91,8 @@ export function useCloneRole(workspaceSlug: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({
-      roleId,
-      input,
-    }: {
-      roleId: string;
-      input: RoleClone;
-    }) => cloneRole(workspaceSlug, roleId, input),
+    mutationFn: ({ roleId, input }: { roleId: string; input: RoleClone }) =>
+      cloneRole(workspaceSlug, roleId, input),
     onSuccess: () => invalidateRoleAccessQueries(queryClient, workspaceSlug),
     onError: (error) =>
       invalidateRoleQueriesOnError(queryClient, workspaceSlug, error),

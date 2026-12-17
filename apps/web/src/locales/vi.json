@@ -292,7 +292,6 @@
     "nameRequired": "Nhập tên role.",
     "descriptionLabel": "Mô tả",
     "descriptionHint": "Không bắt buộc. Giúp người khác chọn đúng role khi mời.",
-    "validationAt": "Kiểm tra các trường: {{fields}}.",
     "deleteTitle": "Xóa role {{role}}?",
     "deleteDescription": "Role này chưa gán cho ai. Xóa rồi không khôi phục được.",
     "deleteBlockedTitle": "Chưa xóa được {{role}}",

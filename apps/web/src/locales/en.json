@@ -292,7 +292,6 @@
     "nameRequired": "Enter a role name.",
     "descriptionLabel": "Description",
     "descriptionHint": "Optional. Helps others choose the right role when inviting someone.",
-    "validationAt": "Check these fields: {{fields}}.",
     "deleteTitle": "Delete {{role}}?",
     "deleteDescription": "This role is not assigned to anyone. Deleting it cannot be undone.",
     "deleteBlockedTitle": "Could not delete {{role}}",

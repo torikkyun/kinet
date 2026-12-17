@@ -2,10 +2,7 @@ import { Fragment, type ReactNode } from "react";
 import { CheckIcon, MinusIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import type {
-  PermissionCatalogEntry,
-  RoleGrant,
-} from "@/api/endpoints/roles";
+import type { PermissionCatalogEntry, RoleGrant } from "@/api/endpoints/roles";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -236,7 +233,9 @@ function FieldGroups({
 
   function toggleFieldGroup(group: FieldGroup, checked: boolean) {
     if (!onGrantChange) return;
-    const selected = allSelected ? [...FIELD_GROUPS] : (grant.field_groups ?? []);
+    const selected = allSelected
+      ? [...FIELD_GROUPS]
+      : (grant.field_groups ?? []);
     const next = FIELD_GROUPS.filter((item) =>
       item === group ? checked : selected.includes(item),
     );
