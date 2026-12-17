@@ -30,8 +30,7 @@ Python 3.14, FastAPI, SQLModel/SQLAlchemy sync, Alembic, PostgreSQL 18, psycopg,
   `access`, `audit`, `outbox` không import module nghiệp vụ. `access` chỉ được đọc `models.py` của
   `identity` và `workspaces` (P6), không import `service.py` của chúng. `identity` được phép import
   `workspaces.models` và chỉ được ghi bảng `invitation` (P10). `instance` được đọc `identity.models`
-  để tra địa chỉ trong email lỗi (P9), không import `identity.service`.
-  `identity` và `workspaces` (P6), không import `service.py` của chúng. `audit` chỉ được đọc
+  để tra địa chỉ trong email lỗi (P9), không import `identity.service`. `audit` chỉ được đọc
   `models.py` của `identity`, `workspaces`, `access` và dùng `access.filters` (P9); không import
   `service.py` của các module đó.
 - Router mỏng: khai báo quyền → gọi service → `response_model`. Không query trong router.
