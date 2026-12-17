@@ -320,6 +320,9 @@ describe("RolesPage", () => {
       }),
     ).toBeTruthy();
     const table = within(screen.getByRole("table"));
+    const notApplicableMark = table.getAllByText("—")[0]!;
+    expect(notApplicableMark.getAttribute("aria-hidden")).toBe("true");
+    expect(table.getAllByText("Not applicable").length).toBeGreaterThan(0);
     expect(
       table
         .getAllByRole("rowheader")

@@ -432,12 +432,17 @@ export function RoleGrantMatrix({
                                 onGrantChange={onGrantChange}
                               />
                             ) : (
-                              <span
-                                className="text-muted-foreground"
-                                aria-label={t("roles.notApplicable")}
-                              >
-                                —
-                              </span>
+                              <>
+                                <span
+                                  aria-hidden="true"
+                                  className="text-muted-foreground"
+                                >
+                                  —
+                                </span>
+                                <span className="sr-only">
+                                  {t("roles.notApplicable")}
+                                </span>
+                              </>
                             )}
                           </TableCell>
                         );
