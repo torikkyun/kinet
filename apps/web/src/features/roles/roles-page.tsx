@@ -363,7 +363,7 @@ function RolesContent({
             </EmptyHeader>
           </Empty>
         ) : (
-          <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
             {selectedRole && (
               <>
                 <RoleList

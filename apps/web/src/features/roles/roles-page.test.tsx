@@ -297,7 +297,7 @@ describe("RolesPage", () => {
       role(1, "Viewer"),
       role(
         2,
-        "A role name long enough to verify it stays readable on narrow screens",
+        "Project-specific permission role for mobile viewport overflow checks and labels.",
       ),
       ...Array.from({ length: 9 }, (_, index) =>
         role(index + 3, `Role ${index + 4}`),
@@ -315,7 +315,9 @@ describe("RolesPage", () => {
     expect(roleList.getAllByRole("button")).toHaveLength(12);
     expect(roleList.queryByText(/override/)).toBeNull();
     expect(
-      roleList.getByRole("button", { name: /A role name long enough/ }),
+      roleList.getByRole("button", {
+        name: /Project-specific permission role for mobile viewport overflow checks and labels/,
+      }),
     ).toBeTruthy();
     const table = within(screen.getByRole("table"));
     expect(
@@ -418,7 +420,7 @@ describe("RolesPage", () => {
     ).toBeTruthy();
 
     const longName =
-      "A role name long enough to verify it stays readable on narrow screens";
+      "Project-specific permission role for mobile viewport overflow checks and labels.";
     fireEvent.click(screen.getByRole("button", { name: new RegExp(longName) }));
     expect(
       screen.getByText(longName, { selector: '[data-slot="card-title"]' }),

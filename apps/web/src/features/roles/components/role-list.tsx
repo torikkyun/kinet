@@ -30,7 +30,7 @@ export function RoleList({
 
   return (
     <>
-      <Field className="lg:hidden">
+      <Field className="min-w-0 lg:hidden">
         <FieldLabel htmlFor="role-picker">{t("roles.currentRole")}</FieldLabel>
         <Select
           items={roleOptions}
@@ -38,7 +38,7 @@ export function RoleList({
           onValueChange={(value) => value && onSelect(value)}
         >
           <SelectTrigger id="role-picker" className="w-full">
-            <SelectValue />
+            <SelectValue className="min-w-0 truncate" />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
