@@ -671,7 +671,7 @@ def _lock_user_by_email(session: Session, email: str) -> AppUser | None:
     return session.scalar(
         select(AppUser)
         .where(AppUser.email == email)
-        .with_for_update()
+        .with_for_update(key_share=True)
         .execution_options(populate_existing=True)
     )
 
@@ -827,7 +827,7 @@ def resend_member_invite(
     user = session.scalar(
         select(AppUser)
         .where(AppUser.id == user_id)
-        .with_for_update()
+        .with_for_update(key_share=True)
         .execution_options(populate_existing=True)
     )
     candidate = _workspace_by_slug(session, workspace_slug)

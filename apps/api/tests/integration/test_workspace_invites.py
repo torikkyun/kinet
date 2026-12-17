@@ -26,6 +26,7 @@ from src.modules.identity.models import AppUser, UserSession
 from src.modules.instance.models import InstanceSettings, SmtpSettings
 from src.modules.outbox.models import Outbox
 from src.modules.workspaces import email as invite_email
+from src.modules.workspaces import service as ws_service
 from src.modules.workspaces.models import (
     Invitation,
     Project,
@@ -279,6 +280,79 @@ def test_concurrent_invites_same_email(client):
         assert next(body for status, body in results if status == 409)["error"][
             "code"
         ] in ("ALREADY_MEMBER", "EMAIL_TAKEN")
+
+
+def test_inviting_member_and_member_inviting_others_do_not_deadlock(
+    client, monkeypatch
+):
+    god_token, workspace_id = _setup(client)
+    with SessionLocal() as session:
+        role = Role(workspace_id=workspace_id, name="Inviter")
+        member = AppUser(email="member@example.com", name="Member", status="active")
+        session.add_all([role, member])
+        session.flush()
+        session.add_all(
+            [
+                RoleGrant(role_id=role.id, resource="workspace", action="read"),
+                RoleGrant(role_id=role.id, resource="member", action="create"),
+                RoleGrant(role_id=role.id, resource="member", action="read"),
+                WorkspaceMembership(
+                    user_id=member.id, workspace_id=workspace_id, role_id=role.id
+                ),
+            ]
+        )
+        member_token = uuid4().hex
+        session.add(
+            UserSession(
+                user_id=member.id,
+                token_hash=hash_token(member_token),
+                expires_at=utcnow() + timedelta(days=1),
+            )
+        )
+        session.commit()
+
+    user_locked = threading.Event()
+    continue_godmode = threading.Event()
+    original_lookup = ws_service._workspace_by_slug
+
+    def pause_after_user_lock(session, slug):
+        if not user_locked.is_set():
+            user_locked.set()
+            assert continue_godmode.wait(timeout=10)
+        return original_lookup(session, slug)
+
+    monkeypatch.setattr(ws_service, "_workspace_by_slug", pause_after_user_lock)
+    results = {}
+
+    def send_invite(label, token, email):
+        with TestClient(
+            app,
+            base_url="https://testserver",
+            headers={"Origin": "http://localhost:3101"},
+        ) as concurrent_client:
+            concurrent_client.cookies.set("kinet_session", token)
+            response = concurrent_client.post(
+                "/api/v1/workspaces/example/members", json={"email": email}
+            )
+            results[label] = response.status_code
+
+    godmode_invite = threading.Thread(
+        target=send_invite, args=("godmode", god_token, "member@example.com")
+    )
+    member_invite = threading.Thread(
+        target=send_invite, args=("member", member_token, "new@example.com")
+    )
+    godmode_invite.start()
+    assert user_locked.wait(timeout=10)
+    member_invite.start()
+    member_invite.join(timeout=2)
+    continue_godmode.set()
+    godmode_invite.join(timeout=30)
+    member_invite.join(timeout=30)
+
+    assert not godmode_invite.is_alive()
+    assert not member_invite.is_alive()
+    assert sorted(results.values()) == [201, 409], results
 
 
 def test_invite_authorization_escalation_and_privacy(client):
