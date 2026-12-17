@@ -152,7 +152,7 @@ export function ProjectsPage() {
     if (projects.isError) {
       if (projects.error instanceof ApiError && projects.error.status === 404) return <NotFound />
       return (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col items-start gap-3">
           <ErrorAlert error={projects.error} />
           <Button variant="outline" onClick={() => void projects.refetch()}>
             {t("common.retry")}

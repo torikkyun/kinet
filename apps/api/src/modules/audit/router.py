@@ -5,10 +5,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 
+from src.core.db import SessionDep
 from src.core.errors import AppError, ErrorCode
 from src.core.pagination import CursorDep
 from src.core.schemas import ActorType
-from src.modules.access.deps import Godmode, WorkspaceMember
+from src.modules.access.deps import CurrentUserDep, Godmode, WorkspaceMember
+from src.modules.audit import service
 from src.modules.audit.schemas import (
     AuditActorList,
     AuditFilters,
@@ -89,9 +91,15 @@ InstanceFiltersDep = Annotated[AuditFilters, Depends(instance_audit_filters)]
     dependencies=[Depends(WorkspaceMember)],
 )
 def list_workspace_audit_logs(
-    workspace_slug: str, pagination: CursorDep, filters: WorkspaceFiltersDep
+    workspace_slug: str,
+    pagination: CursorDep,
+    filters: WorkspaceFiltersDep,
+    actor: CurrentUserDep,
+    session: SessionDep,
 ) -> AuditLogList:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+    return service.list_workspace_audit_logs(
+        session, actor, workspace_slug, pagination, filters
+    )
 
 
 @router.get(
@@ -108,9 +116,12 @@ def export_workspace_audit_logs(
 
 @router.get("/audit-logs", response_model=AuditLogList, dependencies=[Depends(Godmode)])
 def list_instance_audit_logs(
-    pagination: CursorDep, filters: InstanceFiltersDep
+    pagination: CursorDep,
+    filters: InstanceFiltersDep,
+    actor: CurrentUserDep,
+    session: SessionDep,
 ) -> AuditLogList:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+    return service.list_instance_audit_logs(session, actor, pagination, filters)
 
 
 @router.get(
@@ -129,9 +140,14 @@ def export_instance_audit_logs(filters: InstanceFiltersDep) -> StreamingResponse
     dependencies=[Depends(WorkspaceMember)],
 )
 def list_workspace_audit_actors(
-    workspace_slug: str, pagination: CursorDep
+    workspace_slug: str,
+    pagination: CursorDep,
+    actor: CurrentUserDep,
+    session: SessionDep,
 ) -> AuditActorList:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+    return service.list_workspace_audit_actors(
+        session, actor, workspace_slug, pagination
+    )
 
 
 @router.get(
@@ -140,6 +156,9 @@ def list_workspace_audit_actors(
     dependencies=[Depends(Godmode)],
 )
 def list_instance_audit_actors(
-    pagination: CursorDep, workspace: str | None = None
+    pagination: CursorDep,
+    actor: CurrentUserDep,
+    session: SessionDep,
+    workspace: str | None = None,
 ) -> AuditActorList:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+    return service.list_instance_audit_actors(session, actor, pagination, workspace)

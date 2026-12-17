@@ -39,7 +39,7 @@ Vitest cho logic thuần, Playwright cho luồng chính.
 
 Đọc `.agents/skills/<tên>/SKILL.md` rồi làm theo:
 
-- Khi code: `ponytail`; giao diện: `shadcn`, và `ui-sdk` khi shadcn không có component cần dùng.
+- Khi code: `ponytail`; giao diện: `shadcn`, và `ui-sdk` khi shadcn không có component cần dùng hoặc có nhưng không đáp ứng (xem `DESIGN.md`).
 - Trước khi commit: `tidy`, chỉ trên file vừa sửa.
 - Khi review: `code-review`; thay đổi chạm auth, quyền, token hoặc input từ ngoài thì thêm `security-audit` (chế độ hướng dẫn).
 
@@ -56,5 +56,5 @@ Vitest cho logic thuần, Playwright cho luồng chính.
 1. `make web-lint`, `make web-typecheck`, `make web-build`, `make web-test` xanh.
 2. Chữ mới có cả `vi` và `en`.
 3. Luồng chính bị đổi có test Playwright.
-4. Không lỗi console; kiểm tra light và dark.
+4. Không lỗi console; đã kiểm bằng mắt theo mục "Kiểm bằng mắt" của `DESIGN.md`.
 5. Commit nhỏ, Conventional Commits (`feat(web/planning): ...`), ghi ID yêu cầu.

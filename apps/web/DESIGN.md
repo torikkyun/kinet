@@ -11,8 +11,12 @@ riêng trong giai đoạn này.
   (variant/size/collapsible). Không tự dựng lại khối shadcn đã có: sidebar header,
   nav user, empty state, section label, confirm xoá. Không style chay bằng
   `div`/`span` khi đã có component tương ứng.
-- **ui-sdk**: chỉ dùng khi shadcn chưa có component đó; import theo entry, đọc docs
-  trong `node_modules/@ui-sdk/react/docs/`.
+- **ui-sdk** (skill `.agents/skills/ui-sdk`): dùng khi shadcn chưa có component đó,
+  **hoặc có nhưng không đáp ứng**: thiếu hành vi cần (tìm kiếm bất đồng bộ, chọn
+  nhiều, cây, kéo thả, bảng có cột ghim…), phải chồng `className` hay code vá để
+  chạy đúng, hoặc trải nghiệm bàn phím, focus kém. Ghi lý do chọn ui-sdk trong commit.
+  Style bằng token shadcn để nhìn đồng bộ với phần còn lại. Import theo entry, đọc
+  docs trong `node_modules/@ui-sdk/react/docs/`.
 - Không tự viết lại keyboard, focus, ARIA hay popup đã có trong hai thư viện.
 - Không lồng hai primitive tương tác cho cùng một control.
 
@@ -41,6 +45,17 @@ Giữ theme shadcn mặc định cho demo/MVP:
 - Chữ qua i18n (vi, en), không hardcode; chừa chỗ cho chuỗi tiếng Anh dài hơn.
 - Bố cục responsive, không tràn ngang ở mobile.
 
+## Kiểm bằng mắt
+
+Test xanh chưa đủ. Trước khi báo xong, chụp màn hình màn vừa sửa với dữ liệu thật
+(`make seed-demo`) và xem lại:
+
+- Light và dark; màn rộng và hẹp (≤ 768px).
+- Trạng thái: rỗng, đang tải, lỗi, chữ dài, danh sách dài.
+- Tương tác: hover, focus bàn phím, cuộn ngang và dọc (cột ghim không để lộ nội
+  dung bên dưới), rê chuột qua nhiều dòng (hiệu ứng đồng bộ, không nháy).
+- Icon cùng cỡ với chữ đi kèm; không có chữ xuống dòng ngoài ý muốn.
+
 ## Accessibility
 
 - Bàn phím dùng được toàn bộ luồng; focus thấy rõ.
@@ -55,7 +70,7 @@ Giữ theme shadcn mặc định cho demo/MVP:
 | Biến thể có sẵn (variant/size/collapsible) | Tự style logo, menu chuột phải, empty row |
 | `Empty` cho danh sách rỗng | Dòng "không có dữ liệu" trong `Table` |
 | `AlertDialog` cho hành động phá huỷ | Xoá dữ liệu ngay khi bấm |
-| ui-sdk cho component shadcn chưa có | Tự viết lại menu/dialog/select |
+| ui-sdk cho component shadcn chưa có hoặc không đáp ứng | Tự viết lại menu/dialog/select; vá shadcn bằng `className` chồng chéo |
 | Semantic token | `bg-blue-500`, `text-emerald-600` |
 | `gap-4` | `space-y-4` |
 | `size-10` | `w-10 h-10` |

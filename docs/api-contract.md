@@ -185,6 +185,8 @@ Bộ lọc dùng chung cho `GET .../audit-logs` và `.csv`:
 - `request_count` trên mỗi bản ghi đếm số bản ghi cùng `request_id` **sau khi lọc quyền và bộ lọc
   đang bật**. Bản ghi không có `request_id` (vd. việc nền của worker) có `request_count` = 1, không
   gom chung với bản ghi khác.
+- `limit` của audit đếm theo request, không theo bản ghi; `items` có thể dài hơn `limit`. Mọi bản ghi
+  của một request trong trang được trả liền nhau và không bị chia sang trang khác.
 - List sắp request mới nhất trước. Các bản ghi cùng một request là thay đổi cùng lúc; thứ tự giữa
   chúng không mang nghĩa thời gian, nên giao diện phải nói rõ điều đó.
 - `GET .../audit-actors` liệt kê mọi người thực hiện có trong các bản ghi người gọi xem được, kể cả

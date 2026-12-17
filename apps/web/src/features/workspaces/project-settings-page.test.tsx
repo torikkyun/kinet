@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const state = vi.hoisted(() => ({ project: null as unknown }))
@@ -102,5 +102,20 @@ describe("ProjectSettingsPage form refresh (L3)", () => {
         "Draft",
       ),
     )
+  })
+
+  it("names each date input and focuses its first segment from the label", () => {
+    renderSettings()
+
+    for (const labelText of [i18n.t("projects.startDate"), i18n.t("projects.targetDate")]) {
+      const dateInput = screen
+        .getAllByRole("group", { name: labelText })
+        .find((group) => group.getAttribute("data-slot") === "date-input")
+
+      if (!dateInput) throw new Error(`Missing accessible date input: ${labelText}`)
+      const firstSegment = within(dateInput).getAllByRole("spinbutton")[0]
+      fireEvent.click(screen.getByText(labelText))
+      expect(document.activeElement).toBe(firstSegment)
+    }
   })
 })

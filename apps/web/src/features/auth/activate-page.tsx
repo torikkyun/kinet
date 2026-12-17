@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 
 import { ApiError } from "@/api/client"
 import { Button } from "@/components/ui/button"
+import { PasswordInput } from "@/components/password-input"
 import {
   Field,
   FieldDescription,
@@ -89,15 +90,14 @@ export function ActivatePage() {
           </Field>
           <Field>
             <FieldLabel htmlFor="password">{t("activate.password")}</FieldLabel>
-            <Input
+            <PasswordInput
               id="password"
-              type="password"
               autoComplete="new-password"
               minLength={PASSWORD_MIN_LENGTH}
               maxLength={PASSWORD_MAX_LENGTH}
               value={password}
-              onChange={(event) => {
-                setPassword(event.target.value)
+              onValueChange={(value) => {
+                setPassword(value)
                 setFormError(null)
                 activate.reset()
               }}
@@ -107,16 +107,15 @@ export function ActivatePage() {
           </Field>
           <Field data-invalid={formError ? true : undefined}>
             <FieldLabel htmlFor="confirm">{t("activate.confirm")}</FieldLabel>
-            <Input
+            <PasswordInput
               id="confirm"
               ref={confirmRef}
-              type="password"
               autoComplete="new-password"
               minLength={PASSWORD_MIN_LENGTH}
               maxLength={PASSWORD_MAX_LENGTH}
               value={confirm}
-              onChange={(event) => {
-                setConfirm(event.target.value)
+              onValueChange={(value) => {
+                setConfirm(value)
                 setFormError(null)
                 activate.reset()
               }}

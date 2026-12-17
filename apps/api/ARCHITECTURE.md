@@ -49,6 +49,8 @@ thường; mọi đường đổi membership phải đi qua hàm chống leo tha
 
 Worker dọn `login_throttle` hết cửa sổ và `user_session` hết hạn mỗi giờ một lần, không phải mỗi
 chu kỳ poll 5 giây.
+`audit` chỉ đọc `models.py` của `identity`, `workspaces`, `access` và dùng `access.filters` để lọc
+quyền xem (P9); không import `service.py` của các module đó.
 
 ## DB
 

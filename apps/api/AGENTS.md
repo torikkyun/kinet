@@ -16,6 +16,7 @@ make contract              # sinh docs/openapi.json + apps/web/src/api/schema.ge
 make migration-new message="..."
 make migration-up
 make seed                  # dữ liệu nền (catalog, template mặc định); idempotent
+make seed-demo             # dữ liệu mẫu để xem UI dev; chỉ dùng với PUBLIC_URL HTTP và COOKIE_SECURE=false
 ```
 
 ## Stack
@@ -30,6 +31,9 @@ Python 3.14, FastAPI, SQLModel/SQLAlchemy sync, Alembic, PostgreSQL 18, psycopg,
   `identity` và `workspaces` (P6), không import `service.py` của chúng. `identity` được phép import
   `workspaces.models` và chỉ được ghi bảng `invitation` (P10). `instance` được đọc `identity.models`
   để tra địa chỉ trong email lỗi (P9), không import `identity.service`.
+  `identity` và `workspaces` (P6), không import `service.py` của chúng. `audit` chỉ được đọc
+  `models.py` của `identity`, `workspaces`, `access` và dùng `access.filters` (P9); không import
+  `service.py` của các module đó.
 - Router mỏng: khai báo quyền → gọi service → `response_model`. Không query trong router.
 - **Mọi route khai báo đúng một trong `Public`, `Authenticated`, `WorkspaceMember`,
   `Can(resource, action)`, `Godmode`.** Test meta fail nếu thiếu hoặc khai báo hai loại.

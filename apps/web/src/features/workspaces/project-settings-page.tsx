@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { useTranslation } from "react-i18next"
+import {
+  Field as SdkField,
+  FieldError as SdkFieldError,
+  FieldLabel as SdkFieldLabel,
+} from "@ui-sdk/react/field"
 
 import { ApiError } from "@/api/client"
 import { getApiFieldErrors } from "@/api/field-errors"
+import { DateInput } from "@/components/date-input"
 import { ErrorAlert } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
 import { PageHeader } from "@/components/page-header"
@@ -31,7 +37,7 @@ export function ProjectSettingsPage({
   workspaceSlug: string
   projectKey: string
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { workspace } = useCurrentWorkspace()
   const projectQuery = useProject(workspaceSlug, projectKey, !!workspace)
   const updateProject = useUpdateProject(workspaceSlug, projectKey)
@@ -163,46 +169,52 @@ export function ProjectSettingsPage({
                 )}
               </Field>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field data-invalid={fieldErrors.has("start_date") || undefined}>
-                  <FieldLabel htmlFor="project-settings-start-date">
-                    {t("projects.startDate")}
-                  </FieldLabel>
-                  <Input
+                <SdkField
+                  className="flex w-full flex-col gap-2"
+                  invalid={fieldErrors.has("start_date") || undefined}
+                >
+                  <SdkFieldLabel>{t("projects.startDate")}</SdkFieldLabel>
+                  <DateInput
                     id="project-settings-start-date"
                     name="start_date"
-                    type="date"
-                    value={values.start_date}
+                    locale={i18n.language.startsWith("en") ? "en-US" : "vi-VN"}
+                    value={values.start_date || null}
                     aria-invalid={fieldErrors.has("start_date") || undefined}
-                    onChange={(event) => {
-                      setValues({ ...values, start_date: event.target.value })
+                    onValueChange={(start_date) => {
+                      setValues({ ...values, start_date: start_date ?? "" })
                       updateProject.reset()
                     }}
                     disabled={!canUpdate}
                   />
                   {fieldErrors.has("start_date") && (
-                    <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                    <SdkFieldError className="text-sm font-normal text-destructive">
+                      {t("errors.VALIDATION_FAILED")}
+                    </SdkFieldError>
                   )}
-                </Field>
-                <Field data-invalid={fieldErrors.has("target_date") || undefined}>
-                  <FieldLabel htmlFor="project-settings-target-date">
-                    {t("projects.targetDate")}
-                  </FieldLabel>
-                  <Input
+                </SdkField>
+                <SdkField
+                  className="flex w-full flex-col gap-2"
+                  invalid={fieldErrors.has("target_date") || undefined}
+                >
+                  <SdkFieldLabel>{t("projects.targetDate")}</SdkFieldLabel>
+                  <DateInput
                     id="project-settings-target-date"
                     name="target_date"
-                    type="date"
-                    value={values.target_date}
+                    locale={i18n.language.startsWith("en") ? "en-US" : "vi-VN"}
+                    value={values.target_date || null}
                     aria-invalid={fieldErrors.has("target_date") || undefined}
-                    onChange={(event) => {
-                      setValues({ ...values, target_date: event.target.value })
+                    onValueChange={(target_date) => {
+                      setValues({ ...values, target_date: target_date ?? "" })
                       updateProject.reset()
                     }}
                     disabled={!canUpdate}
                   />
                   {fieldErrors.has("target_date") && (
-                    <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                    <SdkFieldError className="text-sm font-normal text-destructive">
+                      {t("errors.VALIDATION_FAILED")}
+                    </SdkFieldError>
                   )}
-                </Field>
+                </SdkField>
               </div>
               {updateProject.isError && !hasVisibleFieldErrors && (
                 <ErrorAlert error={updateProject.error} />
