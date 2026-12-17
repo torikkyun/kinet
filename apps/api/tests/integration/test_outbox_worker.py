@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
+from src import worker
 from src.core.db import SessionLocal
 from src.core.security import hash_password
 from src.core.time import utcnow
@@ -237,3 +238,38 @@ def test_worker_cleanup_removes_expired_throttles_and_sessions():
         assert (
             session.get(LoginThrottle, ("locked@example.com", "192.0.2.1")) is not None
         )
+
+
+def test_worker_cleans_expired_rows_before_polling_at_startup(monkeypatch):
+    events = []
+
+    class Session:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc_value, traceback):
+            return False
+
+        def commit(self):
+            events.append("commit")
+
+        def rollback(self):
+            events.append("rollback")
+
+    monkeypatch.setattr(worker, "SessionLocal", Session)
+    monkeypatch.setattr(
+        worker, "cleanup_expired_rows", lambda session: events.append("cleanup")
+    )
+    monkeypatch.setattr(
+        worker, "process_once", lambda session: events.append("poll") or 0
+    )
+    monkeypatch.setattr(worker.time, "monotonic", lambda: 0)
+
+    def stop_after_first_poll(interval):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(worker.time, "sleep", stop_after_first_poll)
+
+    worker.run_forever()
+
+    assert events == ["cleanup", "commit", "poll"]

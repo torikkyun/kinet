@@ -123,11 +123,22 @@ def cleanup_expired_rows(session: Session, *, now: datetime | None = None) -> No
     session.execute(delete(UserSession).where(UserSession.expires_at <= moment))
 
 
+def _run_cleanup() -> None:
+    with SessionLocal() as session:
+        try:
+            cleanup_expired_rows(session)
+            session.commit()
+        except Exception:
+            session.rollback()
+            logger.exception("worker cleanup failed")
+
+
 def run_forever(interval: float = POLL_INTERVAL_SECONDS) -> None:
     logger.info(
         "outbox worker started",
         extra={"context": {"interval_seconds": interval}},
     )
+    _run_cleanup()
     next_cleanup = time.monotonic() + CLEANUP_INTERVAL_SECONDS
     try:
         while True:
@@ -144,12 +155,7 @@ def run_forever(interval: float = POLL_INTERVAL_SECONDS) -> None:
                             extra={"context": {"processed": processed}},
                         )
                 if time.monotonic() >= next_cleanup:
-                    try:
-                        cleanup_expired_rows(session)
-                        session.commit()
-                    except Exception:
-                        session.rollback()
-                        logger.exception("worker cleanup failed")
+                    _run_cleanup()
                     next_cleanup = time.monotonic() + CLEANUP_INTERVAL_SECONDS
             time.sleep(interval)
     except KeyboardInterrupt:
