@@ -262,26 +262,22 @@ def test_concurrent_ip_failures_are_serialized_at_the_threshold(monkeypatch):
     assert len([row for row in _audits() if row.action == "login_failed"]) == 5
 
 
-def test_unknown_ip_does_not_share_the_ip_throttle(monkeypatch):
+def test_unknown_ip_attempts_do_not_share_the_ip_throttle(monkeypatch):
     monkeypatch.setattr(service, "verify_password", lambda password, stored: False)
 
-    with SessionLocal() as session:
-        results = [
-            service.login(
+    codes = []
+    for attempt in range(101):
+        with SessionLocal() as session:
+            result = service.login(
                 session,
                 LoginRequest(
                     email=f"unknown-{attempt}@example.com", password=WRONG_PASSWORD
                 ),
             )
-            for attempt in range(101)
-        ]
-        session.commit()
+            session.commit()
+        codes.append(result.code.name)
 
-    assert all(
-        isinstance(result, service.LoginFailure)
-        and result.code.name == "INVALID_CREDENTIALS"
-        for result in results
-    )
+    assert codes == ["INVALID_CREDENTIALS"] * 101
     assert len([row for row in _audits() if row.action == "login_failed"]) == 101
 
 
