@@ -135,7 +135,8 @@ MATRIX_CASES = (
         "workspace",
         "POST",
         "/api/v1/workspaces/{workspace_slug}/members",
-        501,
+        # No SMTP in this world: SMTP_NOT_CONFIGURED is only reached past every gate.
+        409,
         {"email": "new-member@example.com"},
         denied_helpers=(("member", "read"),),
     ),

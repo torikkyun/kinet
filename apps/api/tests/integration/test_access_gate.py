@@ -1223,13 +1223,25 @@ def test_workspace_can_matches_the_workspace_route_gates(client, db_session):
                 assert members_response.status_code == (
                     200 if can.read_members else 404
                 )
-                _gate(
-                    client.post(
-                        "/api/v1/workspaces/acme/members",
-                        json={"email": "new@example.com"},
-                    ),
-                    can.create_member,
+                invite_response = client.post(
+                    "/api/v1/workspaces/acme/members",
+                    json={"email": "new@example.com"},
                 )
+                if can.create_member:
+                    assert invite_response.status_code == 409
+                    assert (
+                        invite_response.json()["error"]["code"] == "SMTP_NOT_CONFIGURED"
+                    )
+                else:
+                    assert invite_response.status_code == _expected_access_status(
+                        actor,
+                        workspace_access,
+                        resource="member",
+                        action="create",
+                        read_resource="member",
+                        archived=workspace_archived,
+                        success_status=-1,
+                    ), invite_response.json()
                 updated_member = client.patch(
                     f"/api/v1/workspaces/acme/members/{target.user_id}",
                     json={"role_id": None},

@@ -23,6 +23,13 @@ File này giữ quy ước, mã lỗi và luật nghiệp vụ mà OpenAPI khôn
 - Mutation kiểm header `Origin` thuộc `PUBLIC_URL` hoặc `CORS_ORIGINS`; sai hoặc thiếu → `403 ORIGIN_FORBIDDEN`.
 - Thiếu hoặc hết session → `401 UNAUTHENTICATED`. Login sai luôn là `401 INVALID_CREDENTIALS` để FE
   không nhầm với hết phiên (K14).
+- Login giới hạn 5 lần sai / 15 phút theo email và IP, đồng thời giới hạn 100 lần sai / 15 phút theo
+  IP trên mọi email (`429 LOGIN_THROTTLED`). IP `unknown` không tính vào giới hạn theo IP; giới hạn
+  theo email vẫn áp dụng. Request login khóa advisory theo IP trong transaction trước khi đếm và ghi
+  nhận lỗi để các request đồng thời không vượt ngưỡng.
+- `POST /auth/forgot-password` luôn trả `204` và chỉ xếp một job `password_reset` với email chuẩn
+  hóa; request không tra user. Worker gửi tối đa một email mỗi user trong 5 phút, chỉ user `active`
+  mới nhận, và bỏ job quá một giờ tuổi.
 
 ## `can`
 
@@ -54,6 +61,8 @@ Ví dụ workspace: `{"read": true, "update": false, "archive": false, "create_p
   member được thêm ngay, không qua email. Member `invited` mà link kích hoạt đã bị hủy (disable rồi
   enable, hoặc mời lúc user đang disabled) cũng có `invite: null`; FE dựa vào `can.resend_invite` để
   hiện "cần gửi lại".
+- Gửi lại cần `member:create` và `member:read` (L12). `can.resend_invite` còn yêu cầu user đang
+  `invited`, workspace chưa archive và SMTP đã cấu hình.
 - `RoleRead` trả `workspace_member_count`, `override_count` (số override trong cả workspace) và
   `is_member_admin` (có grant `member:create/update/delete`).
 - `AuditLogList.names` chỉ chứa ID **xuất hiện trong `items` của chính response đó** (người thực
@@ -153,8 +162,8 @@ Audit cấp workspace chỉ yêu cầu `audit_log:read` trên role workspace.
 ## SMTP
 
 - `GET /instance/smtp` trả `null` khi instance chưa cấu hình SMTP.
-- `PUT /instance/smtp`: `password` vắng mặt giữ mật khẩu đã lưu; `password: null` xóa mật khẩu đã lưu.
-  API không bao giờ trả mật khẩu, chỉ `has_password`.
+- `PUT /instance/smtp`: `password` vắng mặt hoặc chuỗi rỗng giữ mật khẩu đã lưu;
+  `password: null` xóa mật khẩu đã lưu. API không bao giờ trả mật khẩu, chỉ `has_password`.
 
 ## Audit
 

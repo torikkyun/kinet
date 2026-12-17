@@ -307,8 +307,8 @@ def member_can(
         resend_invite=(
             writable
             and is_invited
-            and can_read_members
             and _permits(actor_workspace_grants, "member", "create")
+            and can_read_members
         ),
     )
 

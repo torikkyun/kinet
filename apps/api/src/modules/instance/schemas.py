@@ -62,6 +62,13 @@ class SmtpSettingsUpdate(BaseModel):
     from_name: Annotated[str, StringConstraints(min_length=1, max_length=200)]
     use_tls: bool = True
 
+    @field_validator("from_name")
+    @classmethod
+    def _from_name_has_no_line_breaks(cls, value: str) -> str:
+        if "\r" in value or "\n" in value:
+            raise ValueError("from_name must not contain line breaks")
+        return value
+
 
 class SmtpTestRequest(BaseModel):
     to: Email | None = None
@@ -100,11 +107,25 @@ class EmailTemplateUpdate(BaseModel):
     subject: Subject
     body: Annotated[str, StringConstraints(min_length=1)]
 
+    @field_validator("subject")
+    @classmethod
+    def _subject_has_no_line_breaks(cls, value: str) -> str:
+        if "\r" in value or "\n" in value:
+            raise ValueError("subject must not contain line breaks")
+        return value
+
 
 class EmailTemplatePreviewRequest(BaseModel):
     # Optional overrides let the editor preview unsaved subject/body.
     subject: Subject | None = None
     body: Annotated[str, StringConstraints(min_length=1)] | None = None
+
+    @field_validator("subject")
+    @classmethod
+    def _subject_has_no_line_breaks(cls, value: str | None) -> str | None:
+        if value is not None and ("\r" in value or "\n" in value):
+            raise ValueError("subject must not contain line breaks")
+        return value
 
 
 class EmailTemplatePreview(BaseModel):

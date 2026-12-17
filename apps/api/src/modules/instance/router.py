@@ -2,10 +2,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends
 
-from src.core.errors import AppError, ErrorCode
+from src.core.db import SessionDep
 from src.core.pagination import CursorDep
 from src.core.schemas import Locale
 from src.modules.access.deps import Godmode
+from src.modules.instance import service
 from src.modules.instance.schemas import (
     EmailTemplateList,
     EmailTemplatePreview,
@@ -32,8 +33,8 @@ _TEMPLATE = "/instance/email-templates/{key}/{locale}"
     response_model=InstanceSettingsRead,
     dependencies=[Depends(Godmode)],
 )
-def get_instance_settings() -> InstanceSettingsRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def get_instance_settings(session: SessionDep) -> InstanceSettingsRead:
+    return service.get_instance_settings(session)
 
 
 @router.patch(
@@ -42,9 +43,9 @@ def get_instance_settings() -> InstanceSettingsRead:
     dependencies=[Depends(Godmode)],
 )
 def update_instance_settings(
-    payload: InstanceSettingsUpdate,
+    payload: InstanceSettingsUpdate, session: SessionDep
 ) -> InstanceSettingsRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+    return service.update_instance_settings(session, payload)
 
 
 @router.get(
@@ -52,21 +53,22 @@ def update_instance_settings(
     response_model=SmtpSettingsRead | None,
     dependencies=[Depends(Godmode)],
 )
-def get_smtp_settings() -> SmtpSettingsRead | None:
-    # Null means the instance has not configured SMTP yet.
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def get_smtp_settings(session: SessionDep) -> SmtpSettingsRead | None:
+    return service.get_smtp_settings(session)
 
 
 @router.put(
     "/instance/smtp", response_model=SmtpSettingsRead, dependencies=[Depends(Godmode)]
 )
-def update_smtp_settings(payload: SmtpSettingsUpdate) -> SmtpSettingsRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def update_smtp_settings(
+    payload: SmtpSettingsUpdate, session: SessionDep
+) -> SmtpSettingsRead:
+    return service.update_smtp_settings(session, payload)
 
 
 @router.post("/instance/smtp/test", status_code=204, dependencies=[Depends(Godmode)])
-def test_smtp(payload: SmtpTestRequest) -> None:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def test_smtp(payload: SmtpTestRequest, session: SessionDep) -> None:
+    service.test_smtp(session, payload)
 
 
 @router.get(
@@ -74,8 +76,8 @@ def test_smtp(payload: SmtpTestRequest) -> None:
     response_model=FailedEmailList,
     dependencies=[Depends(Godmode)],
 )
-def list_failed_emails(pagination: CursorDep) -> FailedEmailList:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def list_failed_emails(pagination: CursorDep, session: SessionDep) -> FailedEmailList:
+    return service.list_failed_emails(session, pagination)
 
 
 @router.post(
@@ -84,8 +86,8 @@ def list_failed_emails(pagination: CursorDep) -> FailedEmailList:
     status_code=202,
     dependencies=[Depends(Godmode)],
 )
-def retry_failed_email(failed_email_id: UUID) -> FailedEmailRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def retry_failed_email(failed_email_id: UUID, session: SessionDep) -> FailedEmailRead:
+    return service.retry_failed_email(session, failed_email_id)
 
 
 @router.get(
@@ -93,8 +95,10 @@ def retry_failed_email(failed_email_id: UUID) -> FailedEmailRead:
     response_model=EmailTemplateList,
     dependencies=[Depends(Godmode)],
 )
-def list_email_templates(pagination: CursorDep) -> EmailTemplateList:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def list_email_templates(
+    pagination: CursorDep, session: SessionDep
+) -> EmailTemplateList:
+    return service.list_email_templates(session, pagination)
 
 
 @router.put(
@@ -103,9 +107,12 @@ def list_email_templates(pagination: CursorDep) -> EmailTemplateList:
     dependencies=[Depends(Godmode)],
 )
 def update_email_template(
-    key: TemplateKey, locale: Locale, payload: EmailTemplateUpdate
+    key: TemplateKey,
+    locale: Locale,
+    payload: EmailTemplateUpdate,
+    session: SessionDep,
 ) -> EmailTemplateRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+    return service.update_email_template(session, key, locale, payload)
 
 
 @router.post(
@@ -117,5 +124,6 @@ def preview_email_template(
     key: TemplateKey,
     locale: Locale,
     payload: EmailTemplatePreviewRequest,
+    session: SessionDep,
 ) -> EmailTemplatePreview:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+    return service.preview_email_template(session, key, locale, payload)

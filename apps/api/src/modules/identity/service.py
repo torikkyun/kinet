@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import delete, select, text, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -28,7 +28,6 @@ from src.modules.identity.models import (
     UserSession,
 )
 from src.modules.identity.rules import (
-    RESET_REQUEST_COOLDOWN,
     SESSION_TTL,
     THROTTLE_LOCK,
     THROTTLE_MAX_FAILURES,
@@ -37,6 +36,7 @@ from src.modules.identity.rules import (
     normalize_email,
 )
 from src.modules.identity.schemas import (
+    ActivateRequest,
     ForgotPasswordRequest,
     LoginRequest,
     MeRead,
@@ -50,6 +50,7 @@ from src.modules.identity.schemas import (
     UserRead,
 )
 from src.modules.outbox import service as outbox
+from src.modules.workspaces.models import Invitation
 
 # Transaction-scoped advisory lock that serialises the "only one first user"
 # check across concurrent /setup requests (plan 2.1, K6).
@@ -199,11 +200,27 @@ def _reset_throttle(row: LoginThrottle, now: datetime) -> None:
 def login(session: Session, payload: LoginRequest) -> LoginResult:
     email = normalize_email(payload.email)
     now = utcnow()
+    ip = _request_ip()
     throttle = _lock_throttle(session, email, now)
 
     if throttle.locked_until is not None and throttle.locked_until > now:
         # No password check and no audit while locked (spec M1 3.5).
         return LoginFailure(ErrorCode.LOGIN_THROTTLED)
+
+    if ip != UNKNOWN_IP:
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:ip, 0))"),
+            {"ip": ip},
+        )
+        ip_failures = session.scalar(
+            select(func.coalesce(func.sum(LoginThrottle.failed_count), 0)).where(
+                LoginThrottle.ip == ip,
+                LoginThrottle.window_started_at > now - THROTTLE_WINDOW,
+            )
+        )
+        if ip_failures >= 100:
+            return LoginFailure(ErrorCode.LOGIN_THROTTLED)
+
     if (
         throttle.locked_until is not None
         or now - throttle.window_started_at >= THROTTLE_WINDOW
@@ -246,35 +263,9 @@ def login(session: Session, payload: LoginRequest) -> LoginResult:
 
 
 def request_password_reset(session: Session, payload: ForgotPasswordRequest) -> None:
-    """Queue one reset email for an active user, at most once per five minutes.
-
-    Always returns normally: the caller answers 204 whether or not the email
-    exists or is throttled (spec M1 3.1, P3).
-    """
+    """Queue the same normalized-email job regardless of account existence."""
     email = normalize_email(payload.email)
-    user = session.scalars(
-        select(AppUser).where(AppUser.email == email).with_for_update()
-    ).first()
-    if user is None or user.status != "active":
-        return
-
-    now = utcnow()
-    recent = session.scalars(
-        select(PasswordResetToken.id)
-        .where(
-            PasswordResetToken.user_id == user.id,
-            PasswordResetToken.created_at > now - RESET_REQUEST_COOLDOWN,
-        )
-        .limit(1)
-    ).first()
-    if recent is not None:
-        return
-
-    # K3: the row starts without a hash or expiry; the worker creates the token
-    # and the outbox payload carries only the row id.
-    reset = PasswordResetToken(user_id=user.id, created_at=now)
-    session.add(reset)
-    outbox.enqueue(session, "password_reset", {"reset_id": str(reset.id)})
+    outbox.enqueue(session, "password_reset", {"email": email})
 
 
 def reset_password(session: Session, payload: ResetPasswordRequest) -> None:
@@ -330,6 +321,54 @@ def reset_password(session: Session, payload: ResetPasswordRequest) -> None:
     session.execute(delete(UserSession).where(UserSession.user_id == user.id))
     _set_actor(user)
     audit.record(session, "user", user.id, "password_reset", None, None)
+
+
+def activate(session: Session, payload: ActivateRequest) -> LoginSuccess:
+    token_hash = hash_token(payload.token)
+    # Resolve the owner without locking the invitation; identity changes lock user first.
+    owner = session.execute(
+        select(Invitation.id, Invitation.user_id).where(
+            Invitation.token_hash == token_hash
+        )
+    ).first()
+    if owner is None:
+        raise AppError(ErrorCode.TOKEN_INVALID)
+    invitation_id, user_id = owner
+
+    user = _lock_user(session, user_id)
+    if user.status != "invited":
+        raise AppError(ErrorCode.TOKEN_INVALID)
+
+    now = utcnow()
+    invitation = session.scalars(
+        select(Invitation)
+        .where(
+            Invitation.id == invitation_id,
+            Invitation.user_id == user_id,
+            Invitation.token_hash == token_hash,
+            Invitation.used_at.is_(None),
+            Invitation.expires_at > now,
+        )
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).one_or_none()
+    if invitation is None:
+        raise AppError(ErrorCode.TOKEN_INVALID)
+
+    session.execute(
+        update(Invitation)
+        .where(Invitation.user_id == user.id, Invitation.used_at.is_(None))
+        .values(used_at=now)
+    )
+    before = _user_view(user)
+    user.password_hash = hash_password(payload.password)
+    user.name = payload.name
+    user.status = "active"
+    user.updated_at = now
+    _set_actor(user)
+    audit.record(session, "user", user.id, "activate", before, _user_view(user))
+    token, expires_at = new_session(session, user)
+    return LoginSuccess(user, token, expires_at)
 
 
 def user_read(user: AppUser) -> UserRead:
@@ -414,17 +453,13 @@ def change_password(
 
 
 def _cancel_pending_tokens(session: Session, user_id: UUID, now: datetime) -> None:
-    """Cancel activation and reset links in the same transaction (K12, D24).
-
-    `invitation` belongs to workspaces, which imports identity; touching it in
-    SQL keeps the module dependency one-way (ARCHITECTURE.md).
-    """
     session.execute(
-        text(
-            "UPDATE invitation SET used_at = :now "
-            "WHERE user_id = :user_id AND used_at IS NULL"
-        ),
-        {"now": now, "user_id": user_id},
+        update(Invitation)
+        .where(
+            Invitation.user_id == user_id,
+            Invitation.used_at.is_(None),
+        )
+        .values(used_at=now)
     )
     session.execute(
         update(PasswordResetToken)
