@@ -61,7 +61,7 @@ def process_once(
 
         if job.kind == "password_reset" and job.created_at < moment - _RESET_JOB_TTL:
             job.status = "done"
-            job.last_error = None
+            job.last_error = "expired"
             try:
                 session.commit()
             except Exception:

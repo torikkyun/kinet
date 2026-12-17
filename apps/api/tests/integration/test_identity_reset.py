@@ -343,6 +343,7 @@ def test_reset_job_older_than_one_hour_is_dropped(client):
         job = session.get(Outbox, job_id)
         assert job.status == "done"
         assert job.attempts == 0
+        assert job.last_error == "expired"
     assert _rows(PasswordResetToken) == []
 
 
