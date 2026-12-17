@@ -187,7 +187,9 @@ def test_settings_timezone_smtp_password_and_audit(client, caplog):
     assert cleared.json()["has_password"] is False
 
 
-def test_smtp_test_sends_to_mailpit_and_reports_connection_failure(client, caplog):
+def test_smtp_test_sends_to_mailpit_and_reports_connection_failure(
+    client, clean_mailpit, caplog
+):
     _setup_godmode(client)
     saved = client.put("/api/v1/instance/smtp", json=_SMTP)
     assert saved.status_code == 200

@@ -1,4 +1,5 @@
 import os
+import urllib.request
 from pathlib import Path
 
 API_ROOT = Path(__file__).resolve().parents[1]
@@ -118,6 +119,15 @@ def client():
         app, headers={"Origin": "http://localhost:3101"}, base_url="https://testserver"
     ) as test_client:
         yield test_client
+
+
+@pytest.fixture()
+def clean_mailpit():
+    request = urllib.request.Request(
+        "http://mailpit-test:8025/api/v1/messages", method="DELETE"
+    )
+    with urllib.request.urlopen(request, timeout=5) as response:
+        assert response.status in (200, 204)
 
 
 @pytest.fixture()

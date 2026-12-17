@@ -147,7 +147,7 @@ def test_invite_resend_and_worker_states(client, monkeypatch):
     assert len(sent) == 3
 
 
-def test_resend_invite_requires_member_read_before_member_lookup(client):
+def test_resend_invite_requires_member_read_before_member_lookup(client, clean_mailpit):
     _, workspace_id = _setup(client)
     with SessionLocal() as session:
         actor = AppUser(email="inviter@example.com", name="Inviter", status="active")
@@ -180,14 +180,6 @@ def test_resend_invite_requires_member_read_before_member_lookup(client):
         session.commit()
         member_ids = {"random": uuid4(), "active": active.id, "invited": invited.id}
 
-    with urllib.request.urlopen(
-        "http://mailpit-test:8025/api/v1/messages", timeout=5
-    ) as response:
-        existing_messages = {
-            message.get("ID") or message.get("id")
-            for message in json.load(response)["messages"]
-        }
-
     client.cookies.set("kinet_session", actor_token)
     responses = {
         label: client.post(
@@ -207,11 +199,7 @@ def test_resend_invite_requires_member_read_before_member_lookup(client):
     with urllib.request.urlopen(
         "http://mailpit-test:8025/api/v1/messages", timeout=5
     ) as response:
-        new_messages = {
-            message.get("ID") or message.get("id")
-            for message in json.load(response)["messages"]
-        }
-    assert new_messages == existing_messages
+        assert json.load(response)["messages"] == []
 
 
 def test_invite_existing_user_and_smtp_requirement(client):
@@ -643,7 +631,7 @@ def test_invite_failure_rolls_back_token_and_reports_retry(client, monkeypatch):
     assert invite["status"] == "failed" and "error" not in invite
 
 
-def test_real_worker_sends_invites_in_both_locales(client):
+def test_real_worker_sends_invites_in_both_locales(client, clean_mailpit):
     _, workspace_id = _setup(client)
     recipients = ("invite-vi@example.com", "invite-en@example.com")
     user_ids = {}

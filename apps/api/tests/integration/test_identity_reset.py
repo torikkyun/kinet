@@ -186,7 +186,9 @@ def test_forgot_password_responses_match_without_querying_users(client):
     assert len(_rows(Outbox)) == 2
 
 
-def test_worker_completes_unknown_invited_and_disabled_reset_jobs_without_email(client):
+def test_worker_completes_unknown_invited_and_disabled_reset_jobs_without_email(
+    client, clean_mailpit
+):
     _create_user("invited@example.com", password=None, status="invited")
     _create_user("disabled@example.com", status="disabled")
     for email in (
@@ -283,7 +285,9 @@ def test_reset_job_older_than_one_hour_is_dropped(client):
     assert _rows(PasswordResetToken) == []
 
 
-def test_real_worker_process_sends_reset_email_in_both_locales_and_links_work(client):
+def test_real_worker_process_sends_reset_email_in_both_locales_and_links_work(
+    client, clean_mailpit
+):
     recipients = ("worker-mailpit-vi@example.com", "worker-mailpit-en@example.com")
     user_ids = {
         "vi": _create_user(recipients[0], password=PASSWORD, locale="vi"),
@@ -364,7 +368,7 @@ def test_real_worker_process_sends_reset_email_in_both_locales_and_links_work(cl
             assert verify_password(NEW_PASSWORD, user.password_hash)
 
 
-def test_password_reset_email_uses_the_users_english_locale(client):
+def test_password_reset_email_uses_the_users_english_locale(client, clean_mailpit):
     _create_user("reset-en@example.com", locale="en")
     _configure_smtp()
     assert (
