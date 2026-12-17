@@ -78,10 +78,10 @@ function grantSnapshot(grants: RoleGrantDraft[]): string {
   )
 }
 
-function changedGrantCount(
+function changedGrantKeys(
   before: RoleGrantDraft[],
   after: RoleGrantDraft[],
-): number {
+): Set<string> {
   const beforeByKey = new Map(
     before.map((grant) => [`${grant.resource}:${grant.action}`, grant]),
   )
@@ -89,15 +89,17 @@ function changedGrantCount(
     after.map((grant) => [`${grant.resource}:${grant.action}`, grant]),
   )
   const keys = new Set([...beforeByKey.keys(), ...afterByKey.keys()])
-  return [...keys].filter((key) => {
-    const oldGrant = beforeByKey.get(key)
-    const newGrant = afterByKey.get(key)
-    return (
-      oldGrant === undefined ||
-      newGrant === undefined ||
-      grantSnapshot([oldGrant]) !== grantSnapshot([newGrant])
-    )
-  }).length
+  return new Set(
+    [...keys].filter((key) => {
+      const oldGrant = beforeByKey.get(key)
+      const newGrant = afterByKey.get(key)
+      return (
+        oldGrant === undefined ||
+        newGrant === undefined ||
+        grantSnapshot([oldGrant]) !== grantSnapshot([newGrant])
+      )
+    }),
+  )
 }
 
 function RolesContent({
@@ -146,6 +148,10 @@ function RolesContent({
     draftGrants !== null &&
     grantSnapshot(draftGrants) !==
       grantSnapshot(selectedRole.grants as RoleGrantDraft[])
+  const changedKeys =
+    selectedRole && draftGrants
+      ? changedGrantKeys(selectedRole.grants as RoleGrantDraft[], draftGrants)
+      : new Set<string>()
   const canEdit =
     selectedRole !== undefined &&
     workspace.can.manage_roles &&
@@ -439,6 +445,7 @@ function RolesContent({
                       editable={canEdit}
                       disabled={grantsMutation.isPending}
                       fieldGroupsError={fieldGroupsError}
+                      changedGrantKeys={changedKeys}
                       onGrantChange={canEdit ? changeGrant : undefined}
                     />
                     {canEdit && (
@@ -455,10 +462,7 @@ function RolesContent({
                         >
                           {isDirty && draftGrants
                             ? t("roles.unsavedCount", {
-                                count: changedGrantCount(
-                                  selectedRole.grants,
-                                  draftGrants,
-                                ),
+                                count: changedKeys.size,
                               })
                             : t("roles.noUnsavedChanges")}
                         </span>

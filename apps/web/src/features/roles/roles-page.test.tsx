@@ -352,7 +352,7 @@ describe("RolesPage", () => {
       screen.getByText("When editing a work item, all fields can be changed"),
     ).toBeTruthy()
     expect(screen.getByText("Parent work item, links")).toBeTruthy()
-    expect(screen.getByText("Both levels")).toBeTruthy()
+    expect(table.getByText("Both levels")).toBeTruthy()
     expect(screen.getByText("Invite")).toBeTruthy()
     expect(screen.getByText("Change role")).toBeTruthy()
     expect(screen.getByText("Revoke")).toBeTruthy()
@@ -375,6 +375,37 @@ describe("RolesPage", () => {
     ).toBe("true")
     expect(screen.queryByText("Not granted")).toBeNull()
     expect(screen.queryByRole("button", { name: "Create role" })).toBeNull()
+  })
+
+  it("keeps the mobile resource label visible and marks changed resources", () => {
+    mocks.workspace = {
+      can: { manage_roles: true, read_roles: true },
+      name: "Acme",
+      slug: "acme",
+    }
+    mocks.roles = [
+      {
+        ...role(0, "Owner"),
+        can: { clone: true, delete: true, update: true },
+      },
+    ]
+
+    render(<RolesPage workspaceSlug="acme" />)
+
+    const commentTrigger = screen.getByRole("button", { name: /Comment/ })
+    const collapsible = commentTrigger.parentElement!
+    fireEvent.click(commentTrigger)
+    fireEvent.click(
+      within(collapsible).getByRole("checkbox", {
+        name: "Comment: Read",
+      }),
+    )
+
+    const updatedTrigger = within(collapsible).getByRole("button", {
+      name: /Comment/,
+    })
+    expect(updatedTrigger.textContent).toContain("Read (All)")
+    expect(updatedTrigger.textContent).toContain("Unsaved")
   })
 
   it("does not describe a role with overrides as unassigned", () => {

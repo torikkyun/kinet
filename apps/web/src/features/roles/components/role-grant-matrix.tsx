@@ -1,10 +1,16 @@
-import { Fragment, type ReactNode } from "react"
-import { CheckIcon, MinusIcon } from "lucide-react"
+import { Fragment, useId, type ReactNode } from "react"
+import { CheckIcon, ChevronDownIcon, MinusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import type { PermissionCatalogEntry, RoleGrant } from "@/api/endpoints/roles"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
 import {
   Field,
   FieldContent,
@@ -29,6 +35,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { Separator } from "@/components/ui/separator"
 
 const ACTION_ORDER = ["read", "create", "update", "delete"]
 const FIELD_GROUPS = [
@@ -79,6 +86,7 @@ type RoleGrantMatrixProps = {
   editable?: boolean
   disabled?: boolean
   fieldGroupsError?: string
+  changedGrantKeys: ReadonlySet<string>
   onGrantChange?: (
     next: RoleGrantDraft | null,
     previous: RoleGrantDraft | undefined,
@@ -94,12 +102,14 @@ function GrantCell({
   grant,
   editable,
   disabled,
+  showLabel,
   onGrantChange,
 }: {
   permission: PermissionCatalogEntry
   grant: RoleGrantDraft | undefined
   editable: boolean
   disabled: boolean
+  showLabel?: boolean
   onGrantChange?: RoleGrantMatrixProps["onGrantChange"]
 }) {
   const { t } = useTranslation()
@@ -126,7 +136,8 @@ function GrantCell({
   if (canEdit) {
     const defaultScope = permission.scopes.find(isScope) ?? "all"
     return (
-      <div className="flex min-w-32 flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {showLabel && <span className="w-24 shrink-0">{actionLabel}</span>}
         <Checkbox
           checked={grant !== undefined}
           disabled={disabled}
@@ -186,6 +197,7 @@ function GrantCell({
   if (!grant) {
     return (
       <div className="flex flex-wrap items-center gap-2">
+        {showLabel && <span className="w-24 shrink-0">{actionLabel}</span>}
         <Checkbox
           checked={false}
           disabled
@@ -201,6 +213,7 @@ function GrantCell({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {showLabel && <span className="w-24 shrink-0">{actionLabel}</span>}
       <CheckIcon aria-label={t("roles.grantedFor", { grant: grantLabel })} />
       {actionNote && <span>{actionNote}</span>}
       {hasWorkspaceScope && (
@@ -229,6 +242,7 @@ function FieldGroups({
   onGrantChange?: RoleGrantMatrixProps["onGrantChange"]
 }) {
   const { t } = useTranslation()
+  const controlIdPrefix = useId()
   const allSelected = grant.field_groups?.length === 0
 
   function toggleFieldGroup(group: FieldGroup, checked: boolean) {
@@ -267,7 +281,7 @@ function FieldGroups({
           const checked =
             allSelected || grant.field_groups?.includes(group) === true
           const label = t(`roles.fieldGroups.${group}`)
-          const id = `role-field-group-${grant.resource}-${group}`
+          const id = `${controlIdPrefix}-${grant.resource}-${group}`
           let control: ReactNode
           if (editable && onGrantChange) {
             control = (
@@ -317,12 +331,259 @@ function FieldGroups({
   )
 }
 
+type ResourcePermissions = {
+  resource: PermissionResource
+  permissions: PermissionCatalogEntry[]
+  updatePermission?: PermissionCatalogEntry
+  updateGrant?: RoleGrantDraft
+}
+
+type PermissionSection = {
+  key: string
+  resources: ResourcePermissions[]
+}
+
+function MatrixTable({
+  actionNames,
+  sections,
+  ...props
+}: RoleGrantMatrixProps & {
+  actionNames: string[]
+  sections: PermissionSection[]
+}) {
+  const { t } = useTranslation()
+
+  return (
+    <Table className="min-w-[56rem] table-fixed">
+      <TableHeader>
+        <TableRow>
+          <TableHead className="w-48 whitespace-normal">
+            {t("roles.resource")}
+          </TableHead>
+          {actionNames.map((action) => (
+            <TableHead key={action}>
+              {t(`roles.actions.${action}`, { defaultValue: action })}
+            </TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      {sections.map((section) => (
+        <TableBody key={section.key}>
+          <TableRow className="bg-muted/50 hover:bg-muted/50">
+            <TableCell
+              colSpan={actionNames.length + 1}
+              className="whitespace-normal"
+            >
+              <span className="font-medium">
+                {t(`roles.sections.${section.key}.title`)}
+              </span>
+              <span className="text-muted-foreground">
+                {" "}
+                · {t(`roles.sections.${section.key}.description`)}
+              </span>
+            </TableCell>
+          </TableRow>
+          {section.resources.map(
+            ({ resource, permissions, updatePermission, updateGrant }) => (
+              <Fragment key={resource}>
+                <TableRow>
+                  <TableHead scope="row" className="h-auto whitespace-normal">
+                    {t(`roles.resources.${resource}`, {
+                      defaultValue: resource,
+                    })}
+                    {RESOURCE_NOTES[resource] && (
+                      <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                        {t(RESOURCE_NOTES[resource]!)}
+                      </span>
+                    )}
+                  </TableHead>
+                  {actionNames.map((action) => {
+                    const permission = permissions.find(
+                      (item) => item.action === action,
+                    )
+                    const grant = props.grants.find(
+                      (item) =>
+                        item.resource === resource && item.action === action,
+                    )
+                    return (
+                      <TableCell key={action}>
+                        {permission ? (
+                          <GrantCell
+                            permission={permission}
+                            grant={grant}
+                            editable={props.editable ?? false}
+                            disabled={props.disabled ?? false}
+                            onGrantChange={props.onGrantChange}
+                          />
+                        ) : (
+                          <>
+                            <span
+                              aria-hidden="true"
+                              className="text-muted-foreground"
+                            >
+                              —
+                            </span>
+                            <span className="sr-only">
+                              {t("roles.notApplicable")}
+                            </span>
+                          </>
+                        )}
+                      </TableCell>
+                    )
+                  })}
+                </TableRow>
+                {updatePermission && updateGrant && (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell />
+                    <TableCell
+                      colSpan={actionNames.length}
+                      className="whitespace-normal"
+                    >
+                      <FieldGroups
+                        grant={updateGrant}
+                        editable={props.editable ?? false}
+                        disabled={props.disabled ?? false}
+                        error={props.fieldGroupsError}
+                        onGrantChange={props.onGrantChange}
+                      />
+                    </TableCell>
+                  </TableRow>
+                )}
+              </Fragment>
+            ),
+          )}
+        </TableBody>
+      ))}
+    </Table>
+  )
+}
+
+function MatrixList({
+  sections,
+  changedGrantKeys,
+  ...props
+}: RoleGrantMatrixProps & { sections: PermissionSection[] }) {
+  const { t } = useTranslation()
+
+  return (
+    <div className="flex min-w-0 flex-col gap-6">
+      {sections.map((section) => (
+        <section key={section.key} className="flex min-w-0 flex-col gap-2">
+          <h3 className="font-medium">
+            {t(`roles.sections.${section.key}.title`)}
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            {t(`roles.sections.${section.key}.description`)}
+          </p>
+          {section.resources.map(
+            ({ resource, permissions, updatePermission, updateGrant }) => {
+              const resourceGrants = props.grants.filter(
+                (grant) => grant.resource === resource,
+              )
+              const summary = permissions.flatMap((permission) => {
+                const grant = resourceGrants.find(
+                  (item) => item.action === permission.action,
+                )
+                if (!grant) return []
+                const action = t(`roles.actions.${permission.action}`, {
+                  defaultValue: permission.action,
+                })
+                return [
+                  permission.scopes.length > 1
+                    ? `${action} (${t(`roles.scopes.${grant.scope}`)})`
+                    : action,
+                ]
+              })
+              const hasChanges = permissions.some((permission) =>
+                changedGrantKeys.has(`${resource}:${permission.action}`),
+              )
+              const noteKey = RESOURCE_NOTES[resource]
+
+              return (
+                <div key={resource} className="min-w-0 rounded-lg border">
+                  <Collapsible>
+                    <CollapsibleTrigger
+                      render={
+                        <Button
+                          variant="ghost"
+                          className="h-auto min-h-11 w-full min-w-0 justify-between gap-2 whitespace-normal text-left"
+                        />
+                      }
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium">
+                          {t(`roles.resources.${resource}`, {
+                            defaultValue: resource,
+                          })}
+                        </span>
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          {summary.length > 0
+                            ? summary.join(", ")
+                            : t("roles.noGrantedActions")}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        {hasChanges && (
+                          <Badge variant="outline">
+                            {t("roles.unsavedBadge")}
+                          </Badge>
+                        )}
+                        <ChevronDownIcon aria-hidden="true" />
+                      </span>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <Separator />
+                      <div className="flex min-w-0 flex-col gap-3 p-3">
+                        {noteKey && (
+                          <p className="text-xs text-muted-foreground">
+                            {t(noteKey)}
+                          </p>
+                        )}
+                        {permissions.map((permission) => {
+                          const grant = resourceGrants.find(
+                            (item) => item.action === permission.action,
+                          )
+                          return (
+                            <GrantCell
+                              key={permission.action}
+                              permission={permission}
+                              grant={grant}
+                              editable={props.editable ?? false}
+                              disabled={props.disabled ?? false}
+                              showLabel
+                              onGrantChange={props.onGrantChange}
+                            />
+                          )
+                        })}
+                        {updatePermission && updateGrant && (
+                          <FieldGroups
+                            grant={updateGrant}
+                            editable={props.editable ?? false}
+                            disabled={props.disabled ?? false}
+                            error={props.fieldGroupsError}
+                            onGrantChange={props.onGrantChange}
+                          />
+                        )}
+                      </div>
+                    </CollapsibleContent>
+                  </Collapsible>
+                </div>
+              )
+            },
+          )}
+        </section>
+      ))}
+    </div>
+  )
+}
+
 export function RoleGrantMatrix({
   catalog,
   grants,
   editable = false,
   disabled = false,
   fieldGroupsError,
+  changedGrantKeys,
   onGrantChange,
 }: RoleGrantMatrixProps) {
   const { t } = useTranslation()
@@ -342,136 +603,46 @@ export function RoleGrantMatrix({
     groups.set(permission.resource, group)
     return groups
   }, new Map<PermissionResource, PermissionCatalogEntry[]>())
+  const sections = RESOURCE_SECTIONS.flatMap((section) => {
+    const resources = section.resources.flatMap((resource) => {
+      const permissions = permissionsByResource.get(resource)
+      if (!permissions) return []
+      const updatePermission = permissions.find(
+        (permission) =>
+          permission.action === "update" && permission.has_field_groups,
+      )
+      const updateGrant = grants.find(
+        (grant) => grant.resource === resource && grant.action === "update",
+      )
+      return [{ resource, permissions, updatePermission, updateGrant }]
+    })
+    return resources.length > 0 ? [{ key: section.key, resources }] : []
+  })
+  const matrixProps = {
+    catalog,
+    grants,
+    editable,
+    disabled,
+    fieldGroupsError,
+    changedGrantKeys,
+    onGrantChange,
+  }
 
   return (
     <div className="min-w-0">
       <p className="mb-3 text-xs text-muted-foreground">
         {t("roles.matrixLegend")}
       </p>
-      <Table className="min-w-[56rem] table-fixed">
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-48 whitespace-normal">
-              {t("roles.resource")}
-            </TableHead>
-            {actionNames.map((action) => (
-              <TableHead key={action}>
-                {t(`roles.actions.${action}`, { defaultValue: action })}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        {RESOURCE_SECTIONS.map((section) => {
-          const sectionResources = section.resources.flatMap((resource) => {
-            const permissions = permissionsByResource.get(resource)
-            return permissions ? [{ resource, permissions }] : []
-          })
-          if (sectionResources.length === 0) return null
-
-          return (
-            <TableBody key={section.key}>
-              <TableRow className="bg-muted/50 hover:bg-muted/50">
-                <TableCell
-                  colSpan={actionNames.length + 1}
-                  className="whitespace-normal"
-                >
-                  <span className="font-medium">
-                    {t(`roles.sections.${section.key}.title`)}
-                  </span>
-                  <span className="text-muted-foreground">
-                    {" "}
-                    · {t(`roles.sections.${section.key}.description`)}
-                  </span>
-                </TableCell>
-              </TableRow>
-              {sectionResources.map(({ resource, permissions }) => {
-                const updatePermission = permissions.find(
-                  (permission) =>
-                    permission.action === "update" &&
-                    permission.has_field_groups,
-                )
-                const updateGrant = grants.find(
-                  (grant) =>
-                    grant.resource === resource && grant.action === "update",
-                )
-                const noteKey = RESOURCE_NOTES[resource]
-
-                return (
-                  <Fragment key={resource}>
-                    <TableRow>
-                      <TableHead
-                        scope="row"
-                        className="h-auto whitespace-normal"
-                      >
-                        {t(`roles.resources.${resource}`, {
-                          defaultValue: resource,
-                        })}
-                        {noteKey && (
-                          <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                            {t(noteKey)}
-                          </span>
-                        )}
-                      </TableHead>
-                      {actionNames.map((action) => {
-                        const permission = permissions.find(
-                          (item) => item.action === action,
-                        )
-                        const grant = grants.find(
-                          (item) =>
-                            item.resource === resource &&
-                            item.action === action,
-                        )
-                        return (
-                          <TableCell key={action}>
-                            {permission ? (
-                              <GrantCell
-                                permission={permission}
-                                grant={grant}
-                                editable={editable}
-                                disabled={disabled}
-                                onGrantChange={onGrantChange}
-                              />
-                            ) : (
-                              <>
-                                <span
-                                  aria-hidden="true"
-                                  className="text-muted-foreground"
-                                >
-                                  —
-                                </span>
-                                <span className="sr-only">
-                                  {t("roles.notApplicable")}
-                                </span>
-                              </>
-                            )}
-                          </TableCell>
-                        )
-                      })}
-                    </TableRow>
-                    {updatePermission && updateGrant && (
-                      <TableRow className="hover:bg-transparent">
-                        <TableCell />
-                        <TableCell
-                          colSpan={actionNames.length}
-                          className="whitespace-normal"
-                        >
-                          <FieldGroups
-                            grant={updateGrant}
-                            editable={editable}
-                            disabled={disabled}
-                            error={fieldGroupsError}
-                            onGrantChange={onGrantChange}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </Fragment>
-                )
-              })}
-            </TableBody>
-          )
-        })}
-      </Table>
+      <div className="hidden min-w-0 lg:block">
+        <MatrixTable
+          {...matrixProps}
+          actionNames={actionNames}
+          sections={sections}
+        />
+      </div>
+      <div className="min-w-0 lg:hidden">
+        <MatrixList {...matrixProps} sections={sections} />
+      </div>
     </div>
   )
 }
