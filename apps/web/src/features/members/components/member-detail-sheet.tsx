@@ -179,7 +179,10 @@ export function MemberDetailSheet({
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-full sm:max-w-lg" showCloseButton={false}>
+      <SheetContent
+        className="data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
+        showCloseButton={false}
+      >
         <SheetClose
           render={
             <Button

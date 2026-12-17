@@ -70,7 +70,7 @@ export function UserMenu() {
             <ChevronsUpDownIcon className="ml-auto" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="min-w-56"
+            className="min-w-64"
             side={isMobile ? "bottom" : "right"}
             align="end"
             sideOffset={4}

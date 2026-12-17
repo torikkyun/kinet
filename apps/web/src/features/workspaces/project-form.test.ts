@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import { projectUpdateFromForm, suggestProjectKey } from "@/features/workspaces/project-form"
+import {
+  projectFormValues,
+  projectUpdateFromForm,
+  suggestProjectKey,
+} from "@/features/workspaces/project-form"
 
 describe("suggestProjectKey", () => {
   it("removes Vietnamese diacritics and limits keys to ten characters", () => {
@@ -49,5 +53,40 @@ describe("projectUpdateFromForm", () => {
         target_date: "",
       }),
     ).toEqual({})
+  })
+})
+
+describe("project form date values", () => {
+  it("keeps ISO dates for the date input and clears empty dates in the API update", () => {
+    const project = {
+      can: {
+        archive: false,
+        read_audit: false,
+        read_members: false,
+        update: true,
+        update_members: false,
+      },
+      created_at: "2026-01-01T00:00:00Z",
+      name: "Alpha",
+      description: null,
+      id: "project-id",
+      key: "ALPHA",
+      start_date: "2026-01-12",
+      target_date: "2026-06-30",
+      updated_at: "2026-01-01T00:00:00Z",
+      workspace_id: "workspace-id",
+    }
+
+    expect(projectFormValues(project)).toMatchObject({
+      start_date: "2026-01-12",
+      target_date: "2026-06-30",
+    })
+    expect(
+      projectUpdateFromForm(project, {
+        ...projectFormValues(project),
+        start_date: "",
+        target_date: "",
+      }),
+    ).toEqual({ start_date: null, target_date: null })
   })
 })

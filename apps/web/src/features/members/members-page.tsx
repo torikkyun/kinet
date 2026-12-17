@@ -1,4 +1,4 @@
-import { useMemo, useState, type KeyboardEvent } from "react"
+import { useMemo, useState } from "react"
 import { ChevronRightIcon, EyeOffIcon, SearchIcon, SearchXIcon, UserPlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -96,6 +96,10 @@ function MemberRow({
           aria-hidden
           className="absolute inset-0 -z-10 transition-colors group-hover:bg-muted/50"
         />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 w-px border-r border-border"
+        />
         <div className="flex min-w-0 items-center gap-2">
           <Avatar>
             <AvatarFallback>{initials(displayName)}</AvatarFallback>
@@ -179,22 +183,14 @@ function MobileMemberCard({
   const otherProject = projects.find((project) => !overrideKeys.has(project.key))
   const resendErrorForMember = resendErrorUserId === member.user_id ? resendError : null
 
-  function openFromKey(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault()
-      onOpen()
-    }
-  }
-
   return (
     <article className="flex flex-col gap-2 border-b py-3 last:border-b-0">
-      <div
-        role="button"
-        tabIndex={0}
-        className="flex min-w-0 cursor-pointer items-center gap-2 text-left"
+      <Button
+        type="button"
+        variant="ghost"
+        className="h-auto w-full min-w-0 justify-start gap-2 p-0 text-left whitespace-normal"
         aria-label={t("members.openDetails", { name: displayName })}
         onClick={onOpen}
-        onKeyDown={openFromKey}
       >
         <Avatar>
           <AvatarFallback>{initials(displayName)}</AvatarFallback>
@@ -206,7 +202,7 @@ function MobileMemberCard({
           )}
         </span>
         <ChevronRightIcon />
-      </div>
+      </Button>
       <MemberStatus member={member} />
       <MemberEmailStatus
         member={member}
@@ -309,7 +305,7 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
   if (!workspaces.data) {
     if (workspaces.isError) {
       return (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col items-start gap-3">
           <ErrorAlert error={workspaces.error} />
           <Button variant="outline" onClick={() => void workspaces.refetch()}>
             {t("common.retry")}
@@ -323,7 +319,7 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
   if (isNotFound(members.error) || isNotFound(projectsQuery.error)) return <NotFound />
   if (!members.data && members.isError) {
     return (
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col items-start gap-3">
         <ErrorAlert error={members.error} />
         <Button variant="outline" onClick={() => void members.refetch()}>
           {t("common.retry")}
@@ -396,13 +392,17 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
             role="region"
             aria-label={t("members.tableLabel")}
             tabIndex={0}
-            className="hidden min-w-0 overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:block [&>[data-slot=table-container]]:overflow-x-visible"
+            className="hidden min-w-0 overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:block [&>[data-slot=table-container]]:overflow-x-visible"
           >
             <Table className="min-w-max table-fixed">
               <TableHeader>
                 <TableRow>
                   <TableHead className="sticky left-0 z-20 w-80 min-w-64 max-w-80 whitespace-normal bg-background">
                     {t("members.person")}
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-y-0 right-0 w-px border-r border-border"
+                    />
                   </TableHead>
                   <TableHead className="w-48 min-w-48 max-w-48 whitespace-normal">
                     {t("members.statusLabel")}

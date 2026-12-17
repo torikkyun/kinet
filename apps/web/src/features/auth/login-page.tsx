@@ -6,6 +6,7 @@ import { ApiError } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { PasswordInput } from "@/components/password-input"
 import { useSetupStatus } from "@/hooks/use-setup-status"
 import { useMe } from "@/hooks/use-me"
 import { goTo } from "@/lib/navigation"
@@ -89,13 +90,12 @@ export function LoginPage() {
           </Field>
           <Field data-invalid={invalidCredentials || undefined}>
             <FieldLabel htmlFor="password">{t("login.password")}</FieldLabel>
-            <Input
+            <PasswordInput
               id="password"
               ref={passwordRef}
-              type="password"
               autoComplete="current-password"
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              onValueChange={setPassword}
               aria-invalid={invalidCredentials || undefined}
               required
             />
