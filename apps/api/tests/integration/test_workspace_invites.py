@@ -147,6 +147,26 @@ def test_invite_resend_and_worker_states(client, monkeypatch):
     assert len(sent) == 3
 
 
+def test_worker_sets_invitation_expiry_seven_days_after_sending(client, monkeypatch):
+    _, workspace_id = _setup(client)
+    sent_at = utcnow()
+    monkeypatch.setattr(invite_email, "utcnow", lambda: sent_at)
+    monkeypatch.setattr(invite_email, "send_email", lambda *args: None)
+    response = client.post(
+        "/api/v1/workspaces/example/members",
+        json={"email": "new@example.com"},
+    )
+    assert response.status_code == 201
+    user_id = UUID(response.json()["user_id"])
+
+    with SessionLocal() as session:
+        assert process_once(session) == 1
+
+    with SessionLocal() as session:
+        invitation = session.get(Invitation, (user_id, workspace_id))
+        assert invitation.expires_at - sent_at == timedelta(days=7)
+
+
 def test_resend_invite_requires_member_read_before_member_lookup(client, clean_mailpit):
     _, workspace_id = _setup(client)
     with SessionLocal() as session:

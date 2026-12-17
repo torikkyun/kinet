@@ -12,6 +12,7 @@ from src.core.security import generate_token, hash_password, hash_token, verify_
 from src.core.time import utcnow
 from src.main import app
 from src.modules.audit.models import AuditLog
+from src.modules.identity import service as identity_service
 from src.modules.identity.models import AppUser, UserSession
 from src.modules.instance.models import SmtpSettings
 from src.modules.workspaces.models import (
@@ -306,3 +307,81 @@ def test_one_activation_token_cannot_be_used_by_two_requests():
             ).all()
             assert user.status == "active"
             assert len(audits) == 1
+
+
+def test_activation_racing_disable_never_leaves_an_active_session(client, monkeypatch):
+    admin_id = _create_admin(client)
+    admin_token = client.cookies.get("kinet_session")
+    original_lock_user = identity_service._lock_user
+
+    for attempt in range(20):
+        token = generate_token()
+        user_id, _ = _add_invitation(
+            admin_id,
+            email=f"activation-disable-{attempt}@example.com",
+            slug=f"activation-disable-{attempt}",
+            token=token,
+        )
+        user_locked = threading.Event()
+        resume_activation = threading.Event()
+        disable_started = threading.Event()
+        disable_done = threading.Event()
+        statuses = {}
+        first_lock = True
+        lock_guard = threading.Lock()
+
+        def pause_after_user_lock(session, locked_user_id):
+            nonlocal first_lock
+            user = original_lock_user(session, locked_user_id)
+            with lock_guard:
+                pause = locked_user_id == user_id and first_lock
+                if pause:
+                    first_lock = False
+            if pause:
+                user_locked.set()
+                assert resume_activation.wait(timeout=10)
+            return user
+
+        def activate():
+            with TestClient(
+                app, headers=_ORIGIN, base_url="https://testserver"
+            ) as activation_client:
+                statuses["activate"] = _activate(activation_client, token).status_code
+
+        def disable():
+            with TestClient(
+                app, headers=_ORIGIN, base_url="https://testserver"
+            ) as disable_client:
+                disable_client.cookies.set("kinet_session", admin_token)
+                disable_started.set()
+                response = disable_client.patch(
+                    f"/api/v1/users/{user_id}", json={"disabled": True}
+                )
+                statuses["disable"] = response.status_code
+                disable_done.set()
+
+        monkeypatch.setattr(identity_service, "_lock_user", pause_after_user_lock)
+        activation_thread = threading.Thread(target=activate)
+        disable_thread = threading.Thread(target=disable)
+        activation_thread.start()
+        assert user_locked.wait(timeout=10)
+        disable_thread.start()
+        assert disable_started.wait(timeout=10)
+        disable_finished_before_activation = disable_done.wait(timeout=0.1)
+        resume_activation.set()
+        activation_thread.join(timeout=10)
+        disable_thread.join(timeout=10)
+
+        assert not activation_thread.is_alive()
+        assert not disable_thread.is_alive()
+        assert not disable_finished_before_activation
+        assert statuses == {"activate": 200, "disable": 200}
+        with SessionLocal() as session:
+            user = session.get(AppUser, user_id)
+            live_session = session.scalar(
+                select(UserSession.id).where(
+                    UserSession.user_id == user_id,
+                    UserSession.expires_at > utcnow(),
+                )
+            )
+            assert not (user.status == "active" and live_session is not None)

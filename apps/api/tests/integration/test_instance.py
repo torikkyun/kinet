@@ -1,6 +1,7 @@
 import json
 import urllib.request
 from datetime import UTC, datetime, timedelta
+from unittest.mock import MagicMock, Mock
 from uuid import uuid7
 
 from fastapi.testclient import TestClient
@@ -14,6 +15,7 @@ from src.core.time import utcnow
 from src.main import app
 from src.modules.audit.models import AuditLog
 from src.modules.identity.models import AppUser, UserSession
+from src.modules.instance import email as instance_email
 from src.modules.instance.models import SmtpSettings
 from src.modules.instance.service import send_email, smtp_is_configured
 from src.modules.outbox.models import Outbox
@@ -234,6 +236,25 @@ def test_smtp_test_sends_to_mailpit_and_reports_connection_failure(
     assert failed.json()["error"]["params"]["message"]
     assert "smtp-failure-secret" not in failed.text
     assert "smtp-failure-secret" not in caplog.text
+
+
+def test_smtp_client_uses_ten_second_timeout(monkeypatch):
+    smtp_client = MagicMock()
+    smtp_client.__enter__.return_value = smtp_client
+    smtp_client.send_message.return_value = None
+    smtp_factory = Mock(return_value=smtp_client)
+    monkeypatch.setattr(instance_email.smtplib, "SMTP", smtp_factory)
+    settings = SmtpSettings(
+        host="smtp.example.com",
+        port=25,
+        from_address="sender@example.com",
+        from_name="Sender",
+        use_tls=False,
+    )
+
+    instance_email.send_smtp(settings, "recipient@example.com", "Subject", "Body")
+
+    smtp_factory.assert_called_once_with("smtp.example.com", 25, timeout=10)
 
 
 def test_failed_email_list_resolves_recipient_and_retry_resets_job(client):

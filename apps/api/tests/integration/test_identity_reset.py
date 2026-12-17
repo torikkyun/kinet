@@ -266,6 +266,59 @@ def test_worker_sends_only_one_reset_email_within_five_minutes(client, monkeypat
     assert len(sent) == 1
 
 
+def test_reset_token_ttl_is_exactly_one_hour_after_worker_send(client, monkeypatch):
+    _create_user("active@example.com")
+    assert (
+        client.post(
+            "/api/v1/auth/forgot-password",
+            json={"email": "active@example.com"},
+        ).status_code
+        == 204
+    )
+    sent_at = utcnow()
+    monkeypatch.setattr(identity_email, "utcnow", lambda: sent_at)
+    monkeypatch.setattr(identity_email, "send_email", lambda *args: None)
+
+    with SessionLocal() as session:
+        assert process_once(session, now=sent_at + timedelta(seconds=1)) == 1
+
+    reset = _rows(PasswordResetToken)[0]
+    assert reset.expires_at - reset.created_at == timedelta(hours=1)
+
+
+def test_reset_cooldown_allows_a_new_email_after_five_minutes(client, monkeypatch):
+    _create_user("active@example.com")
+    sent = []
+    now = [utcnow()]
+    monkeypatch.setattr(identity_email, "utcnow", lambda: now[0])
+    monkeypatch.setattr(identity_email, "send_email", lambda *args: sent.append(args))
+
+    assert (
+        client.post(
+            "/api/v1/auth/forgot-password",
+            json={"email": "active@example.com"},
+        ).status_code
+        == 204
+    )
+    now[0] = utcnow()
+    with SessionLocal() as session:
+        assert process_once(session, now=now[0] + timedelta(seconds=1)) == 1
+
+    now[0] += timedelta(minutes=5, seconds=1)
+    assert (
+        client.post(
+            "/api/v1/auth/forgot-password",
+            json={"email": "active@example.com"},
+        ).status_code
+        == 204
+    )
+    with SessionLocal() as session:
+        assert process_once(session, now=now[0]) == 1
+
+    assert len(sent) == 2
+    assert len(_rows(PasswordResetToken)) == 2
+
+
 def test_reset_job_older_than_one_hour_is_dropped(client):
     _create_user("active@example.com")
     with SessionLocal() as session:
