@@ -52,6 +52,23 @@ export function isLocalDate(value: unknown): value is string {
   return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
 }
 
+export type AuditDatePreset = "today" | "last7Days" | "last30Days"
+
+export function auditDatePresetRange(
+  preset: AuditDatePreset,
+  now = new Date(),
+): Pick<AuditSearch, "from" | "to"> {
+  const to = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const from = new Date(to)
+  if (preset === "last7Days") from.setDate(from.getDate() - 6)
+  if (preset === "last30Days") from.setDate(from.getDate() - 29)
+  return { from: localDateValue(from), to: localDateValue(to) }
+}
+
+export function localDateValue(value: Date): string {
+  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`
+}
+
 export function validateAuditSearch(
   search: Record<string, unknown>,
 ): AuditSearch {

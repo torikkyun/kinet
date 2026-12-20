@@ -18,7 +18,11 @@ vi.mock("sonner", () => ({
 import type { AuditLog, AuditLogList } from "@/api/endpoints/audit"
 import { AuditLogView } from "@/features/audit/audit-page"
 import type { AuditDataSource } from "@/features/audit/hooks/use-audit"
-import type { AuditSearch } from "@/features/audit/audit-utils"
+import {
+  auditDatePresetRange,
+  auditFiltersFromSearch,
+  type AuditSearch,
+} from "@/features/audit/audit-utils"
 import { i18n } from "@/lib/i18n"
 
 afterEach(cleanup)
@@ -273,5 +277,35 @@ describe("AuditLogView filtering", () => {
     render(<AuditHarness source={source} />, { wrapper: createWrapper })
 
     expect((await screen.findByRole("status")).textContent).toBe("All records shown.")
+  })
+
+  it("applies each date preset to the audit API filters", async () => {
+    const source: AuditDataSource = {
+      listLogs: vi.fn(async () => ({ items: [record], names: {}, next_cursor: null })),
+      listActors: async () => [],
+    }
+    const now = new Date()
+    const presets = [
+      ["today", "Today"],
+      ["last7Days", "Last 7 days"],
+      ["last30Days", "Last 30 days"],
+    ] as const
+
+    render(<AuditHarness source={source} />, { wrapper: createWrapper })
+    const dateTrigger = await screen.findByLabelText("Date range", { selector: "button" })
+
+    for (const [preset, label] of presets) {
+      if (dateTrigger.getAttribute("aria-expanded") !== "true") {
+        fireEvent.click(dateTrigger)
+      }
+      fireEvent.click(await screen.findByRole("button", { name: label }))
+
+      await waitFor(() => {
+        expect(source.listLogs).toHaveBeenLastCalledWith(
+          auditFiltersFromSearch(auditDatePresetRange(preset, now)),
+          null,
+        )
+      })
+    }
   })
 })

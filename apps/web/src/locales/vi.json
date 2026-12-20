@@ -268,6 +268,8 @@
     "dateRange": "Khoảng ngày",
     "allDates": "Tất cả",
     "today": "Hôm nay",
+    "last7Days": "7 ngày qua",
+    "last30Days": "30 ngày qua",
     "yesterday": "Hôm qua",
     "clearDate": "Xóa ngày",
     "requestId": "Request ID",

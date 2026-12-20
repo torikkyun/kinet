@@ -49,6 +49,7 @@ import { useAuditActors, useAuditLogs, type AuditDataSource } from "./hooks/use-
 import {
   AUDIT_RESOURCE_TYPES,
   auditDiffChanges,
+  auditDatePresetRange,
   auditFiltersFromSearch,
   formatAuditDate,
   auditGrantDetails,
@@ -57,6 +58,7 @@ import {
   auditWorkspaceFromScope,
   displayAuditValue,
   groupAuditRequests,
+  localDateValue,
   mergeAuditPages,
   shortAuditId,
   type AuditSearch,
@@ -109,10 +111,6 @@ function localDate(value?: string): Date | undefined {
   if (!value) return undefined
   const [year, month, day] = value.split("-").map(Number)
   return new Date(year, month - 1, day)
-}
-
-function dateValue(value: Date): string {
-  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`
 }
 
 function auditFieldLabel(
@@ -294,6 +292,10 @@ function AuditDateFilter({
       dateLabel += ` – ${formatAuditDate(search.to, language)}`
     }
   }
+  const presets = (["today", "last7Days", "last30Days"] as const).map((preset) => ({
+    preset,
+    range: auditDatePresetRange(preset),
+  }))
 
   return (
     <Field>
@@ -304,6 +306,18 @@ function AuditDateFilter({
           <ChevronDownIcon data-icon="inline-end" />
         </PopoverTrigger>
         <PopoverContent align="start" className="w-auto p-0" aria-label={t("audit.dateRange")}>
+          <div className="flex flex-wrap gap-2 p-2 pb-0">
+            {presets.map(({ preset, range }) => (
+              <Button
+                key={preset}
+                variant={search.from === range.from && search.to === range.to ? "secondary" : "outline"}
+                size="sm"
+                onClick={() => updateSearch(range)}
+              >
+                {t(`audit.${preset}`)}
+              </Button>
+            ))}
+          </div>
           <Calendar
             mode="range"
             locale={locale}
@@ -311,8 +325,8 @@ function AuditDateFilter({
             defaultMonth={from ?? new Date()}
             disabled={{ after: new Date() }}
             onSelect={(range) => updateSearch({
-              from: range?.from ? dateValue(range.from) : undefined,
-              to: range?.to ? dateValue(range.to) : undefined,
+              from: range?.from ? localDateValue(range.from) : undefined,
+              to: range?.to ? localDateValue(range.to) : undefined,
             })}
           />
           <div className="flex justify-end p-2 pt-0">

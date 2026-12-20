@@ -10,6 +10,7 @@ import enTranslations from "@/locales/en.json"
 import viTranslations from "@/locales/vi.json"
 import {
   auditDiffChanges,
+  auditDatePresetRange,
   auditFiltersFromSearch,
   auditGrantDetails,
   auditScopeChange,
@@ -271,6 +272,23 @@ describe("audit timestamps", () => {
 })
 
 describe("audit URL filters", () => {
+  it("calculates date presets using local calendar dates", () => {
+    const now = new Date(2026, 11, 20, 15, 30)
+
+    expect(auditDatePresetRange("today", now)).toEqual({
+      from: "2026-12-20",
+      to: "2026-12-20",
+    })
+    expect(auditDatePresetRange("last7Days", now)).toEqual({
+      from: "2026-12-14",
+      to: "2026-12-20",
+    })
+    expect(auditDatePresetRange("last30Days", now)).toEqual({
+      from: "2026-11-21",
+      to: "2026-12-20",
+    })
+  })
+
   it("accepts only schema enum values and valid actor/date filters", () => {
     expect(validateAuditSearch({
       actor_type: "system",
