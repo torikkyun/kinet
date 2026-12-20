@@ -156,6 +156,123 @@
     "creating": "Creating…",
     "cancel": "Cancel"
   },
+  "audit": {
+    "workspaceDescription": "Changes in {{workspace}}. Times use your browser's time zone.",
+    "actor": "Actor",
+    "actorTypes": {
+      "user": "User",
+      "system": "System",
+      "agent": "Agent"
+    },
+    "system": "System",
+    "allActors": "All",
+    "resourceType": "Resource type",
+    "allResourceTypes": "All",
+    "resourceTypes": {
+      "user": "Account",
+      "workspace": "Workspace",
+      "project": "Project",
+      "role": "Role",
+      "role_grant": "Role grant",
+      "workspace_membership": "Workspace member",
+      "project_membership": "Project role",
+      "instance_settings": "Instance settings",
+      "smtp_settings": "SMTP settings",
+      "email_template": "Email template"
+    },
+    "actions": {
+      "workspace": {
+        "create": "Create workspace",
+        "update": "Update workspace"
+      },
+      "project": {
+        "create": "Create project",
+        "update": "Update project",
+        "archive": "Archive project",
+        "unarchive": "Unarchive project"
+      },
+      "role": {
+        "create": "Create role",
+        "update": "Update role",
+        "delete": "Delete role"
+      },
+      "role_grant": {
+        "create": "Grant permission",
+        "update": "Change permission",
+        "delete": "Revoke permission"
+      },
+      "workspace_membership": {
+        "create": "Add member",
+        "invite": "Invite member",
+        "invite_resend": "Resend invitation",
+        "update": "Change workspace role",
+        "delete": "Revoke membership"
+      },
+      "project_membership": {
+        "create": "Set project role",
+        "update": "Change project role",
+        "delete": "Remove project role"
+      },
+      "user": {
+        "create": "Create account",
+        "register": "Register first Godmode account",
+        "update": "Update account",
+        "activate": "Activate account",
+        "login": "Sign in",
+        "login_failed": "Failed sign-in",
+        "logout": "Sign out",
+        "password_change": "Change password",
+        "password_reset": "Reset password",
+        "user_disable": "Disable account",
+        "user_enable": "Enable account",
+        "godmode_grant": "Grant Godmode",
+        "godmode_revoke": "Revoke Godmode"
+      },
+      "instance_settings": {
+        "update": "Update instance settings"
+      },
+      "smtp_settings": {
+        "update": "Update SMTP settings"
+      },
+      "email_template": {
+        "update": "Update email template"
+      }
+    },
+    "project": "Project",
+    "allProjects": "All",
+    "dateRange": "Date range",
+    "allDates": "Any time",
+    "clearDate": "Clear date",
+    "requestId": "Request ID",
+    "requestPlaceholder": "Paste and press Enter",
+    "activeFilters": "Active filters",
+    "removeFilter": "Remove {{filter}} filter",
+    "clearFilters": "Clear all filters",
+    "noMatchesTitle": "No matching records",
+    "noMatchesDescription": "Remove a filter or choose a wider date range.",
+    "emptyTitle": "No changes yet",
+    "emptyDescription": "Recorded changes will appear here.",
+    "newestFirst": "Newest first, oldest as you go down",
+    "changesTogether": "{{count}} changes together",
+    "oneSave": "One save at {{time}}, no before/after order.",
+    "openRecord": "View details: {{action}} {{target}}",
+    "loadMore": "Load more",
+    "loadingMore": "Loading…",
+    "changes": "Changes",
+    "source": "Source",
+    "field": "Field",
+    "before": "Before",
+    "after": "After",
+    "beforeDelete": "Value before deletion",
+    "value": "Value",
+    "noDiff": "No data changes are available for this event. Sensitive data remains as returned by the API.",
+    "time": "Time",
+    "location": "Location",
+    "instance": "Instance level",
+    "ip": "IP",
+    "userAgent": "Browser",
+    "notAvailable": "Not available"
+  },
   "projectSettings": {
     "title": "Project settings",
     "description": "Project key: {{key}}",

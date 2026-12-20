@@ -1,0 +1,189 @@
+import type {
+  AuditActorType,
+  AuditLog,
+  AuditLogFilters,
+  AuditLogList,
+  AuditResourceType,
+} from "@/api/endpoints/audit"
+
+export const AUDIT_RESOURCE_TYPES = [
+  "user",
+  "workspace",
+  "project",
+  "role",
+  "role_grant",
+  "workspace_membership",
+  "project_membership",
+  "instance_settings",
+  "smtp_settings",
+  "email_template",
+] as const satisfies readonly AuditResourceType[]
+
+export type AuditSearch = {
+  actor_id?: string
+  actor_type?: AuditActorType
+  resource_type?: AuditResourceType
+  project?: string
+  from?: string
+  to?: string
+  request_id?: string
+}
+
+const ACTOR_TYPES: readonly AuditActorType[] = ["user", "system", "agent"]
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+
+function isAuditResourceType(value: unknown): value is AuditResourceType {
+  return typeof value === "string" && AUDIT_RESOURCE_TYPES.some((type) => type === value)
+}
+
+function isActorType(value: unknown): value is AuditActorType {
+  return typeof value === "string" && ACTOR_TYPES.some((type) => type === value)
+}
+
+export function isLocalDate(value: unknown): value is string {
+  if (typeof value !== "string" || !DATE_PATTERN.test(value)) return false
+  const [year, month, day] = value.split("-").map(Number)
+  const date = new Date(year, month - 1, day)
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+}
+
+export function validateAuditSearch(
+  search: Record<string, unknown>,
+): AuditSearch {
+  const actorType = isActorType(search.actor_type) ? search.actor_type : undefined
+  const actorId =
+    typeof search.actor_id === "string" && UUID_PATTERN.test(search.actor_id)
+      ? search.actor_id
+      : undefined
+  return {
+    actor_type: actorType && (actorType !== "user" || actorId) ? actorType : undefined,
+    actor_id: actorType === "system" ? undefined : actorId,
+    resource_type: isAuditResourceType(search.resource_type)
+      ? search.resource_type
+      : undefined,
+    project:
+      typeof search.project === "string" && search.project.length > 0
+        ? search.project
+        : undefined,
+    from: isLocalDate(search.from) ? search.from : undefined,
+    to: isLocalDate(search.to) ? search.to : undefined,
+    request_id:
+      typeof search.request_id === "string" && search.request_id.trim()
+        ? search.request_id.trim()
+        : undefined,
+  }
+}
+
+function localDayStart(value: string): Date {
+  const [year, month, day] = value.split("-").map(Number)
+  return new Date(year, month - 1, day)
+}
+
+export function localDayBounds(
+  from?: string,
+  to?: string,
+): Pick<AuditLogFilters, "occurred_from" | "occurred_to"> {
+  const bounds: Pick<AuditLogFilters, "occurred_from" | "occurred_to"> = {}
+  if (from && isLocalDate(from)) {
+    bounds.occurred_from = localDayStart(from).toISOString()
+  }
+  if (to && isLocalDate(to)) {
+    const nextDay = localDayStart(to)
+    nextDay.setDate(nextDay.getDate() + 1)
+    bounds.occurred_to = new Date(nextDay.getTime() - 1)
+      .toISOString()
+      .replace(/\.999Z$/, ".999999Z")
+  }
+  return bounds
+}
+
+export function auditFiltersFromSearch(search: AuditSearch): AuditLogFilters {
+  const bounds = localDayBounds(search.from, search.to)
+  return {
+    ...(search.actor_type ? { actor_type: search.actor_type } : {}),
+    ...(search.actor_id ? { actor_id: search.actor_id } : {}),
+    ...(search.resource_type ? { resource_type: search.resource_type } : {}),
+    ...(search.project ? { project: search.project } : {}),
+    ...bounds,
+    ...(search.request_id ? { request_id: search.request_id } : {}),
+  }
+}
+
+export type AuditRequestGroup = {
+  key: string
+  records: AuditLog[]
+  requestCount: number
+}
+
+export function groupAuditRequests(records: AuditLog[]): AuditRequestGroup[] {
+  const groups = new Map<string, AuditRequestGroup>()
+  for (const record of records) {
+    const key = record.request_id ?? record.id
+    const group = groups.get(key)
+    if (group) {
+      group.records.push(record)
+    } else {
+      groups.set(key, {
+        key,
+        records: [record],
+        requestCount: record.request_id ? record.request_count : 1,
+      })
+    }
+  }
+  return [...groups.values()]
+}
+
+export function mergeAuditPages(pages: AuditLogList[]): {
+  items: AuditLog[]
+  names: Record<string, string>
+} {
+  const names: Record<string, string> = {}
+  for (const page of pages) Object.assign(names, page.names)
+  return { items: pages.flatMap((page) => page.items), names }
+}
+
+export type AuditDiffChange = { before: unknown; after: unknown }
+
+export function auditDiffChanges(record: AuditLog): [string, AuditDiffChange][] {
+  return Object.entries(record.changes).flatMap(([field, value]) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return []
+    if (!("before" in value) || !("after" in value)) return []
+    return [[field, { before: value.before, after: value.after }]]
+  })
+}
+
+export function resolveAuditNames(
+  value: unknown,
+  names: Record<string, string>,
+): unknown {
+  if (typeof value === "string") {
+    return names[value] ?? (UUID_PATTERN.test(value) ? shortAuditId(value) : value)
+  }
+  if (Array.isArray(value)) return value.map((item) => resolveAuditNames(item, names))
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        resolveAuditNames(item, names),
+      ]),
+    )
+  }
+  return value
+}
+
+export function shortAuditId(value: string): string {
+  return value.length > 16 ? `${value.slice(0, 8)}…${value.slice(-4)}` : value
+}
+
+export function auditTargetName(
+  record: AuditLog,
+  names: Record<string, string>,
+): string | undefined {
+  const resourceId =
+    record.resource_type === "role_grant"
+      ? record.resource_id?.split(":", 1)[0]
+      : record.resource_id
+  if (!resourceId) return undefined
+  return names[resourceId] ?? shortAuditId(resourceId)
+}

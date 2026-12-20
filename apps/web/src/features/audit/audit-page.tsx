@@ -1,0 +1,737 @@
+import { useEffect, useMemo, useRef, useState } from "react"
+import { useNavigate, useSearch } from "@tanstack/react-router"
+import {
+  ArrowDownIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  XIcon,
+} from "lucide-react"
+import { enUS, vi } from "react-day-picker/locale"
+import { useTranslation } from "react-i18next"
+
+import { ApiError } from "@/api/client"
+import {
+  listWorkspaceAuditActors,
+  listWorkspaceAuditLogs,
+  type AuditActor,
+  type AuditLog,
+  type AuditLogFilters,
+} from "@/api/endpoints/audit"
+import { ErrorAlert } from "@/components/error-alert"
+import { NotFound } from "@/components/not-found"
+import { PageHeader } from "@/components/page-header"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Calendar } from "@/components/ui/calendar"
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import { Field, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
+import { useProjects } from "@/hooks/use-projects"
+
+import { useAuditActors, useAuditLogs, type AuditDataSource } from "./hooks/use-audit"
+import {
+  AUDIT_RESOURCE_TYPES,
+  auditDiffChanges,
+  auditFiltersFromSearch,
+  auditTargetName,
+  groupAuditRequests,
+  mergeAuditPages,
+  resolveAuditNames,
+  shortAuditId,
+  type AuditSearch,
+} from "./audit-utils"
+
+function actorKey(actor: AuditActor): string {
+  return `${actor.actor_type}:${actor.actor_id ?? ""}`
+}
+
+function actorOptionName(
+  actor: AuditActor,
+  t: ReturnType<typeof useTranslation>["t"],
+): string {
+  if (actor.actor_type === "system") return t("audit.system")
+  return actor.name || (actor.actor_id
+    ? shortAuditId(actor.actor_id)
+    : t(`audit.actorTypes.${actor.actor_type}`))
+}
+
+function actorName(
+  record: AuditLog,
+  names: Record<string, string>,
+  t: ReturnType<typeof useTranslation>["t"],
+): string {
+  if (record.actor_type === "system") return t("audit.system")
+  if (record.actor_id) {
+    return names[record.actor_id] ?? shortAuditId(record.actor_id)
+  }
+  return t(`audit.actorTypes.${record.actor_type}`)
+}
+
+function localDate(value?: string): Date | undefined {
+  if (!value) return undefined
+  const [year, month, day] = value.split("-").map(Number)
+  return new Date(year, month - 1, day)
+}
+
+function dateValue(value: Date): string {
+  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`
+}
+
+function displayValue(value: unknown, names: Record<string, string>): string {
+  const resolved = resolveAuditNames(value, names)
+  if (resolved === null) return "null"
+  if (resolved === undefined) return ""
+  if (typeof resolved === "string") return resolved
+  if (typeof resolved === "number" || typeof resolved === "boolean") {
+    return String(resolved)
+  }
+  return JSON.stringify(resolved, null, 2)
+}
+
+function AuditDiff({
+  record,
+  names,
+  t,
+}: {
+  record: AuditLog
+  names: Record<string, string>
+  t: ReturnType<typeof useTranslation>["t"]
+}) {
+  const changes = auditDiffChanges(record)
+  const created = record.action === "create" || record.action === "register"
+  const deleted = record.action === "delete"
+  if (changes.length === 0) {
+    return <p className="text-sm text-muted-foreground">{t("audit.noDiff")}</p>
+  }
+  return (
+    <Table className="table-fixed">
+      <TableHeader>
+        <TableRow>
+          <TableHead className="w-32">{t("audit.field")}</TableHead>
+          {!created && <TableHead>{deleted ? t("audit.beforeDelete") : t("audit.before")}</TableHead>}
+          {!deleted && <TableHead>{created ? t("audit.value") : t("audit.after")}</TableHead>}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {changes.map(([field, change]) => (
+          <TableRow key={field}>
+            <TableHead scope="row" className="h-auto break-words py-2 align-top whitespace-normal">
+              {field}
+            </TableHead>
+            {!created && (
+              <TableCell className="max-w-0 break-words py-2 align-top whitespace-pre-wrap">
+                {displayValue(change.before, names)}
+              </TableCell>
+            )}
+            {!deleted && (
+              <TableCell className="max-w-0 break-words py-2 align-top whitespace-pre-wrap">
+                {displayValue(change.after, names)}
+              </TableCell>
+            )}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  )
+}
+
+function AuditDateFilter({
+  search,
+  updateSearch,
+  t,
+  language,
+}: {
+  search: AuditSearch
+  updateSearch: (patch: Partial<AuditSearch>) => void
+  t: ReturnType<typeof useTranslation>["t"]
+  language: string
+}) {
+  const from = localDate(search.from)
+  const to = localDate(search.to)
+  const locale = language.startsWith("vi") ? vi : enUS
+  let dateLabel = t("audit.allDates")
+  if (from) {
+    dateLabel = new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(from)
+    if (to) {
+      dateLabel += ` – ${new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(to)}`
+    }
+  }
+
+  return (
+    <Field>
+      <FieldLabel htmlFor="audit-date">{t("audit.dateRange")}</FieldLabel>
+      <Popover>
+        <PopoverTrigger render={<Button id="audit-date" variant="outline" className="justify-between font-normal" />}>
+          <span className="truncate">{dateLabel}</span>
+          <ChevronDownIcon data-icon="inline-end" />
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-auto p-0" aria-label={t("audit.dateRange")}>
+          <Calendar
+            mode="range"
+            locale={locale}
+            selected={from ? { from, to } : undefined}
+            defaultMonth={from ?? new Date()}
+            onSelect={(range) => updateSearch({
+              from: range?.from ? dateValue(range.from) : undefined,
+              to: range?.to ? dateValue(range.to) : undefined,
+            })}
+          />
+          <div className="flex justify-end p-2 pt-0">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => updateSearch({ from: undefined, to: undefined })}
+            >
+              {t("audit.clearDate")}
+            </Button>
+          </div>
+        </PopoverContent>
+      </Popover>
+    </Field>
+  )
+}
+
+function AuditFilters({
+  search,
+  actors,
+  projects,
+  updateSearch,
+  t,
+  language,
+}: {
+  search: AuditSearch
+  actors: AuditActor[]
+  projects: { id: string; key: string; name: string }[]
+  updateSearch: (patch: Partial<AuditSearch>) => void
+  t: ReturnType<typeof useTranslation>["t"]
+  language: string
+}) {
+  const actorSelected = actors.find((actor) =>
+    !actor.actor_id
+      ? search.actor_type === actor.actor_type
+      : search.actor_type === actor.actor_type && search.actor_id === actor.actor_id,
+  )
+  const projectSelected = projects.find((project) => project.key === search.project)
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <Field>
+        <FieldLabel htmlFor="audit-actor">{t("audit.actor")}</FieldLabel>
+        <Select
+          value={actorSelected ? actorKey(actorSelected) : "all"}
+          onValueChange={(value) => {
+            const selected = actors.find((actor) => actorKey(actor) === value)
+            updateSearch(selected
+              ? { actor_type: selected.actor_type, actor_id: selected.actor_id ?? undefined }
+              : { actor_type: undefined, actor_id: undefined })
+          }}
+        >
+          <SelectTrigger id="audit-actor">
+            <SelectValue>
+              {actorSelected ? actorOptionName(actorSelected, t) : t("audit.allActors")}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem value="all">{t("audit.allActors")}</SelectItem>
+              {actors.map((actor) => (
+                <SelectItem key={actorKey(actor)} value={actorKey(actor)}>
+                  {actorOptionName(actor, t)}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="audit-resource">{t("audit.resourceType")}</FieldLabel>
+        <Select
+          value={search.resource_type ?? "all"}
+          onValueChange={(value) => {
+            const resourceType = AUDIT_RESOURCE_TYPES.find((type) => type === value)
+            updateSearch({ resource_type: resourceType })
+          }}
+        >
+          <SelectTrigger id="audit-resource">
+            <SelectValue>
+              {search.resource_type
+                ? t(`audit.resourceTypes.${search.resource_type}`)
+                : t("audit.allResourceTypes")}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem value="all">{t("audit.allResourceTypes")}</SelectItem>
+              {AUDIT_RESOURCE_TYPES.map((type) => (
+                <SelectItem key={type} value={type}>{t(`audit.resourceTypes.${type}`)}</SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="audit-project">{t("audit.project")}</FieldLabel>
+        <Select
+          value={search.project ?? "all"}
+          onValueChange={(value) => updateSearch({ project: !value || value === "all" ? undefined : value })}
+        >
+          <SelectTrigger id="audit-project">
+            <SelectValue>
+              {projectSelected
+                ? `${projectSelected.key} · ${projectSelected.name}`
+                : search.project ?? t("audit.allProjects")}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem value="all">{t("audit.allProjects")}</SelectItem>
+              {projects.map((project) => (
+                <SelectItem key={project.id} value={project.key}>
+                  {project.key} · {project.name}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </Field>
+      <AuditDateFilter
+        search={search}
+        updateSearch={updateSearch}
+        t={t}
+        language={language}
+      />
+      <Field>
+        <FieldLabel htmlFor="audit-request">{t("audit.requestId")}</FieldLabel>
+        <Input
+          id="audit-request"
+          defaultValue={search.request_id}
+          key={search.request_id ?? ""}
+          placeholder={t("audit.requestPlaceholder")}
+          onBlur={(event) => {
+            const value = event.currentTarget.value.trim()
+            if (value !== (search.request_id ?? "")) {
+              updateSearch({ request_id: value || undefined })
+            }
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              const value = event.currentTarget.value.trim()
+              updateSearch({ request_id: value || undefined })
+            }
+          }}
+        />
+      </Field>
+    </div>
+  )
+}
+
+export function AuditLogView({
+  scopeKey,
+  description,
+  projects = [],
+  source,
+  search,
+  updateSearch,
+  clearFilters,
+}: {
+  scopeKey: string
+  description: string
+  projects?: { id: string; key: string; name: string }[]
+  source: AuditDataSource
+  search: AuditSearch
+  updateSearch: (patch: Partial<AuditSearch>) => void
+  clearFilters: () => void
+}) {
+  const { t, i18n } = useTranslation()
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
+  const [opened, setOpened] = useState<AuditLog | null>(null)
+  const [filterRevision, setFilterRevision] = useState(0)
+  const searchSignature = JSON.stringify(search)
+  const lastSearchSignature = useRef(searchSignature)
+  const filters = auditFiltersFromSearch(search)
+  const logs = useAuditLogs(scopeKey, filters, source, filterRevision)
+  const actors = useAuditActors(scopeKey, source)
+  const merged = useMemo(
+    () => mergeAuditPages(logs.data?.pages ?? []),
+    [logs.data?.pages],
+  )
+  const groups = useMemo(
+    () => groupAuditRequests(merged.items),
+    [merged.items],
+  )
+  const currentActorName = opened ? actorName(opened, merged.names, t) : ""
+  useEffect(() => {
+    if (lastSearchSignature.current !== searchSignature) {
+      lastSearchSignature.current = searchSignature
+      setFilterRevision((revision) => revision + 1)
+    }
+  }, [searchSignature])
+  const changeFilters = (patch: Partial<AuditSearch>) => {
+    const nextSearch = { ...search, ...patch }
+    lastSearchSignature.current = JSON.stringify(nextSearch)
+    setFilterRevision((revision) => revision + 1)
+    updateSearch(patch)
+  }
+  const clearAllFilters = () => {
+    lastSearchSignature.current = JSON.stringify({})
+    setFilterRevision((revision) => revision + 1)
+    clearFilters()
+  }
+  const activeFilters = Object.values(search).some(Boolean)
+  const actorError = actors.error
+  const logError = logs.error
+  const projectName = (record: AuditLog) => {
+    if (!record.project_id) return undefined
+    return projects.find((project) => project.id === record.project_id)?.name
+      ?? merged.names[record.project_id]
+      ?? shortAuditId(record.project_id)
+  }
+  const actionLabel = (record: AuditLog) =>
+    t(`audit.actions.${record.resource_type}.${record.action}`, { defaultValue: record.action })
+  const recordTitle = (record: AuditLog) => {
+    const target = auditTargetName(record, merged.names)
+    return target
+      ? `${t(`audit.resourceTypes.${record.resource_type}`, { defaultValue: record.resource_type })}: ${target}`
+      : t(`audit.resourceTypes.${record.resource_type}`, { defaultValue: record.resource_type })
+  }
+  const timeLabel = (record: AuditLog, withDate = false) =>
+    new Intl.DateTimeFormat(i18n.language, withDate
+      ? { dateStyle: "medium", timeStyle: "medium" }
+      : { hour: "2-digit", minute: "2-digit" }).format(new Date(record.occurred_at))
+  const onNext = () => {
+    if (!logs.isFetchingNextPage) void logs.fetchNextPage()
+  }
+  const toggleGroup = (key: string) => {
+    setExpanded((current) => {
+      const next = new Set(current)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
+  if (logs.isError && logError instanceof ApiError && logError.status === 404) {
+    return <NotFound />
+  }
+  if (actors.isError && actorError instanceof ApiError && actorError.status === 404) {
+    return <NotFound />
+  }
+  if (logs.isLoading || actors.isLoading) return <Skeleton className="h-72 w-full" />
+  if ((!logs.data && logs.isError) || actors.isError) {
+    const error = logs.isError ? logError : actorError
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <ErrorAlert error={error} />
+        <Button
+          variant="outline"
+          onClick={() => {
+            if (logs.isError) void logs.refetch()
+            if (actors.isError) void actors.refetch()
+          }}
+        >
+          {t("common.retry")}
+        </Button>
+      </div>
+    )
+  }
+  const actorItems = actors.data ?? []
+  const activeFilterChips: {
+    key: string
+    label: string
+    clear: Partial<AuditSearch>
+  }[] = []
+  if (search.actor_type) {
+    const selectedActor = actorItems.find((actor) =>
+      actor.actor_type === search.actor_type &&
+      (actor.actor_type === "system" || actor.actor_id === search.actor_id),
+    )
+    activeFilterChips.push({
+      key: "actor",
+      label: `${t("audit.actor")}: ${selectedActor?.name ?? t(`audit.actorTypes.${search.actor_type}`)}`,
+      clear: { actor_type: undefined, actor_id: undefined },
+    })
+  }
+  if (search.resource_type) {
+    activeFilterChips.push({
+      key: "resource_type",
+      label: `${t("audit.resourceType")}: ${t(`audit.resourceTypes.${search.resource_type}`)}`,
+      clear: { resource_type: undefined },
+    })
+  }
+  if (search.project) {
+    const selectedProject = projects.find((project) => project.key === search.project)
+    activeFilterChips.push({
+      key: "project",
+      label: `${t("audit.project")}: ${selectedProject?.key ?? search.project}`,
+      clear: { project: undefined },
+    })
+  }
+  if (search.from || search.to) {
+    const dates = [search.from, search.to].filter((date): date is string => Boolean(date))
+    activeFilterChips.push({
+      key: "date",
+      label: `${t("audit.dateRange")}: ${dates.join(" – ")}`,
+      clear: { from: undefined, to: undefined },
+    })
+  }
+  if (search.request_id) {
+    activeFilterChips.push({
+      key: "request_id",
+      label: `${t("audit.requestId")}: ${shortAuditId(search.request_id)}`,
+      clear: { request_id: undefined },
+    })
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col gap-6">
+      <PageHeader title={t("workspaceNav.audit")} description={description} />
+      <AuditFilters
+        search={search}
+        actors={actorItems}
+        projects={projects}
+        updateSearch={changeFilters}
+        t={t}
+        language={i18n.language}
+      />
+      {activeFilters && (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("audit.activeFilters")}>
+          {activeFilterChips.map((filter) => (
+            <Button
+              key={filter.key}
+              variant="secondary"
+              size="xs"
+              aria-label={t("audit.removeFilter", { filter: filter.label })}
+              onClick={() => changeFilters(filter.clear)}
+            >
+              {filter.label}
+              <XIcon data-icon="inline-end" />
+            </Button>
+          ))}
+          <Button variant="ghost" size="xs" onClick={clearAllFilters}>
+            {t("audit.clearFilters")}
+          </Button>
+        </div>
+      )}
+      {merged.items.length === 0 ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <ArrowDownIcon />
+            </EmptyMedia>
+            <EmptyTitle>{t(activeFilters ? "audit.noMatchesTitle" : "audit.emptyTitle")}</EmptyTitle>
+            <EmptyDescription>
+              {t(activeFilters ? "audit.noMatchesDescription" : "audit.emptyDescription")}
+            </EmptyDescription>
+          </EmptyHeader>
+          {activeFilters && (
+            <Button variant="outline" onClick={clearAllFilters}>{t("audit.clearFilters")}</Button>
+          )}
+        </Empty>
+      ) : (
+        <div className="flex min-w-0 flex-col gap-4">
+          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <ArrowDownIcon />
+            {t("audit.newestFirst")}
+          </p>
+          <ul className="flex min-w-0 flex-col" data-audit-list>
+            {groups.map((group) => {
+              const lead = group.records[0]
+              const isGroup = Boolean(lead.request_id && group.requestCount > 1)
+              const isExpanded = expanded.has(group.key)
+              return (
+                <li key={group.key} className="flex min-w-0 flex-col gap-2 border-b py-3 last:border-0">
+                  <div className="flex min-w-0 items-start gap-2">
+                    <Button
+                      variant="ghost"
+                      className="h-auto min-w-0 flex-1 justify-start whitespace-normal px-2 py-2 text-left"
+                      aria-label={t("audit.openRecord", { action: actionLabel(lead), target: recordTitle(lead) })}
+                      onClick={() => {
+                        if (isGroup) toggleGroup(group.key)
+                        else setOpened(lead)
+                      }}
+                    >
+                      <span className="grid min-w-0 gap-1 sm:w-full sm:grid-cols-[minmax(8rem,1fr)_minmax(8rem,1fr)_minmax(12rem,2fr)] sm:items-center">
+                        <span className="min-w-0 text-xs tabular-nums text-muted-foreground">{timeLabel(lead, true)}</span>
+                        <span className="min-w-0 truncate">{actorName(lead, merged.names, t)}</span>
+                        <span className="min-w-0 break-words">
+                          <span className="font-medium">{actionLabel(lead)}</span>
+                          <span className="text-muted-foreground"> · {recordTitle(lead)}</span>
+                          {projectName(lead) && <span className="text-muted-foreground"> · {projectName(lead)}</span>}
+                        </span>
+                      </span>
+                    </Button>
+                    {isGroup && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-expanded={isExpanded}
+                        onClick={() => toggleGroup(group.key)}
+                      >
+                        {t("audit.changesTogether", { count: group.requestCount })}
+                        <ChevronDownIcon data-icon="inline-end" />
+                      </Button>
+                    )}
+                    {!isGroup && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t("audit.openRecord", { action: actionLabel(lead), target: recordTitle(lead) })}
+                        onClick={() => setOpened(lead)}
+                      >
+                        <ChevronRightIcon />
+                      </Button>
+                    )}
+                  </div>
+                  {isGroup && isExpanded && (
+                    <div className="flex min-w-0 flex-col gap-2 rounded-lg bg-muted/50 p-3">
+                      <p className="text-sm text-muted-foreground">
+                        {t("audit.oneSave", { time: timeLabel(lead, true) })}
+                      </p>
+                      <ul className="flex min-w-0 flex-col gap-1">
+                        {group.records.map((record) => (
+                          <li key={record.id} className="flex min-w-0 items-start gap-2">
+                            <Button
+                              variant="ghost"
+                              className="h-auto min-w-0 flex-1 justify-start whitespace-normal px-2 py-1 text-left"
+                              onClick={() => setOpened(record)}
+                            >
+                              <span className="min-w-0 break-words">
+                                <span className="font-medium">{actionLabel(record)}</span>
+                                <span className="text-muted-foreground"> · {recordTitle(record)}</span>
+                              </span>
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+          {logs.isFetchNextPageError && (
+            <div className="flex flex-col items-start gap-3">
+              <ErrorAlert error={logError} />
+              <Button variant="outline" onClick={onNext}>{t("common.retry")}</Button>
+            </div>
+          )}
+          {logs.hasNextPage && (
+            <div className="flex justify-center">
+              <Button variant="outline" onClick={onNext} disabled={logs.isFetchingNextPage}>
+                {logs.isFetchingNextPage ? t("audit.loadingMore") : t("audit.loadMore")}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+      <Sheet open={!!opened} onOpenChange={(open) => !open && setOpened(null)}>
+        <SheetContent showCloseButton={false} className="data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
+          {opened && (
+            <>
+              <SheetHeader className="pr-12">
+                <SheetTitle>{actionLabel(opened)}</SheetTitle>
+                <SheetDescription className="break-words">{recordTitle(opened)}</SheetDescription>
+              </SheetHeader>
+              <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-4">
+                <section className="flex flex-col gap-3">
+                  <h3 className="font-medium">{t("audit.changes")}</h3>
+                  <AuditDiff record={opened} names={merged.names} t={t} />
+                </section>
+                <section className="flex flex-col gap-3">
+                  <h3 className="font-medium">{t("audit.source")}</h3>
+                  <dl className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-2 break-words">
+                    <dt className="text-muted-foreground">{t("audit.actor")}</dt>
+                    <dd className="min-w-0 break-words">{currentActorName}</dd>
+                    <dt className="text-muted-foreground">{t("audit.time")}</dt>
+                    <dd>{timeLabel(opened, true)}</dd>
+                    <dt className="text-muted-foreground">{t("audit.location")}</dt>
+                    <dd className="min-w-0 break-words">
+                      {opened.workspace_id
+                        ? merged.names[opened.workspace_id] ?? shortAuditId(opened.workspace_id)
+                        : t("audit.instance")}
+                      {projectName(opened) && ` · ${projectName(opened)}`}
+                    </dd>
+                    <dt className="text-muted-foreground">{t("audit.resourceType")}</dt>
+                    <dd><Badge variant="outline">{t(`audit.resourceTypes.${opened.resource_type}`, { defaultValue: opened.resource_type })}</Badge></dd>
+                    <dt className="text-muted-foreground">{t("audit.ip")}</dt>
+                    <dd>{opened.ip ?? t("audit.notAvailable")}</dd>
+                    <dt className="text-muted-foreground">{t("audit.userAgent")}</dt>
+                    <dd className="min-w-0 break-all text-xs">{opened.user_agent ?? t("audit.notAvailable")}</dd>
+                    <dt className="text-muted-foreground">{t("audit.requestId")}</dt>
+                    <dd className="min-w-0 break-all font-mono text-xs">{opened.request_id ?? t("audit.notAvailable")}</dd>
+                  </dl>
+                </section>
+              </div>
+            </>
+          )}
+          <SheetClose
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="absolute top-3 right-3"
+                aria-label={t("common.close")}
+              />
+            }
+          >
+            <XIcon />
+          </SheetClose>
+        </SheetContent>
+      </Sheet>
+    </div>
+  )
+}
+
+export function AuditPage() {
+  const { t } = useTranslation()
+  const { workspace } = useCurrentWorkspace()
+  const search = useSearch({ from: "/_app/w/$workspaceSlug/audit" })
+  const navigate = useNavigate({ from: "/w/$workspaceSlug/audit" })
+  const projectsQuery = useProjects(workspace?.slug ?? "", Boolean(workspace?.can.read_audit))
+  const source = useMemo<AuditDataSource>(() => ({
+    listLogs: (filters: AuditLogFilters, cursor: string | null) =>
+      listWorkspaceAuditLogs(workspace?.slug ?? "", filters, cursor),
+    listActors: () => listWorkspaceAuditActors(workspace?.slug ?? ""),
+  }), [workspace?.slug])
+  const updateSearch = (patch: Partial<AuditSearch>) => {
+    void navigate({
+      search: (previous) => ({ ...previous, ...patch }),
+      replace: true,
+    })
+  }
+  const clearFilters = () => {
+    void navigate({ search: {}, replace: true })
+  }
+
+  if (!workspace || !workspace.can.read_audit) return <NotFound />
+  if (projectsQuery.isError && projectsQuery.error instanceof ApiError && projectsQuery.error.status === 404) {
+    return <NotFound />
+  }
+  if (projectsQuery.isLoading) return <Skeleton className="h-72 w-full" />
+  if (projectsQuery.isError) {
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <ErrorAlert error={projectsQuery.error} />
+        <Button variant="outline" onClick={() => void projectsQuery.refetch()}>{t("common.retry")}</Button>
+      </div>
+    )
+  }
+  if (!projectsQuery.data) return <Skeleton className="h-72 w-full" />
+  const projects = projectsQuery.data.items.map(({ id, key, name }) => ({ id, key, name }))
+  return (
+    <AuditLogView
+      scopeKey={`workspace:${workspace.slug}`}
+      description={t("audit.workspaceDescription", { workspace: workspace.name })}
+      projects={projects}
+      source={source}
+      search={search}
+      updateSearch={updateSearch}
+      clearFilters={clearFilters}
+    />
+  )
+}
