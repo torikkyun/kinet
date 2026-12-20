@@ -12,6 +12,7 @@ import {
   TriangleAlertIcon,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
 
 import { ApiError } from "@/api/client"
 import { getApiFieldErrors } from "@/api/field-errors"
@@ -422,17 +423,20 @@ function RolesContent({
       if (dialog === "create") {
         const created = await createMutation.mutateAsync(values)
         setSelectedRoleId(created.id)
+        toast.success(t("roles.toast.created", { name: values.name }))
       } else if (dialog === "rename" && selectedRole) {
         await updateMutation.mutateAsync({
           roleId: selectedRole.id,
           input: values,
         })
+        toast.success(t("roles.toast.renamed", { name: values.name }))
       } else if (dialog === "clone" && selectedRole) {
         const created = await cloneMutation.mutateAsync({
           roleId: selectedRole.id,
           input: { name: values.name },
         })
         setSelectedRoleId(created.id)
+        toast.success(t("roles.toast.cloned", { name: values.name }))
       }
       setDraftState(null)
       setDialog(null)
@@ -447,6 +451,7 @@ function RolesContent({
     setPageError(null)
     try {
       await deleteMutation.mutateAsync(selectedRole.id)
+      toast.success(t("roles.toast.deleted", { name: selectedRole.name }))
       setSelectedRoleId(undefined)
       setDraftState(null)
       setDialog(null)
@@ -475,6 +480,7 @@ function RolesContent({
     setPageError(null)
     try {
       await grantsMutation.mutateAsync({ roleId: selectedRole.id, grants })
+      toast.success(t("roles.toast.saved", { name: selectedRole.name }))
       setDraftState(null)
     } catch (error) {
       handleNotFound(error)

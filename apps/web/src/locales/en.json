@@ -298,6 +298,13 @@
     "deleteBlockedTitle": "Could not delete {{role}}",
     "deleteBlockedDescription": "This role is assigned to people. Move them to another role before deleting it.",
     "deleteBlockedCounts": "Workspace assignments: {{workspaceCount}}; project-specific assignments: {{overrideCount}}. Reassign these people before deleting the role.",
+    "toast": {
+      "created": "{{name}} was created.",
+      "renamed": "{{name}} was renamed.",
+      "cloned": "{{name}} was cloned.",
+      "deleted": "{{name}} was deleted.",
+      "saved": "Permissions for {{name}} were saved."
+    },
     "discardTitle": "Discard unsaved changes?",
     "discardDescription": "This role's permissions have changed but are not saved. Leaving will discard them.",
     "stay": "Stay",

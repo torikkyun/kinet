@@ -298,6 +298,13 @@
     "deleteBlockedTitle": "Chưa xóa được {{role}}",
     "deleteBlockedDescription": "Role này đang được gán cho người. Đổi họ sang role khác rồi thử xóa.",
     "deleteBlockedCounts": "Đang gán ở workspace: {{workspaceCount}}; role riêng ở project: {{overrideCount}}. Đổi role cho những người này trước khi xóa.",
+    "toast": {
+      "created": "Đã tạo {{name}}.",
+      "renamed": "Đã đổi tên {{name}}.",
+      "cloned": "Đã nhân bản {{name}}.",
+      "deleted": "Đã xóa {{name}}.",
+      "saved": "Đã lưu quyền cho {{name}}."
+    },
     "discardTitle": "Bỏ các thay đổi chưa lưu?",
     "discardDescription": "Bộ quyền của role này đã sửa nhưng chưa lưu. Rời đi thì các thay đổi sẽ mất.",
     "stay": "Ở lại",

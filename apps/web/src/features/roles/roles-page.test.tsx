@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react"
 import {
   cleanup,
   fireEvent,
@@ -16,6 +17,9 @@ const mocks = vi.hoisted(() => ({
     status: "idle" as "idle" | "blocked",
     proceed: vi.fn(),
     reset: vi.fn(),
+  },
+  toast: {
+    success: vi.fn(),
   },
   mutations: {
     create: {
@@ -77,6 +81,8 @@ vi.mock("@tanstack/react-router", () => ({
     }
   },
 }))
+
+vi.mock("sonner", () => ({ toast: mocks.toast }))
 
 vi.mock("@/hooks/use-current-workspace", () => ({
   useCurrentWorkspace: () => ({
@@ -295,6 +301,7 @@ describe("RolesPage", () => {
     mocks.route.status = "idle"
     mocks.route.proceed.mockReset()
     mocks.route.reset.mockReset()
+    mocks.toast.success.mockReset()
     for (const mutation of Object.values(mocks.mutations)) {
       mutation.mutateAsync.mockReset()
       mutation.mutateAsync.mockResolvedValue({})
@@ -635,6 +642,74 @@ describe("RolesPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Grant Read" }))
 
     expect(screen.queryByText("Comment permissions have no effect")).toBeNull()
+  })
+
+  it("shows success toasts for saving and role mutations", async () => {
+    mocks.workspace = {
+      can: { manage_roles: true, read_roles: true },
+      name: "Acme",
+      slug: "acme",
+    }
+    mocks.roles = [
+      {
+        ...role(0, "Owner"),
+        can: { clone: true, delete: true, update: true },
+      },
+    ]
+    render(<RolesPage workspaceSlug="acme" />)
+
+    fireEvent.click(screen.getByRole("button", { name: "Create role" }))
+    let dialog = screen.getByRole("dialog")
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Role name" }), {
+      target: { value: "New role" },
+    })
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Create role" }),
+    )
+    await vi.waitFor(() =>
+      expect(mocks.toast.success).toHaveBeenLastCalledWith(
+        "New role was created.",
+      ),
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "Rename" }))
+    dialog = screen.getByRole("dialog")
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Role name" }), {
+      target: { value: "Renamed role" },
+    })
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }))
+    await vi.waitFor(() =>
+      expect(mocks.toast.success).toHaveBeenLastCalledWith(
+        "Renamed role was renamed.",
+      ),
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "Clone" }))
+    dialog = screen.getByRole("dialog")
+    fireEvent.click(within(dialog).getByRole("button", { name: "Clone" }))
+    await vi.waitFor(() =>
+      expect(mocks.toast.success).toHaveBeenLastCalledWith(
+        "Owner (copy) was cloned.",
+      ),
+    )
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Workspace: Read" }))
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await vi.waitFor(() =>
+      expect(mocks.toast.success).toHaveBeenLastCalledWith(
+        "Permissions for Owner were saved.",
+      ),
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }))
+    const alertDialog = screen.getByRole("alertdialog")
+    fireEvent.click(within(alertDialog).getByRole("button", { name: "Delete" }))
+    await vi.waitFor(() =>
+      expect(mocks.toast.success).toHaveBeenLastCalledWith(
+        "Owner was deleted.",
+      ),
+    )
+    expect(mocks.toast.success).toHaveBeenCalledTimes(5)
   })
 
   it("does not describe a role with overrides as unassigned", () => {
