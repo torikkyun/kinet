@@ -522,7 +522,7 @@ function MatrixList({
                   defaultValue: permission.action,
                 })
                 return [
-                  permission.scopes.length > 1
+                  grant.scope !== "all"
                     ? `${action} (${t(`roles.scopes.${grant.scope}`)})`
                     : action,
                 ]

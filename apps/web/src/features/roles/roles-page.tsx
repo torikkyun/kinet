@@ -24,12 +24,7 @@ import type {
 import { ErrorAlert } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
 import { PageHeader } from "@/components/page-header"
-import {
-  Alert,
-  AlertAction,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/ui/alert"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -623,38 +618,38 @@ function RolesContent({
                       </Alert>
                     )}
                     {commentHasNoEffect && (
-                      <Alert className="mb-4 has-data-[slot=alert-action]:pr-2.5 sm:has-data-[slot=alert-action]:pr-18">
+                      <Alert className="mb-4">
                         <TriangleAlertIcon />
                         <AlertTitle>
                           {t("roles.commentPermissionWarning.title")}
                         </AlertTitle>
                         <AlertDescription>
                           {t("roles.commentPermissionWarning.description")}
+                          {canEdit && workItemReadPermission && (
+                            <div className="mt-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  changeGrant(
+                                    {
+                                      action: "read",
+                                      field_groups: [],
+                                      resource: "work_item",
+                                      scope:
+                                        workItemReadPermission.scopes.find(
+                                          isGrantScope,
+                                        ) ?? "all",
+                                    },
+                                    undefined,
+                                  )
+                                }
+                              >
+                                {t("roles.grantWorkItemRead")}
+                              </Button>
+                            </div>
+                          )}
                         </AlertDescription>
-                        {canEdit && workItemReadPermission && (
-                          <AlertAction className="static col-start-2 mt-1 justify-self-start sm:absolute sm:top-2 sm:right-2">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() =>
-                                changeGrant(
-                                  {
-                                    action: "read",
-                                    field_groups: [],
-                                    resource: "work_item",
-                                    scope:
-                                      workItemReadPermission.scopes.find(
-                                        isGrantScope,
-                                      ) ?? "all",
-                                  },
-                                  undefined,
-                                )
-                              }
-                            >
-                              {t("roles.grantWorkItemRead")}
-                            </Button>
-                          </AlertAction>
-                        )}
                       </Alert>
                     )}
                     {grantsMutation.error !== null && (

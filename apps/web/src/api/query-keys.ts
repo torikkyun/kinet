@@ -14,4 +14,4 @@ export const queryKeys = {
   assignableRoles: (slug: string, projectKey?: string) =>
     ["workspaces", slug, "assignable-roles", projectKey ?? null] as const,
   permissionCatalog: ["permission-catalog"] as const,
-};
+}

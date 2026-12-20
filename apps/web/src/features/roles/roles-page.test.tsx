@@ -427,8 +427,12 @@ describe("RolesPage", () => {
     const updatedTrigger = within(collapsible).getByRole("button", {
       name: /Comment/,
     })
-    expect(updatedTrigger.textContent).toContain("Read (All)")
+    expect(updatedTrigger.textContent).toContain("Read")
+    expect(updatedTrigger.textContent).not.toContain("Read (All)")
     expect(updatedTrigger.textContent).toContain("Unsaved")
+    expect(
+      screen.getByRole("button", { name: /Work item/ }).textContent,
+    ).toContain("Read (Assigned)")
   })
 
   it("shows a sticky change list and counts workspace plus project assignments", () => {

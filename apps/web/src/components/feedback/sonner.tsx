@@ -1,5 +1,4 @@
 import type { CSSProperties } from "react"
-import { useEffect, useState } from "react"
 import {
   CircleCheckIcon,
   InfoIcon,
@@ -9,27 +8,17 @@ import {
 } from "lucide-react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
+import { useIsMobile } from "@/hooks/use-mobile"
 import { useThemePreference } from "@/hooks/use-theme-preference"
 
 const Toaster = (props: ToasterProps) => {
   const { preference } = useThemePreference()
-  const [position, setPosition] =
-    useState<ToasterProps["position"]>("bottom-left")
-
-  useEffect(() => {
-    const mobileViewport = window.matchMedia("(max-width: 768px)")
-    const updatePosition = () =>
-      setPosition(mobileViewport.matches ? "top-left" : "bottom-left")
-
-    updatePosition()
-    mobileViewport.addEventListener("change", updatePosition)
-    return () => mobileViewport.removeEventListener("change", updatePosition)
-  }, [])
+  const isMobile = useIsMobile()
 
   return (
     <Sonner
       theme={preference}
-      position={position}
+      position={isMobile ? "top-left" : "bottom-left"}
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,
