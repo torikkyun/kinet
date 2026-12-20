@@ -844,7 +844,7 @@ export function AuditLogView({
             <ArrowDownIcon />
             {t("audit.newestFirst")}
           </p>
-          <div className="hidden min-w-0 md:block">
+          <div className={cn("hidden min-w-0 md:block", logs.isPlaceholderData && "opacity-60")}>
             <Table className="table-fixed">
               <TableHeader>
                 <TableRow>
@@ -861,7 +861,6 @@ export function AuditLogView({
               <TableBody
                 data-audit-list
                 aria-busy={logs.isPlaceholderData}
-                className={cn(logs.isPlaceholderData && "opacity-60")}
               >
                 {groups.map((group) => {
                   const {
