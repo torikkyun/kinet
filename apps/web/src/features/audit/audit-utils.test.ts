@@ -5,12 +5,15 @@ import {
   auditDiffChanges,
   auditFiltersFromSearch,
   auditGrantDetails,
+  auditScopeChange,
   auditTimeParts,
   groupAuditRequests,
   localDayBounds,
   mergeAuditPages,
+  displayAuditValue,
   resolveAuditNames,
   auditTargetName,
+  validateGodAuditSearch,
   validateAuditSearch,
 } from "./audit-utils"
 
@@ -85,6 +88,10 @@ describe("audit request grouping", () => {
 })
 
 describe("audit diff", () => {
+  it("renders a null value as the localized empty label", () => {
+    expect(displayAuditValue(null, {}, "(empty)")).toBe("(empty)")
+  })
+
   it("shows changed fields and resolves IDs from the response names table", () => {
     const record = log("1", null, 1, {
       role_id: { before: null, after: "00000000-0000-4000-8000-000000000102" },
@@ -130,6 +137,22 @@ describe("audit diff", () => {
       ["scope", { before: "own", after: "assigned" }],
       ["field_groups", { before: ["content"], after: [] }],
     ])
+  })
+
+  it("uses readable targets for instance settings and email templates", () => {
+    const settings = {
+      ...log("1", null, 1),
+      resource_type: "instance_settings",
+      resource_id: "1",
+    } satisfies AuditLog
+    const template = {
+      ...log("2", null, 1),
+      resource_type: "email_template",
+      resource_id: "invite:vi",
+    } satisfies AuditLog
+
+    expect(auditTargetName(settings, {})).toBeUndefined()
+    expect(auditTargetName(template, {})).toBe("invite · vi")
   })
 })
 
@@ -205,6 +228,39 @@ describe("audit URL filters", () => {
     })
   })
 
+  it("maps godmode scope to API filters and clears project when scope changes", () => {
+    const instanceSearch = validateGodAuditSearch({
+      scope: "instance",
+      project: "PR01",
+    })
+    const projectSearch = validateGodAuditSearch({
+      scope: "workspace:acme",
+      project: "PR01",
+    })
+
+    expect(instanceSearch).toMatchObject({
+      scope: "instance",
+      project: undefined,
+    })
+    expect(auditFiltersFromSearch(instanceSearch)).toEqual({ instance_only: true })
+    expect(projectSearch).toMatchObject({
+      scope: "workspace:acme",
+      project: "PR01",
+    })
+    expect(auditFiltersFromSearch(projectSearch)).toEqual({
+      workspace: "acme",
+      project: "PR01",
+    })
+    expect(auditScopeChange("instance")).toEqual({
+      scope: "instance",
+      project: undefined,
+    })
+    expect(auditScopeChange("all")).toEqual({
+      scope: undefined,
+      project: undefined,
+    })
+  })
+
   it("uses the API filter names and preserves the opaque cursor", () => {
     const query = new URLSearchParams(auditQuery({
       actor_type: "system",
@@ -220,6 +276,21 @@ describe("audit URL filters", () => {
       resource_type: "role_grant",
       project: "KIN",
       request_id: "req-1",
+    })
+  })
+
+  it("includes the selected workspace and instance-only flag in API query params", () => {
+    const query = new URLSearchParams(auditQuery({
+      workspace: "acme",
+      project: "PR01",
+      instance_only: true,
+    }, null).slice(1))
+
+    expect(Object.fromEntries(query)).toEqual({
+      limit: "50",
+      workspace: "acme",
+      project: "PR01",
+      instance_only: "true",
     })
   })
 })

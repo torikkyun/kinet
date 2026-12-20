@@ -158,6 +158,12 @@
   },
   "audit": {
     "workspaceDescription": "Changes in {{workspace}}. Times use your browser's time zone.",
+    "godDescription": "Changes across the instance and all workspaces. Times use your browser's time zone.",
+    "scope": "Scope",
+    "allScope": "All",
+    "instanceScope": "Instance level",
+    "instanceLevel": "Instance level",
+    "emptyValue": "(empty)",
     "actor": "Actor",
     "actorTypes": {
       "user": "User",

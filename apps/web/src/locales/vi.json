@@ -158,6 +158,12 @@
   },
   "audit": {
     "workspaceDescription": "Các thay đổi trong {{workspace}}. Thời gian hiển thị theo múi giờ thiết bị.",
+    "godDescription": "Các thay đổi ở cấp instance và mọi workspace. Thời gian theo múi giờ thiết bị.",
+    "scope": "Phạm vi",
+    "allScope": "Tất cả",
+    "instanceScope": "Cấp instance",
+    "instanceLevel": "Cấp instance",
+    "emptyValue": "(trống)",
     "actor": "Người thực hiện",
     "actorTypes": {
       "user": "Người dùng",

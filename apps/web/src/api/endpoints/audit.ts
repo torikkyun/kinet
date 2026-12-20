@@ -1,21 +1,17 @@
 import { api } from "@/api/client"
 import { loadAllPages } from "@/api/cursor"
-import type { components } from "@/api/schema.gen"
+import type { components, operations } from "@/api/schema.gen"
 
 export type AuditActor = components["schemas"]["AuditActorRead"]
 export type AuditActorType = AuditActor["actor_type"]
 export type AuditLog = components["schemas"]["AuditLogRead"]
 export type AuditLogList = components["schemas"]["AuditLogList"]
 export type AuditResourceType = components["schemas"]["AuditResourceType"]
-export type AuditLogFilters = {
-  actor_id?: string
-  actor_type?: AuditActorType
-  resource_type?: AuditResourceType
-  project?: string
-  occurred_from?: string
-  occurred_to?: string
-  request_id?: string
-}
+type InstanceAuditQuery = NonNullable<
+  operations["list_instance_audit_logs_api_v1_audit_logs_get"]["parameters"]["query"]
+>
+
+export type AuditLogFilters = Omit<InstanceAuditQuery, "cursor" | "limit">
 
 export function auditQuery(
   filters: AuditLogFilters,
@@ -24,7 +20,7 @@ export function auditQuery(
   const params = new URLSearchParams({ limit: "50" })
   if (cursor) params.set("cursor", cursor)
   for (const [key, value] of Object.entries(filters)) {
-    if (value) params.set(key, value)
+    if (value) params.set(key, String(value))
   }
   return `?${params.toString()}`
 }
@@ -43,6 +39,13 @@ export function listWorkspaceAuditLogs(
   )
 }
 
+export function listInstanceAuditLogs(
+  filters: AuditLogFilters,
+  cursor: string | null,
+): Promise<AuditLogList> {
+  return api<AuditLogList>(`/audit-logs${auditQuery(filters, cursor)}`)
+}
+
 export async function listWorkspaceAuditActors(
   workspaceSlug: string,
 ): Promise<AuditActor[]> {
@@ -52,6 +55,19 @@ export async function listWorkspaceAuditActors(
     if (cursor) params.set("cursor", cursor)
     return api<components["schemas"]["AuditActorList"]>(
       `${path}?${params.toString()}`,
+    )
+  })
+}
+
+export async function listInstanceAuditActors(
+  workspace?: string,
+): Promise<AuditActor[]> {
+  return loadAllPages<AuditActor>((cursor) => {
+    const params = new URLSearchParams({ limit: "200" })
+    if (cursor) params.set("cursor", cursor)
+    if (workspace) params.set("workspace", workspace)
+    return api<components["schemas"]["AuditActorList"]>(
+      `/audit-actors?${params.toString()}`,
     )
   })
 }

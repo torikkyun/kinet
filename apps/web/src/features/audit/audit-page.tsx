@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react"
+import type { ReactNode } from "react"
 import { useNavigate, useSearch } from "@tanstack/react-router"
 import {
   ArrowDownIcon,
@@ -47,9 +48,10 @@ import {
   auditGrantDetails,
   auditTimeParts,
   auditTargetName,
+  auditWorkspaceFromScope,
+  displayAuditValue,
   groupAuditRequests,
   mergeAuditPages,
-  resolveAuditNames,
   shortAuditId,
   type AuditSearch,
 } from "./audit-utils"
@@ -107,17 +109,6 @@ function dateValue(value: Date): string {
   return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`
 }
 
-function displayValue(value: unknown, names: Record<string, string>): string {
-  const resolved = resolveAuditNames(value, names)
-  if (resolved === null) return "null"
-  if (resolved === undefined) return ""
-  if (typeof resolved === "string") return resolved
-  if (typeof resolved === "number" || typeof resolved === "boolean") {
-    return String(resolved)
-  }
-  return JSON.stringify(resolved, null, 2)
-}
-
 function auditFieldLabel(
   field: string,
   t: ReturnType<typeof useTranslation>["t"],
@@ -147,12 +138,12 @@ function auditDiffValue(
         return value.map((group) =>
           typeof group === "string"
             ? t(`roles.fieldGroups.${group}`, { defaultValue: group })
-            : displayValue(group, names),
+              : displayAuditValue(group, names, t("audit.emptyValue")),
         ).join(", ")
       }
     }
   }
-  return displayValue(value, names)
+  return displayAuditValue(value, names, t("audit.emptyValue"))
 }
 
 function AuditDiff({
@@ -262,6 +253,8 @@ function AuditFilters({
   search,
   actors,
   projects,
+  scopeFilter,
+  showProjectFilter,
   updateSearch,
   t,
   language,
@@ -269,6 +262,8 @@ function AuditFilters({
   search: AuditSearch
   actors: AuditActor[]
   projects: { id: string; key: string; name: string }[]
+  scopeFilter?: ReactNode
+  showProjectFilter: boolean
   updateSearch: (patch: Partial<AuditSearch>) => void
   t: ReturnType<typeof useTranslation>["t"]
   language: string
@@ -279,8 +274,12 @@ function AuditFilters({
       : search.actor_type === actor.actor_type && search.actor_id === actor.actor_id,
   )
   const projectSelected = projects.find((project) => project.key === search.project)
+  const gridColumns = scopeFilter && showProjectFilter
+    ? "xl:grid-cols-6"
+    : "xl:grid-cols-5"
   return (
-    <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
+    <div className={`grid grid-cols-1 gap-3 md:grid-cols-3 ${gridColumns}`}>
+      {scopeFilter}
       <Field>
         <FieldLabel htmlFor="audit-actor">{t("audit.actor")}</FieldLabel>
         <Select
@@ -335,31 +334,33 @@ function AuditFilters({
           </SelectContent>
         </Select>
       </Field>
-      <Field>
-        <FieldLabel htmlFor="audit-project">{t("audit.project")}</FieldLabel>
-        <Select
-          value={search.project ?? "all"}
-          onValueChange={(value) => updateSearch({ project: !value || value === "all" ? undefined : value })}
-        >
-          <SelectTrigger id="audit-project">
-            <SelectValue>
-              {projectSelected
-                ? `${projectSelected.key} · ${projectSelected.name}`
-                : search.project ?? t("audit.allProjects")}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectItem value="all">{t("audit.allProjects")}</SelectItem>
-              {projects.map((project) => (
-                <SelectItem key={project.id} value={project.key}>
-                  {project.key} · {project.name}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </Field>
+      {showProjectFilter && (
+        <Field>
+          <FieldLabel htmlFor="audit-project">{t("audit.project")}</FieldLabel>
+          <Select
+            value={search.project ?? "all"}
+            onValueChange={(value) => updateSearch({ project: !value || value === "all" ? undefined : value })}
+          >
+            <SelectTrigger id="audit-project">
+              <SelectValue>
+                {projectSelected
+                  ? `${projectSelected.key} · ${projectSelected.name}`
+                  : search.project ?? t("audit.allProjects")}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="all">{t("audit.allProjects")}</SelectItem>
+                {projects.map((project) => (
+                  <SelectItem key={project.id} value={project.key}>
+                    {project.key} · {project.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </Field>
+      )}
       <AuditDateFilter
         search={search}
         updateSearch={updateSearch}
@@ -395,18 +396,24 @@ export function AuditLogView({
   scopeKey,
   description,
   projects = [],
+  workspaces = [],
   source,
   search,
   updateSearch,
   clearFilters,
+  scopeFilter,
+  includeWorkspaceInLocation = false,
 }: {
   scopeKey: string
   description: string
   projects?: { id: string; key: string; name: string }[]
+  workspaces?: { slug: string; name: string }[]
   source: AuditDataSource
   search: AuditSearch
   updateSearch: (patch: Partial<AuditSearch>) => void
   clearFilters: () => void
+  scopeFilter?: ReactNode
+  includeWorkspaceInLocation?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const isMobile = useIsMobile()
@@ -445,6 +452,7 @@ export function AuditLogView({
     clearFilters()
   }
   const activeFilters = Object.values(search).some(Boolean)
+  const showProjectFilter = !scopeFilter || Boolean(auditWorkspaceFromScope(search.scope))
   const actorError = actors.error
   const logError = logs.error
   const projectName = (record: AuditLog) => {
@@ -454,6 +462,12 @@ export function AuditLogView({
       ?? shortAuditId(record.project_id)
   }
   const locationName = (record: AuditLog) => {
+    if (!record.workspace_id) return t("audit.instanceLevel")
+    if (includeWorkspaceInLocation) {
+      const workspace = merged.names[record.workspace_id] ?? shortAuditId(record.workspace_id)
+      const project = projectName(record)
+      return project ? `${workspace} · ${project}` : workspace
+    }
     if (!record.project_id) return t("audit.resourceTypes.workspace")
     return projects.find((project) => project.id === record.project_id)?.key
       ?? merged.names[record.project_id]
@@ -585,6 +599,17 @@ export function AuditLogView({
     label: string
     clear: Partial<AuditSearch>
   }[] = []
+  if (search.scope) {
+    const workspaceSlug = auditWorkspaceFromScope(search.scope)
+    const workspaceName = workspaces.find((workspace) => workspace.slug === workspaceSlug)?.name
+    activeFilterChips.push({
+      key: "scope",
+      label: `${t("audit.scope")}: ${search.scope === "instance"
+        ? t("audit.instanceScope")
+        : workspaceName ?? workspaceSlug}`,
+      clear: { scope: undefined, project: undefined },
+    })
+  }
   if (search.actor_type) {
     const selectedActor = actorItems.find((actor) =>
       actor.actor_type === search.actor_type &&
@@ -644,6 +669,8 @@ export function AuditLogView({
                 search={search}
                 actors={actorItems}
                 projects={projects}
+                scopeFilter={scopeFilter}
+                showProjectFilter={showProjectFilter}
                 updateSearch={changeFilters}
                 t={t}
                 language={i18n.language}
@@ -655,6 +682,8 @@ export function AuditLogView({
             search={search}
             actors={actorItems}
             projects={projects}
+            scopeFilter={scopeFilter}
+            showProjectFilter={showProjectFilter}
             updateSearch={changeFilters}
             t={t}
             language={i18n.language}
@@ -667,6 +696,7 @@ export function AuditLogView({
                 key={filter.key}
                 variant="secondary"
                 size="xs"
+                className="max-w-full whitespace-normal break-words"
                 aria-label={t("audit.removeFilter", { filter: filter.label })}
                 onClick={() => changeFilters(filter.clear)}
               >

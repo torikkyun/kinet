@@ -24,14 +24,18 @@ export type AuditSearch = {
   actor_type?: AuditActorType
   resource_type?: AuditResourceType
   project?: string
+  scope?: AuditScope
   from?: string
   to?: string
   request_id?: string
 }
 
+export type AuditScope = "instance" | `workspace:${string}`
+
 const ACTOR_TYPES: readonly AuditActorType[] = ["user", "system", "agent"]
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+const WORKSPACE_SCOPE_PATTERN = /^workspace:([a-z0-9-]{2,40})$/
 
 function isAuditResourceType(value: unknown): value is AuditResourceType {
   return typeof value === "string" && AUDIT_RESOURCE_TYPES.some((type) => type === value)
@@ -75,6 +79,37 @@ export function validateAuditSearch(
   }
 }
 
+export function validateGodAuditSearch(
+  search: Record<string, unknown>,
+): AuditSearch {
+  const filters = validateAuditSearch(search)
+  const scope = isAuditScope(search.scope) ? search.scope : undefined
+  const workspace = auditWorkspaceFromScope(scope)
+
+  return {
+    ...filters,
+    project: workspace ? filters.project : undefined,
+    scope,
+  }
+}
+
+function isAuditScope(value: unknown): value is AuditScope {
+  return value === "instance" ||
+    (typeof value === "string" && WORKSPACE_SCOPE_PATTERN.test(value))
+}
+
+export function auditWorkspaceFromScope(scope?: AuditScope): string | undefined {
+  const match = scope?.match(WORKSPACE_SCOPE_PATTERN)
+  return match?.[1]
+}
+
+export function auditScopeChange(scope: string): Partial<AuditSearch> {
+  return {
+    scope: scope === "all" || !isAuditScope(scope) ? undefined : scope,
+    project: undefined,
+  }
+}
+
 function localDayStart(value: string): Date {
   const [year, month, day] = value.split("-").map(Number)
   return new Date(year, month - 1, day)
@@ -100,11 +135,16 @@ export function localDayBounds(
 
 export function auditFiltersFromSearch(search: AuditSearch): AuditLogFilters {
   const bounds = localDayBounds(search.from, search.to)
+  const workspace = auditWorkspaceFromScope(search.scope)
   return {
     ...(search.actor_type ? { actor_type: search.actor_type } : {}),
     ...(search.actor_id ? { actor_id: search.actor_id } : {}),
     ...(search.resource_type ? { resource_type: search.resource_type } : {}),
-    ...(search.project ? { project: search.project } : {}),
+    ...(workspace ? { workspace } : {}),
+    ...(search.scope === "instance" ? { instance_only: true } : {}),
+    ...(search.project && (!search.scope || workspace)
+      ? { project: search.project }
+      : {}),
     ...bounds,
     ...(search.request_id ? { request_id: search.request_id } : {}),
   }
@@ -195,6 +235,21 @@ export function resolveAuditNames(
   return value
 }
 
+export function displayAuditValue(
+  value: unknown,
+  names: Record<string, string>,
+  emptyLabel: string,
+): string {
+  const resolved = resolveAuditNames(value, names)
+  if (resolved === null) return emptyLabel
+  if (resolved === undefined) return ""
+  if (typeof resolved === "string") return resolved
+  if (typeof resolved === "number" || typeof resolved === "boolean") {
+    return String(resolved)
+  }
+  return JSON.stringify(resolved, null, 2)
+}
+
 export function shortAuditId(value: string): string {
   return value.length > 16 ? `${value.slice(0, 8)}…${value.slice(-4)}` : value
 }
@@ -250,6 +305,15 @@ export function auditTargetName(
   record: AuditLog,
   names: Record<string, string>,
 ): string | undefined {
+  if (
+    (record.resource_type === "instance_settings" || record.resource_type === "smtp_settings") &&
+    record.resource_id === "1"
+  ) {
+    return undefined
+  }
+  if (record.resource_type === "email_template" && record.resource_id) {
+    return record.resource_id.replace(":", " · ")
+  }
   const resourceId = record.resource_type === "role_grant"
     ? auditGrantDetails(record)?.roleId ?? record.resource_id?.split(":", 1)[0]
     : record.resource_id
