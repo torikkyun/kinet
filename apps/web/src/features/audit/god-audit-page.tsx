@@ -77,9 +77,6 @@ export function GodAuditPage() {
     )
   }
   if (!workspacesQuery.data) return <Skeleton className="h-72 w-full" />
-  if (workspaceSlug && projectsQuery.isLoading) {
-    return <Skeleton className="h-72 w-full" />
-  }
   if (
     workspaceSlug &&
     projectsQuery.isError &&
