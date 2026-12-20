@@ -191,7 +191,8 @@
       "who": "Who",
       "what": "What",
       "on": "On",
-      "where": "Where"
+      "where": "Where",
+      "actions": "Actions"
     },
     "grantSetUpdate": "Change permission set",
     "moreLocations": "{{first}} +{{count}} more",

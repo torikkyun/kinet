@@ -1,5 +1,5 @@
 import { useMemo } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQueries, useQuery } from "@tanstack/react-query"
 import { useNavigate, useSearch } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
@@ -9,6 +9,7 @@ import {
   listInstanceAuditLogs,
   type AuditLogFilters,
 } from "@/api/endpoints/audit"
+import { listProjects } from "@/api/endpoints/projects"
 import { listWorkspaces } from "@/api/endpoints/workspaces"
 import { ErrorAlert } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
@@ -33,6 +34,14 @@ export function GodAuditPage() {
   const workspacesQuery = useQuery({
     queryKey: ["audit", "godmode", "workspaces"],
     queryFn: () => listWorkspaces(true),
+  })
+  const allProjectQueries = useQueries({
+    queries: !search.scope
+      ? (workspacesQuery.data?.items ?? []).map(({ slug }) => ({
+          queryKey: ["audit", "godmode", "project-keys", slug],
+          queryFn: () => listProjects(slug, true),
+        }))
+      : [],
   })
   const workspaceSlug = auditWorkspaceFromScope(search.scope)
   const projectsQuery = useProjects(workspaceSlug ?? "", Boolean(workspaceSlug))
@@ -128,11 +137,10 @@ export function GodAuditPage() {
       </Select>
     </Field>
   )
-  const projects = (projectsQuery.data?.items ?? []).map(({ id, key, name }) => ({
-    id,
-    key,
-    name,
-  }))
+  const projects = [
+    ...(projectsQuery.data?.items ?? []),
+    ...allProjectQueries.flatMap((query) => query.data?.items ?? []),
+  ].map(({ id, key, name }) => ({ id, key, name }))
 
   return (
     <AuditLogView

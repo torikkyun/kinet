@@ -191,7 +191,8 @@
       "who": "Ai",
       "what": "Làm gì",
       "on": "Trên",
-      "where": "Ở đâu"
+      "where": "Ở đâu",
+      "actions": "Thao tác"
     },
     "grantSetUpdate": "Đổi bộ quyền",
     "moreLocations": "{{first}} +{{count}} nữa",

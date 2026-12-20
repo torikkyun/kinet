@@ -5,6 +5,7 @@ import {
   ArrowDownIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  ChevronUpIcon,
   ListFilterIcon,
   XIcon,
 } from "lucide-react"
@@ -465,8 +466,12 @@ export function AuditLogView({
     if (!record.workspace_id) return t("audit.instanceLevel")
     if (includeWorkspaceInLocation) {
       const workspace = merged.names[record.workspace_id] ?? shortAuditId(record.workspace_id)
-      const project = projectName(record)
-      return project ? `${workspace} · ${project}` : workspace
+      const project = record.project_id
+        ? projects.find((item) => item.id === record.project_id)?.key
+          ?? merged.names[record.project_id]
+          ?? shortAuditId(record.project_id)
+        : undefined
+      return project ? `${workspace} / ${project}` : workspace
     }
     if (!record.project_id) return t("audit.resourceTypes.workspace")
     return projects.find((project) => project.id === record.project_id)?.key
@@ -555,7 +560,9 @@ export function AuditLogView({
       onClick={() => toggleGroup(group.key)}
     >
       {t("audit.changesTogether", { count: group.requestCount })}
-      <ChevronDownIcon data-icon="inline-end" />
+      {isExpanded
+        ? <ChevronUpIcon data-icon="inline-end" />
+        : <ChevronDownIcon data-icon="inline-end" />}
     </Button>
   )
   const openButton = (record: AuditLog) => (
@@ -735,11 +742,14 @@ export function AuditLogView({
             <Table className="table-fixed">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-32" aria-sort="descending">{t("audit.table.time")}</TableHead>
-                  <TableHead className="w-52">{t("audit.table.who")}</TableHead>
-                  <TableHead className="w-60">{t("audit.table.what")}</TableHead>
+                  <TableHead className="w-28" aria-sort="descending">{t("audit.table.time")}</TableHead>
+                  <TableHead className="w-44">{t("audit.table.who")}</TableHead>
+                  <TableHead className="w-44">{t("audit.table.what")}</TableHead>
                   <TableHead>{t("audit.table.on")}</TableHead>
-                  <TableHead className="w-40">{t("audit.table.where")}</TableHead>
+                  <TableHead className="w-72">{t("audit.table.where")}</TableHead>
+                  <TableHead className="w-44">
+                    <span className="sr-only">{t("audit.table.actions")}</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody data-audit-list>
@@ -762,19 +772,19 @@ export function AuditLogView({
                           </div>
                         </TableCell>
                         <TableCell>
-                          <div className="flex flex-wrap items-center gap-1">
-                            <span className="font-medium">{action}</span>
-                            {isGroup ? groupButton(group, isExpanded) : openButton(lead)}
-                          </div>
+                          <span className="font-medium">{action}</span>
                         </TableCell>
                         <TableCell className="min-w-40 whitespace-normal break-words">{target}</TableCell>
-                        <TableCell className="truncate text-muted-foreground" title={location.title}>
+                        <TableCell className="whitespace-normal break-words text-muted-foreground" title={location.title}>
                           {location.label}
+                        </TableCell>
+                        <TableCell className="w-44">
+                          {isGroup ? groupButton(group, isExpanded) : openButton(lead)}
                         </TableCell>
                       </TableRow>
                       {isGroup && isExpanded && (
                         <TableRow>
-                          <TableCell colSpan={5}>
+                          <TableCell colSpan={6}>
                             <div className="flex min-w-0 flex-col gap-2 rounded-lg bg-muted/50 p-3">
                               <p className="text-sm text-muted-foreground">
                                 {t("audit.oneSave", {
