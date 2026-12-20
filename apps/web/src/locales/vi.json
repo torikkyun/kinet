@@ -180,6 +180,15 @@
       "smtp_settings": "Cấu hình SMTP",
       "email_template": "Mẫu email"
     },
+    "table": {
+      "time": "Thời gian",
+      "who": "Ai",
+      "what": "Làm gì",
+      "on": "Trên",
+      "where": "Ở đâu"
+    },
+    "grantSetUpdate": "Đổi bộ quyền",
+    "moreLocations": "{{first}} +{{count}} nữa",
     "actions": {
       "workspace": {
         "create": "Tạo workspace",

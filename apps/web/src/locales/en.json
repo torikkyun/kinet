@@ -180,6 +180,15 @@
       "smtp_settings": "SMTP settings",
       "email_template": "Email template"
     },
+    "table": {
+      "time": "Time",
+      "who": "Who",
+      "what": "What",
+      "on": "On",
+      "where": "Where"
+    },
+    "grantSetUpdate": "Change permission set",
+    "moreLocations": "{{first}} +{{count}} more",
     "actions": {
       "workspace": {
         "create": "Create workspace",
