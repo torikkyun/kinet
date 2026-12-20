@@ -107,11 +107,19 @@ describe("AuditLogView filtering", () => {
         null,
       )
     })
+    const auditLists = [...document.querySelectorAll("[data-audit-list]")]
+    expect(auditLists).toHaveLength(2)
+    expect(auditLists.every((list) => list.getAttribute("aria-busy") === "true")).toBe(true)
+    expect(auditLists.every((list) => list.classList.contains("opacity-60"))).toBe(true)
     expect(resourceFilter.isConnected).toBe(true)
     expect(document.activeElement).toBe(resourceFilter)
 
     await act(async () => {
       resolveFiltered({ items: [record], names: {}, next_cursor: null })
+    })
+    await waitFor(() => {
+      expect(auditLists.every((list) => list.getAttribute("aria-busy") === "false")).toBe(true)
+      expect(auditLists.every((list) => !list.classList.contains("opacity-60"))).toBe(true)
     })
   })
 

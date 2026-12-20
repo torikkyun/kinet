@@ -858,7 +858,11 @@ export function AuditLogView({
                   </TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody data-audit-list>
+              <TableBody
+                data-audit-list
+                aria-busy={logs.isPlaceholderData}
+                className={cn(logs.isPlaceholderData && "opacity-60")}
+              >
                 {groups.map((group) => {
                   const {
                     lead,
@@ -938,7 +942,11 @@ export function AuditLogView({
               </TableBody>
             </Table>
           </div>
-          <ul className="flex min-w-0 flex-col md:hidden" data-audit-list>
+          <ul
+            className={cn("flex min-w-0 flex-col md:hidden", logs.isPlaceholderData && "opacity-60")}
+            data-audit-list
+            aria-busy={logs.isPlaceholderData}
+          >
             {groups.map((group) => {
               const {
                 lead,
