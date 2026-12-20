@@ -4,11 +4,13 @@ import { auditQuery, type AuditLog, type AuditLogList } from "@/api/endpoints/au
 import {
   auditDiffChanges,
   auditFiltersFromSearch,
+  auditGrantDetails,
   auditTimeParts,
   groupAuditRequests,
   localDayBounds,
   mergeAuditPages,
   resolveAuditNames,
+  auditTargetName,
   validateAuditSearch,
 } from "./audit-utils"
 
@@ -83,15 +85,17 @@ describe("audit request grouping", () => {
 })
 
 describe("audit diff", () => {
-  it("maps before/after values and resolves IDs from the response names table", () => {
+  it("shows changed fields and resolves IDs from the response names table", () => {
     const record = log("1", null, 1, {
       role_id: { before: null, after: "00000000-0000-4000-8000-000000000102" },
       secret: { before: "[redacted]", after: "[redacted]" },
+      unchanged: { before: { first: 1, second: 2 }, after: { second: 2, first: 1 } },
+      masked_change: { before: null, after: "[redacted]" },
     })
 
     expect(auditDiffChanges(record)).toEqual([
       ["role_id", { before: null, after: "00000000-0000-4000-8000-000000000102" }],
-      ["secret", { before: "[redacted]", after: "[redacted]" }],
+      ["masked_change", { before: null, after: "[redacted]" }],
     ])
     expect(resolveAuditNames(
       auditDiffChanges(record)[0][1].after,
@@ -101,6 +105,31 @@ describe("audit diff", () => {
       auditDiffChanges(record)[0][1].after,
       {},
     )).toBe("00000000…0102")
+  })
+
+  it("uses the API role grant ID and omits technical resource/action fields", () => {
+    const roleId = "00000000-0000-4000-8000-000000000102"
+    const record = {
+      ...log("1", null, 1, {
+        resource: { before: null, after: "work_item" },
+        action: { before: null, after: "read" },
+        scope: { before: "own", after: "assigned" },
+        field_groups: { before: ["content"], after: [] },
+      }),
+      resource_type: "role_grant",
+      resource_id: `${roleId}:work_item:read`,
+    } satisfies AuditLog
+
+    expect(auditGrantDetails(record)).toEqual({
+      roleId,
+      resource: "work_item",
+      action: "read",
+    })
+    expect(auditTargetName(record, { [roleId]: "QA outside" })).toBe("QA outside")
+    expect(auditDiffChanges(record)).toEqual([
+      ["scope", { before: "own", after: "assigned" }],
+      ["field_groups", { before: ["content"], after: [] }],
+    ])
   })
 })
 

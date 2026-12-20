@@ -44,6 +44,7 @@ import {
   AUDIT_RESOURCE_TYPES,
   auditDiffChanges,
   auditFiltersFromSearch,
+  auditGrantDetails,
   auditTimeParts,
   auditTargetName,
   groupAuditRequests,
@@ -117,6 +118,43 @@ function displayValue(value: unknown, names: Record<string, string>): string {
   return JSON.stringify(resolved, null, 2)
 }
 
+function auditFieldLabel(
+  field: string,
+  t: ReturnType<typeof useTranslation>["t"],
+): string {
+  const fallback = field
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ")
+  return t(`audit.fields.${field}`, { defaultValue: fallback })
+}
+
+function auditDiffValue(
+  record: AuditLog,
+  field: string,
+  value: unknown,
+  names: Record<string, string>,
+  t: ReturnType<typeof useTranslation>["t"],
+): string {
+  if (record.resource_type === "role_grant") {
+    if (field === "scope" && typeof value === "string") {
+      return t(`roles.scopes.${value}`, { defaultValue: value })
+    }
+    if (field === "field_groups") {
+      if (value === null) return t("roles.noFieldGroups")
+      if (Array.isArray(value)) {
+        if (value.length === 0) return t("roles.allFieldGroups")
+        return value.map((group) =>
+          typeof group === "string"
+            ? t(`roles.fieldGroups.${group}`, { defaultValue: group })
+            : displayValue(group, names),
+        ).join(", ")
+      }
+    }
+  }
+  return displayValue(value, names)
+}
+
 function AuditDiff({
   record,
   names,
@@ -145,16 +183,16 @@ function AuditDiff({
         {changes.map(([field, change]) => (
           <TableRow key={field}>
             <TableHead scope="row" className="h-auto break-words py-2 align-top whitespace-normal">
-              {field}
+              {auditFieldLabel(field, t)}
             </TableHead>
             {!created && (
               <TableCell className="max-w-0 break-words py-2 align-top whitespace-pre-wrap">
-                {displayValue(change.before, names)}
+                {auditDiffValue(record, field, change.before, names, t)}
               </TableCell>
             )}
             {!deleted && (
               <TableCell className="max-w-0 break-words py-2 align-top whitespace-pre-wrap">
-                {displayValue(change.after, names)}
+                {auditDiffValue(record, field, change.after, names, t)}
               </TableCell>
             )}
           </TableRow>
@@ -438,11 +476,27 @@ export function AuditLogView({
   const actionLabel = (record: AuditLog) =>
     t(`audit.actions.${record.resource_type}.${record.action}`, { defaultValue: record.action })
   const recordTitle = (record: AuditLog) => {
+    const grant = auditGrantDetails(record)
+    if (grant) {
+      const resource = t(`roles.resources.${grant.resource}`, {
+        defaultValue: grant.resource,
+      })
+      const action = t(`roles.actions.${grant.action}`, {
+        defaultValue: grant.action,
+      })
+      const role = auditTargetName(record, merged.names)
+      const permission = `${resource}: ${action}`
+      return role ? `${permission} (${role})` : permission
+    }
     const target = auditTargetName(record, merged.names)
     return target
       ? `${t(`audit.resourceTypes.${record.resource_type}`, { defaultValue: record.resource_type })}: ${target}`
       : t(`audit.resourceTypes.${record.resource_type}`, { defaultValue: record.resource_type })
   }
+  const recordSubject = (record: AuditLog) =>
+    record.resource_type === "role_grant"
+      ? recordTitle(record)
+      : auditTargetName(record, merged.names) ?? recordTitle(record)
   const timeLabel = (record: AuditLog) =>
     new Intl.DateTimeFormat(i18n.language, {
       dateStyle: "medium",
@@ -703,7 +757,7 @@ export function AuditLogView({
                                   <li key={record.id} className="grid min-w-0 gap-2 border-t py-2 md:grid-cols-[15rem_minmax(0,1fr)_10rem_auto]">
                                     <span className="min-w-0 break-words">{actionLabel(record)}</span>
                                     <span className="min-w-0 break-words">
-                                      {auditTargetName(record, merged.names) ?? recordTitle(record)}
+                                      {recordSubject(record)}
                                     </span>
                                     <span className="min-w-0 break-words text-muted-foreground">{locationName(record)}</span>
                                     {openButton(record)}

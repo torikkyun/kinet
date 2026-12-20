@@ -145,10 +145,33 @@ export function mergeAuditPages(pages: AuditLogList[]): {
 
 export type AuditDiffChange = { before: unknown; after: unknown }
 
+function isAuditObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+}
+
+function sameAuditValue(before: unknown, after: unknown): boolean {
+  if (before === after) return true
+  if (Array.isArray(before) && Array.isArray(after)) {
+    return before.length === after.length &&
+      before.every((value, index) => sameAuditValue(value, after[index]))
+  }
+  if (!isAuditObject(before) || !isAuditObject(after)) return false
+  const beforeEntries = Object.entries(before)
+  const afterEntries = Object.entries(after)
+  return beforeEntries.length === afterEntries.length &&
+    beforeEntries.every(([key, value]) =>
+      Object.hasOwn(after, key) && sameAuditValue(value, after[key]),
+    )
+}
+
 export function auditDiffChanges(record: AuditLog): [string, AuditDiffChange][] {
   return Object.entries(record.changes).flatMap(([field, value]) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return []
     if (!("before" in value) || !("after" in value)) return []
+    if (record.resource_type === "role_grant" && (field === "resource" || field === "action")) {
+      return []
+    }
+    if (sameAuditValue(value.before, value.after)) return []
     return [[field, { before: value.before, after: value.after }]]
   })
 }
@@ -174,6 +197,15 @@ export function resolveAuditNames(
 
 export function shortAuditId(value: string): string {
   return value.length > 16 ? `${value.slice(0, 8)}…${value.slice(-4)}` : value
+}
+
+export function auditGrantDetails(
+  record: AuditLog,
+): { roleId: string; resource: string; action: string } | undefined {
+  if (record.resource_type !== "role_grant" || !record.resource_id) return undefined
+  const [roleId, resource, action, ...extra] = record.resource_id.split(":")
+  if (!roleId || !resource || !action || extra.length > 0) return undefined
+  return { roleId, resource, action }
 }
 
 export function auditTimeParts(
@@ -218,10 +250,9 @@ export function auditTargetName(
   record: AuditLog,
   names: Record<string, string>,
 ): string | undefined {
-  const resourceId =
-    record.resource_type === "role_grant"
-      ? record.resource_id?.split(":", 1)[0]
-      : record.resource_id
+  const resourceId = record.resource_type === "role_grant"
+    ? auditGrantDetails(record)?.roleId ?? record.resource_id?.split(":", 1)[0]
+    : record.resource_id
   if (!resourceId) return undefined
   return names[resourceId] ?? shortAuditId(resourceId)
 }
