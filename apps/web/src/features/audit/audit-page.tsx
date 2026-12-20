@@ -3,15 +3,18 @@ import type { ReactNode } from "react"
 import { useNavigate, useSearch } from "@tanstack/react-router"
 import {
   ArrowDownIcon,
+  CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   ChevronUpIcon,
+  CopyIcon,
   ListFilterIcon,
   SettingsIcon,
   XIcon,
 } from "lucide-react"
 import { enUS, vi } from "react-day-picker/locale"
 import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
 
 import { ApiError } from "@/api/client"
 import {
@@ -155,6 +158,68 @@ function auditDiffValue(
   return displayAuditValue(value, names, t("audit.emptyValue"))
 }
 
+function AuditDiffValue({
+  value,
+  t,
+}: {
+  value: string
+  t: ReturnType<typeof useTranslation>["t"]
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const expandable = value.length > 160
+
+  return (
+    <div className="min-w-0">
+      <span className={`break-words whitespace-pre-wrap${expandable && !expanded ? " line-clamp-4" : ""}`}>
+        {value}
+      </span>
+      {expandable && (
+        <Button
+          variant="link"
+          size="sm"
+          className="h-auto p-0"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {t(expanded ? "audit.collapseValue" : "audit.expandValue")}
+        </Button>
+      )}
+    </div>
+  )
+}
+
+function CopyRequestId({
+  requestId,
+  t,
+}: {
+  requestId: string
+  t: ReturnType<typeof useTranslation>["t"]
+}) {
+  const [copied, setCopied] = useState(false)
+
+  const copyRequestId = async () => {
+    try {
+      await navigator.clipboard.writeText(requestId)
+      setCopied(true)
+      toast.success(t("audit.requestIdCopied"))
+    } catch {
+      toast.error(t("audit.requestIdCopyFailed"))
+    }
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-2">
+      <code className="break-all font-mono text-xs">{requestId}</code>
+      <Button variant="outline" size="sm" onClick={() => void copyRequestId()}>
+        {copied
+          ? <CheckIcon data-icon="inline-start" />
+          : <CopyIcon data-icon="inline-start" />}
+        {t("audit.copyRequestId")}
+      </Button>
+    </div>
+  )
+}
+
 function AuditDiff({
   record,
   names,
@@ -186,13 +251,19 @@ function AuditDiff({
               {auditFieldLabel(field, t)}
             </TableHead>
             {!created && (
-              <TableCell className="max-w-0 break-words py-2 align-top whitespace-pre-wrap">
-                {auditDiffValue(record, field, change.before, names, t)}
+              <TableCell className="max-w-0 break-words py-2 align-top">
+                <AuditDiffValue
+                  value={auditDiffValue(record, field, change.before, names, t)}
+                  t={t}
+                />
               </TableCell>
             )}
             {!deleted && (
-              <TableCell className="max-w-0 break-words py-2 align-top whitespace-pre-wrap">
-                {auditDiffValue(record, field, change.after, names, t)}
+              <TableCell className="max-w-0 break-words py-2 align-top">
+                <AuditDiffValue
+                  value={auditDiffValue(record, field, change.after, names, t)}
+                  t={t}
+                />
               </TableCell>
             )}
           </TableRow>
@@ -931,6 +1002,11 @@ export function AuditLogView({
               </Button>
             </div>
           )}
+          {!logs.hasNextPage && (
+            <p className="text-center text-sm text-muted-foreground" role="status">
+              {t("audit.endOfList")}
+            </p>
+          )}
         </div>
       )}
       <Sheet open={!!opened} onOpenChange={(open) => !open && setOpened(null)}>
@@ -986,7 +1062,11 @@ export function AuditLogView({
                     <dt className="text-muted-foreground">{t("audit.userAgent")}</dt>
                     <dd className="min-w-0 break-all text-xs">{opened.user_agent ?? t("audit.notAvailable")}</dd>
                     <dt className="text-muted-foreground">{t("audit.requestId")}</dt>
-                    <dd className="min-w-0 break-all font-mono text-xs">{opened.request_id ?? t("audit.notAvailable")}</dd>
+                    <dd className="min-w-0">
+                      {opened.request_id
+                        ? <CopyRequestId requestId={opened.request_id} t={t} />
+                        : t("audit.notAvailable")}
+                    </dd>
                   </dl>
                 </section>
               </div>

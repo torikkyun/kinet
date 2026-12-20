@@ -1,10 +1,18 @@
 import { useState, type PropsWithChildren } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { toast } from "sonner"
 
 vi.mock("@/hooks/use-mobile", () => ({
   useIsMobile: () => false,
+}))
+
+vi.mock("sonner", () => ({
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+  },
 }))
 
 import type { AuditLog, AuditLogList } from "@/api/endpoints/audit"
@@ -62,6 +70,7 @@ function AuditHarness({
 
 describe("AuditLogView filtering", () => {
   beforeEach(() => {
+    vi.clearAllMocks()
     void i18n.changeLanguage("en")
   })
 
@@ -209,5 +218,60 @@ describe("AuditLogView filtering", () => {
     expect(await screen.findByRole("option", {
       name: "ARCH · Archived project · Archived",
     })).toBeTruthy()
+  })
+
+  it("expands long diff values and copies the request ID", async () => {
+    const requestId = "request-id-to-copy"
+    const longValue = "Long description ".repeat(20).trimEnd()
+    const source: AuditDataSource = {
+      listLogs: async () => ({
+        items: [{
+          ...record,
+          request_id: requestId,
+          changes: { description: { before: "Short value", after: longValue } },
+        }],
+        names: {},
+        next_cursor: null,
+      }),
+      listActors: async () => [],
+    }
+    const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard")
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    })
+
+    try {
+      render(<AuditHarness source={source} />, { wrapper: createWrapper })
+      fireEvent.click((await screen.findAllByRole("button", { name: /View details/ }))[0])
+
+      const dialog = await screen.findByRole("dialog")
+      const diffValue = await within(dialog).findByText(longValue)
+      expect(diffValue.className).toContain("line-clamp-4")
+      fireEvent.click(within(dialog).getByRole("button", { name: "Show more" }))
+      expect(diffValue.className).not.toContain("line-clamp-4")
+
+      fireEvent.click(within(dialog).getByRole("button", { name: "Copy" }))
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(requestId))
+      expect(toast.success).toHaveBeenCalledWith("Request ID copied")
+    } finally {
+      if (clipboardDescriptor) {
+        Object.defineProperty(navigator, "clipboard", clipboardDescriptor)
+      } else {
+        Reflect.deleteProperty(navigator, "clipboard")
+      }
+    }
+  })
+
+  it("shows an end-of-list status when there is no next cursor", async () => {
+    const source: AuditDataSource = {
+      listLogs: async () => ({ items: [record], names: {}, next_cursor: null }),
+      listActors: async () => [],
+    }
+
+    render(<AuditHarness source={source} />, { wrapper: createWrapper })
+
+    expect((await screen.findByRole("status")).textContent).toBe("All records shown.")
   })
 })
