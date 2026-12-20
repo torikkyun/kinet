@@ -280,6 +280,8 @@
     "emptyDescription": "Các thay đổi được ghi lại sẽ xuất hiện ở đây.",
     "newestFirst": "Mới nhất ở trên, càng xuống càng cũ",
     "changesTogether": "{{count}} thay đổi cùng lúc",
+    "requestGroupSummary": "Sự kiện này thuộc nhóm {{count}} thay đổi trong một lần lưu lúc {{time}}.",
+    "viewRequestGroup": "Xem cả nhóm",
     "oneSave": "Một lần lưu lúc {{time}}: {{count}} thay đổi dưới đây xảy ra cùng lúc, không có trước sau.",
     "openRecord": "Xem chi tiết: {{action}} {{target}}",
     "loadMore": "Tải thêm",

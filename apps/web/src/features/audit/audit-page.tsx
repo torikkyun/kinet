@@ -936,6 +936,25 @@ export function AuditLogView({
                 <SheetTitle>{actionLabel(opened)}</SheetTitle>
                 <SheetDescription className="break-words">{recordTitle(opened)}</SheetDescription>
               </SheetHeader>
+              {opened.request_id && opened.request_count > 1 && (
+                <div className="flex flex-col items-start gap-3 rounded-lg bg-muted/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-sm text-muted-foreground">
+                    {t("audit.requestGroupSummary", {
+                      time: auditTimeParts(opened.occurred_at, i18n.language).time,
+                      count: opened.request_count,
+                    })}
+                  </p>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      changeFilters({ request_id: opened.request_id ?? undefined })
+                      setOpened(null)
+                    }}
+                  >
+                    {t("audit.viewRequestGroup")}
+                  </Button>
+                </div>
+              )}
               <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-4">
                 <section className="flex flex-col gap-3">
                   <h3 className="font-medium">{t("audit.changes")}</h3>

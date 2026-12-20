@@ -120,6 +120,8 @@ describe("AuditLogView filtering", () => {
       listLogs: async () => ({
         items: [{
           ...record,
+          request_id: "single-request",
+          request_count: 1,
           resource_type: "user",
           action: "update",
           changes: {
@@ -141,5 +143,39 @@ describe("AuditLogView filtering", () => {
     expect(screen.getAllByText("Yes")).toHaveLength(2)
     expect(screen.getByText("Active")).toBeTruthy()
     expect(screen.getByText("Disabled")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "View entire group" })).toBeNull()
+  })
+
+  it("filters to the whole request group from a record sheet", async () => {
+    const groupedRecord = {
+      ...record,
+      request_id: "request-group",
+      request_count: 2,
+    }
+    const secondRecord = { ...groupedRecord, id: "00000000-0000-4000-8000-000000000005" }
+    const source: AuditDataSource = {
+      listLogs: vi.fn(async (filters) => ({
+        items: filters.request_id ? [groupedRecord, secondRecord] : [groupedRecord],
+        names: {},
+        next_cursor: null,
+      })),
+      listActors: async () => [],
+    }
+
+    render(<AuditHarness source={source} />, { wrapper: createWrapper })
+    fireEvent.click((await screen.findAllByRole("button", { name: "2 changes together" }))[0])
+    fireEvent.click((await screen.findAllByRole("button", { name: /View details/ }))[0])
+
+    expect(await screen.findByText(/one of 2 changes in the same save/)).toBeTruthy()
+    expect(await screen.findByRole("dialog")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "View entire group" }))
+
+    await waitFor(() => {
+      expect(source.listLogs).toHaveBeenLastCalledWith(
+        expect.objectContaining({ request_id: "request-group" }),
+        null,
+      )
+      expect(screen.queryByRole("dialog")).toBeNull()
+    })
   })
 })
