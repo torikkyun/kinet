@@ -4,6 +4,7 @@ import {
   ArrowDownIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  ListFilterIcon,
   XIcon,
 } from "lucide-react"
 import { enUS, vi } from "react-day-picker/locale"
@@ -24,6 +25,7 @@ import { PageHeader } from "@/components/page-header"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -33,6 +35,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { useProjects } from "@/hooks/use-projects"
 import { initials } from "@/lib/initials"
 
@@ -239,7 +242,7 @@ function AuditFilters({
   )
   const projectSelected = projects.find((project) => project.key === search.project)
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+    <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
       <Field>
         <FieldLabel htmlFor="audit-actor">{t("audit.actor")}</FieldLabel>
         <Select
@@ -368,6 +371,7 @@ export function AuditLogView({
   clearFilters: () => void
 }) {
   const { t, i18n } = useTranslation()
+  const isMobile = useIsMobile()
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const [opened, setOpened] = useState<AuditLog | null>(null)
   const [filterRevision, setFilterRevision] = useState(0)
@@ -572,33 +576,56 @@ export function AuditLogView({
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <PageHeader title={t("workspaceNav.audit")} description={description} />
-      <AuditFilters
-        search={search}
-        actors={actorItems}
-        projects={projects}
-        updateSearch={changeFilters}
-        t={t}
-        language={i18n.language}
-      />
-      {activeFilters && (
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("audit.activeFilters")}>
-          {activeFilterChips.map((filter) => (
-            <Button
-              key={filter.key}
-              variant="secondary"
-              size="xs"
-              aria-label={t("audit.removeFilter", { filter: filter.label })}
-              onClick={() => changeFilters(filter.clear)}
-            >
-              {filter.label}
-              <XIcon data-icon="inline-end" />
+      <div className="flex min-w-0 flex-col gap-3">
+        {isMobile ? (
+          <Collapsible className="flex flex-col gap-3">
+            <CollapsibleTrigger render={<Button variant="outline" className="w-full justify-start" />}>
+              <ListFilterIcon data-icon="inline-start" />
+              {t("audit.filters")}
+              {activeFilterChips.length > 0 && ` (${activeFilterChips.length})`}
+              <ChevronDownIcon data-icon="inline-end" className="ml-auto" />
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <AuditFilters
+                search={search}
+                actors={actorItems}
+                projects={projects}
+                updateSearch={changeFilters}
+                t={t}
+                language={i18n.language}
+              />
+            </CollapsibleContent>
+          </Collapsible>
+        ) : (
+          <AuditFilters
+            search={search}
+            actors={actorItems}
+            projects={projects}
+            updateSearch={changeFilters}
+            t={t}
+            language={i18n.language}
+          />
+        )}
+        {activeFilters && (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("audit.activeFilters")}>
+            {activeFilterChips.map((filter) => (
+              <Button
+                key={filter.key}
+                variant="secondary"
+                size="xs"
+                aria-label={t("audit.removeFilter", { filter: filter.label })}
+                onClick={() => changeFilters(filter.clear)}
+              >
+                {filter.label}
+                <XIcon data-icon="inline-end" />
+              </Button>
+            ))}
+            <Button variant="ghost" size="xs" onClick={clearAllFilters}>
+              {t("audit.clearFilters")}
             </Button>
-          ))}
-          <Button variant="ghost" size="xs" onClick={clearAllFilters}>
-            {t("audit.clearFilters")}
-          </Button>
-        </div>
-      )}
+          </div>
+        )}
+      </div>
       {merged.items.length === 0 ? (
         <Empty>
           <EmptyHeader>
@@ -711,7 +738,7 @@ export function AuditLogView({
                     <div className="grid min-w-0 gap-1">
                       <span className="font-medium">{action}</span>
                       <span className="min-w-0 break-words">{target}</span>
-                      <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                      <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
                         <Avatar size="sm">
                           <AvatarFallback>{initials(actorName(lead, merged.names, t))}</AvatarFallback>
                         </Avatar>

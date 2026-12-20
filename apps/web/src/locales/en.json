@@ -249,6 +249,7 @@
     },
     "project": "Project",
     "allProjects": "All",
+    "filters": "Filters",
     "dateRange": "Date range",
     "allDates": "Any time",
     "today": "Today",
