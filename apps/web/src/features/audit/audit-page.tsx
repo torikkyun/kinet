@@ -1144,6 +1144,7 @@ export function AuditPage() {
     .map(({ id, key, name }) => ({ id, key, name }))
   return (
     <AuditLogView
+      key={workspace.slug}
       scopeKey={`workspace:${workspace.slug}`}
       description={t("audit.workspaceDescription", { workspace: workspace.name })}
       projects={projects}
