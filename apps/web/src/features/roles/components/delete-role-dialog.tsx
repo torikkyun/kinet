@@ -1,9 +1,10 @@
+import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import { ApiError } from "@/api/client"
 import type { WorkspaceRole } from "@/api/endpoints/roles"
 import { ErrorAlert } from "@/components/error-alert"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -16,12 +17,14 @@ import {
 
 export function DeleteRoleDialog({
   role,
+  workspaceSlug,
   error,
   pending,
   onClose,
   onConfirm,
 }: {
   role: WorkspaceRole
+  workspaceSlug: string
   error: unknown
   pending: boolean
   onClose: () => void
@@ -62,6 +65,15 @@ export function DeleteRoleDialog({
           <AlertDialogCancel disabled={pending} onClick={onClose}>
             {roleInUse ? t("common.close") : t("roles.cancel")}
           </AlertDialogCancel>
+          {roleInUse && (
+            <Link
+              to="/w/$workspaceSlug/members"
+              params={{ workspaceSlug }}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {t("roles.viewAssignedMembers")}
+            </Link>
+          )}
           {!roleInUse && (
             <Button
               variant="destructive"

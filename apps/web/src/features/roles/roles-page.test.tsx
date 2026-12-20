@@ -52,6 +52,22 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("@tanstack/react-router", () => ({
+  Link: (
+    props: ComponentProps<"a"> & {
+      params?: { workspaceSlug: string }
+      to: string
+    },
+  ) => {
+    const { children, params, to, ...linkProps } = props
+    return (
+      <a
+        href={to.replace("$workspaceSlug", params?.workspaceSlug ?? "")}
+        {...linkProps}
+      >
+        {children}
+      </a>
+    )
+  },
   useBlocker: (options: unknown) => {
     mocks.route.options = options
     return {
@@ -1011,6 +1027,11 @@ describe("RolesPage", () => {
         "Workspace assignments: 1; project-specific assignments: 0. Reassign these people before deleting the role.",
       ),
     ).toBeTruthy()
+    expect(
+      within(screen.getByRole("alertdialog")).getByRole("link", {
+        name: "View these people",
+      }).getAttribute("href"),
+    ).toBe("/w/acme/members")
   })
 
   it("shows translated grant validation errors without technical paths", async () => {

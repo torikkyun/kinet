@@ -757,6 +757,7 @@ function RolesContent({
       {dialog === "delete" && selectedRole && (
         <DeleteRoleDialog
           role={selectedRole}
+          workspaceSlug={workspaceSlug}
           error={deleteMutation.error}
           pending={deleteMutation.isPending}
           onClose={() => {

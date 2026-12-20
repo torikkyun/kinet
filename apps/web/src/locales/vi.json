@@ -279,6 +279,7 @@
     "rename": "Đổi tên",
     "clone": "Nhân bản",
     "delete": "Xóa",
+    "viewAssignedMembers": "Xem những người này",
     "save": "Lưu",
     "cancel": "Hủy",
     "createTitle": "Tạo role",

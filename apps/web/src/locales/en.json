@@ -279,6 +279,7 @@
     "rename": "Rename",
     "clone": "Clone",
     "delete": "Delete",
+    "viewAssignedMembers": "View these people",
     "save": "Save",
     "cancel": "Cancel",
     "createTitle": "Create a role",
