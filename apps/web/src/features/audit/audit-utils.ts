@@ -176,6 +176,44 @@ export function shortAuditId(value: string): string {
   return value.length > 16 ? `${value.slice(0, 8)}…${value.slice(-4)}` : value
 }
 
+export function auditTimeParts(
+  value: string,
+  language: string,
+  now = new Date(),
+): {
+  relativeDay: "today" | "yesterday" | null
+  date: string
+  time: string
+  title: string
+} {
+  const date = new Date(value)
+  const dateStart = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const yesterdayStart = new Date(todayStart)
+  yesterdayStart.setDate(yesterdayStart.getDate() - 1)
+  let relativeDay: "today" | "yesterday" | null = null
+  if (dateStart.getTime() === todayStart.getTime()) relativeDay = "today"
+  else if (dateStart.getTime() === yesterdayStart.getTime()) relativeDay = "yesterday"
+  const dateOptions: Intl.DateTimeFormatOptions = {
+    day: "2-digit",
+    month: "2-digit",
+  }
+  if (date.getFullYear() !== now.getFullYear()) dateOptions.year = "numeric"
+
+  return {
+    relativeDay,
+    date: new Intl.DateTimeFormat(language, dateOptions).format(date),
+    time: new Intl.DateTimeFormat(language, {
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(date),
+    title: new Intl.DateTimeFormat(language, {
+      dateStyle: "full",
+      timeStyle: "long",
+    }).format(date),
+  }
+}
+
 export function auditTargetName(
   record: AuditLog,
   names: Record<string, string>,

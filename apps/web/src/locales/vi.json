@@ -251,6 +251,8 @@
     "allProjects": "Tất cả",
     "dateRange": "Khoảng ngày",
     "allDates": "Tất cả",
+    "today": "Hôm nay",
+    "yesterday": "Hôm qua",
     "clearDate": "Xóa ngày",
     "requestId": "Request ID",
     "requestPlaceholder": "Dán rồi nhấn Enter",

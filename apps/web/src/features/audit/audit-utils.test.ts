@@ -4,6 +4,7 @@ import { auditQuery, type AuditLog, type AuditLogList } from "@/api/endpoints/au
 import {
   auditDiffChanges,
   auditFiltersFromSearch,
+  auditTimeParts,
   groupAuditRequests,
   localDayBounds,
   mergeAuditPages,
@@ -93,6 +94,23 @@ describe("audit diff", () => {
       auditDiffChanges(record)[0][1].after,
       {},
     )).toBe("00000000…0102")
+  })
+})
+
+describe("audit timestamps", () => {
+  it("uses today and yesterday labels, omits the current year, and includes older years", () => {
+    const now = new Date(2026, 11, 20, 12)
+    const today = auditTimeParts(new Date(2026, 11, 20, 10).toISOString(), "en-US", now)
+    const yesterday = auditTimeParts(new Date(2026, 11, 19, 16).toISOString(), "en-US", now)
+    const sameYear = auditTimeParts(new Date(2026, 11, 10, 14).toISOString(), "en-US", now)
+    const anotherYear = auditTimeParts(new Date(2025, 11, 10, 14).toISOString(), "en-US", now)
+
+    expect(today.relativeDay).toBe("today")
+    expect(yesterday.relativeDay).toBe("yesterday")
+    expect(sameYear.relativeDay).toBeNull()
+    expect(sameYear.date).not.toContain("2026")
+    expect(anotherYear.date).toContain("2025")
+    expect(today.title).toContain("2026")
   })
 })
 

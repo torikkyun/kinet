@@ -251,6 +251,8 @@
     "allProjects": "All",
     "dateRange": "Date range",
     "allDates": "Any time",
+    "today": "Today",
+    "yesterday": "Yesterday",
     "clearDate": "Clear date",
     "requestId": "Request ID",
     "requestPlaceholder": "Paste and press Enter",

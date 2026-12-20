@@ -41,6 +41,7 @@ import {
   AUDIT_RESOURCE_TYPES,
   auditDiffChanges,
   auditFiltersFromSearch,
+  auditTimeParts,
   auditTargetName,
   groupAuditRequests,
   mergeAuditPages,
@@ -438,10 +439,16 @@ export function AuditLogView({
       ? `${t(`audit.resourceTypes.${record.resource_type}`, { defaultValue: record.resource_type })}: ${target}`
       : t(`audit.resourceTypes.${record.resource_type}`, { defaultValue: record.resource_type })
   }
-  const timeLabel = (record: AuditLog, withDate = false) =>
-    new Intl.DateTimeFormat(i18n.language, withDate
-      ? { dateStyle: "medium", timeStyle: "medium" }
-      : { hour: "2-digit", minute: "2-digit" }).format(new Date(record.occurred_at))
+  const timeLabel = (record: AuditLog) =>
+    new Intl.DateTimeFormat(i18n.language, {
+      dateStyle: "medium",
+      timeStyle: "medium",
+    }).format(new Date(record.occurred_at))
+  const shortTimeLabel = (record: AuditLog) => {
+    const parts = auditTimeParts(record.occurred_at, i18n.language)
+    const day = parts.relativeDay ? t(`audit.${parts.relativeDay}`) : parts.date
+    return `${day} ${parts.time}`
+  }
   const onNext = () => {
     if (!logs.isFetchingNextPage) void logs.fetchNextPage()
   }
@@ -631,7 +638,9 @@ export function AuditLogView({
                     <Fragment key={group.key}>
                       <TableRow data-audit-row>
                         <TableCell className="text-xs tabular-nums text-muted-foreground">
-                          {timeLabel(lead, false)}
+                          <time dateTime={lead.occurred_at} title={timeLabel(lead)}>
+                            {shortTimeLabel(lead)}
+                          </time>
                         </TableCell>
                         <TableCell>
                           <div className="flex min-w-0 items-center gap-2">
@@ -657,12 +666,18 @@ export function AuditLogView({
                           <TableCell colSpan={5}>
                             <div className="flex min-w-0 flex-col gap-2 rounded-lg bg-muted/50 p-3">
                               <p className="text-sm text-muted-foreground">
-                                {t("audit.oneSave", { time: timeLabel(lead, true) })}
+                                {t("audit.oneSave", { time: timeLabel(lead) })}
                               </p>
                               <ul className="flex min-w-0 flex-col gap-1">
                                 {group.records.map((record) => (
                                   <li key={record.id} className="grid min-w-0 gap-2 border-t py-2 md:grid-cols-[8rem_13rem_15rem_minmax(0,1fr)_10rem]">
-                                    <span className="text-xs tabular-nums text-muted-foreground">{timeLabel(record, false)}</span>
+                                    <time
+                                      className="text-xs tabular-nums text-muted-foreground"
+                                      dateTime={record.occurred_at}
+                                      title={timeLabel(record)}
+                                    >
+                                      {shortTimeLabel(record)}
+                                    </time>
                                     <span className="min-w-0 break-words">{actorName(record, merged.names, t)}</span>
                                     <span className="min-w-0 break-words">{actionLabel(record)}</span>
                                     <Button
@@ -702,7 +717,9 @@ export function AuditLogView({
                         </Avatar>
                         <span className="min-w-0 break-words">{actorName(lead, merged.names, t)}</span>
                         <span aria-hidden>·</span>
-                        <span title={timeLabel(lead, true)}>{timeLabel(lead, false)}</span>
+                        <time dateTime={lead.occurred_at} title={timeLabel(lead)}>
+                          {shortTimeLabel(lead)}
+                        </time>
                         <span aria-hidden>·</span>
                         <span className="min-w-0 break-words" title={location.title}>{location.label}</span>
                       </span>
@@ -712,7 +729,7 @@ export function AuditLogView({
                   {isGroup && isExpanded && (
                     <div className="flex min-w-0 flex-col gap-2 rounded-lg bg-muted/50 p-3">
                       <p className="text-sm text-muted-foreground">
-                        {t("audit.oneSave", { time: timeLabel(lead, true) })}
+                        {t("audit.oneSave", { time: timeLabel(lead) })}
                       </p>
                       <ul className="flex min-w-0 flex-col gap-1">
                         {group.records.map((record) => (
@@ -772,7 +789,7 @@ export function AuditLogView({
                     <dt className="text-muted-foreground">{t("audit.actor")}</dt>
                     <dd className="min-w-0 break-words">{currentActorName}</dd>
                     <dt className="text-muted-foreground">{t("audit.time")}</dt>
-                    <dd>{timeLabel(opened, true)}</dd>
+                    <dd>{timeLabel(opened)}</dd>
                     <dt className="text-muted-foreground">{t("audit.location")}</dt>
                     <dd className="min-w-0 break-words">
                       {opened.workspace_id
