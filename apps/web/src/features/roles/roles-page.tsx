@@ -623,7 +623,7 @@ function RolesContent({
                       </Alert>
                     )}
                     {commentHasNoEffect && (
-                      <Alert className="mb-4">
+                      <Alert className="mb-4 has-data-[slot=alert-action]:pr-2.5 sm:has-data-[slot=alert-action]:pr-18">
                         <TriangleAlertIcon />
                         <AlertTitle>
                           {t("roles.commentPermissionWarning.title")}
@@ -632,7 +632,7 @@ function RolesContent({
                           {t("roles.commentPermissionWarning.description")}
                         </AlertDescription>
                         {canEdit && workItemReadPermission && (
-                          <AlertAction>
+                          <AlertAction className="static col-start-2 mt-1 justify-self-start sm:absolute sm:top-2 sm:right-2">
                             <Button
                               size="sm"
                               variant="outline"
