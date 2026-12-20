@@ -94,4 +94,24 @@ describe("AuditLogView filtering", () => {
       resolveFiltered({ items: [record], names: {}, next_cursor: null })
     })
   })
+
+  it("uses a settings icon instead of initials for system actors", async () => {
+    const source: AuditDataSource = {
+      listLogs: async () => ({
+        items: [{ ...record, actor_type: "system", actor_id: null }],
+        names: {},
+        next_cursor: null,
+      }),
+      listActors: async () => [],
+    }
+
+    render(<AuditHarness source={source} />, { wrapper: createWrapper })
+    const systemActors = await screen.findAllByText("System", { exact: true })
+    expect(systemActors).toHaveLength(2)
+    for (const systemActor of systemActors) {
+      const fallback = systemActor.parentElement?.querySelector('[data-slot="avatar-fallback"]')
+      expect(fallback?.querySelector("svg")).not.toBeNull()
+      expect(fallback?.textContent).toBe("")
+    }
+  })
 })

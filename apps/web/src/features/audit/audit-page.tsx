@@ -7,6 +7,7 @@ import {
   ChevronRightIcon,
   ChevronUpIcon,
   ListFilterIcon,
+  SettingsIcon,
   XIcon,
 } from "lucide-react"
 import { enUS, vi } from "react-day-picker/locale"
@@ -778,7 +779,11 @@ export function AuditLogView({
                         <TableCell className="whitespace-normal">
                           <div className="flex min-w-0 items-center gap-2">
                             <Avatar size="sm">
-                              <AvatarFallback>{initials(actorName(lead, merged.names, t))}</AvatarFallback>
+                              <AvatarFallback>
+                                {lead.actor_type === "system"
+                                  ? <SettingsIcon aria-hidden="true" />
+                                  : initials(actorName(lead, merged.names, t))}
+                              </AvatarFallback>
                             </Avatar>
                             <span className="min-w-0 break-words">{actorName(lead, merged.names, t)}</span>
                           </div>
@@ -851,7 +856,11 @@ export function AuditLogView({
                       <span className="min-w-0 break-words">{target}</span>
                       <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
                         <Avatar size="sm">
-                          <AvatarFallback>{initials(actorName(lead, merged.names, t))}</AvatarFallback>
+                          <AvatarFallback>
+                            {lead.actor_type === "system"
+                              ? <SettingsIcon aria-hidden="true" />
+                              : initials(actorName(lead, merged.names, t))}
+                          </AvatarFallback>
                         </Avatar>
                         <span className="min-w-0 break-words">{actorName(lead, merged.names, t)}</span>
                         <span aria-hidden>·</span>
