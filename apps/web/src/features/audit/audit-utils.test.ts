@@ -14,6 +14,7 @@ import {
   auditGrantDetails,
   auditScopeChange,
   auditTimeParts,
+  formatAuditDate,
   groupAuditRequests,
   localDayBounds,
   mergeAuditPages,
@@ -233,6 +234,7 @@ describe("audit diff", () => {
     expect(auditTargetName(settings, {})).toBeUndefined()
     expect(auditTargetName(template, {})).toBe("invite · vi")
   })
+
 })
 
 describe("audit timestamps", () => {
@@ -242,6 +244,7 @@ describe("audit timestamps", () => {
     const yesterday = auditTimeParts(new Date(2026, 11, 19, 16).toISOString(), "en-US", now)
     const sameYear = auditTimeParts(new Date(2026, 11, 10, 14).toISOString(), "en-US", now)
     const anotherYear = auditTimeParts(new Date(2025, 11, 10, 14).toISOString(), "en-US", now)
+    const vietnamese = auditTimeParts(new Date(2026, 11, 17, 10).toISOString(), "vi", now)
 
     expect(today.relativeDay).toBe("today")
     expect(yesterday.relativeDay).toBe("yesterday")
@@ -249,6 +252,9 @@ describe("audit timestamps", () => {
     expect(sameYear.date).not.toContain("2026")
     expect(anotherYear.date).toContain("2025")
     expect(today.title).toContain("2026")
+    expect(vietnamese.date).toBe("17/12")
+    expect(formatAuditDate("2026-12-17", "vi")).toBe("17/12")
+    expect(formatAuditDate("2026-12-17", "en-US")).toBe("12/17")
   })
 })
 

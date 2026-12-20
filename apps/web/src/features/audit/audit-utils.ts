@@ -265,6 +265,25 @@ export function shortAuditId(value: string): string {
   return value.length > 16 ? `${value.slice(0, 8)}…${value.slice(-4)}` : value
 }
 
+function formatAuditDateParts(
+  date: Date,
+  language: string,
+  includeYear = false,
+): string {
+  const options: Intl.DateTimeFormatOptions = { day: "2-digit", month: "2-digit" }
+  if (includeYear) options.year = "numeric"
+  return new Intl.DateTimeFormat(language, options)
+    .formatToParts(date)
+    .filter((part) => part.type !== "literal")
+    .map((part) => part.value)
+    .join("/")
+}
+
+export function formatAuditDate(value: string, language: string): string {
+  const [year, month, day] = value.split("-").map(Number)
+  return formatAuditDateParts(new Date(year, month - 1, day), language)
+}
+
 export function auditGrantDetails(
   record: AuditLog,
 ): { roleId: string; resource: string; action: string } | undefined {
@@ -292,15 +311,9 @@ export function auditTimeParts(
   let relativeDay: "today" | "yesterday" | null = null
   if (dateStart.getTime() === todayStart.getTime()) relativeDay = "today"
   else if (dateStart.getTime() === yesterdayStart.getTime()) relativeDay = "yesterday"
-  const dateOptions: Intl.DateTimeFormatOptions = {
-    day: "2-digit",
-    month: "2-digit",
-  }
-  if (date.getFullYear() !== now.getFullYear()) dateOptions.year = "numeric"
-
   return {
     relativeDay,
-    date: new Intl.DateTimeFormat(language, dateOptions).format(date),
+    date: formatAuditDateParts(date, language, date.getFullYear() !== now.getFullYear()),
     time: new Intl.DateTimeFormat(language, {
       hour: "2-digit",
       minute: "2-digit",

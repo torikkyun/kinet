@@ -47,6 +47,7 @@ import {
   AUDIT_RESOURCE_TYPES,
   auditDiffChanges,
   auditFiltersFromSearch,
+  formatAuditDate,
   auditGrantDetails,
   auditTimeParts,
   auditTargetName,
@@ -216,10 +217,10 @@ function AuditDateFilter({
   const to = localDate(search.to)
   const locale = language.startsWith("vi") ? vi : enUS
   let dateLabel = t("audit.allDates")
-  if (from) {
-    dateLabel = new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(from)
-    if (to) {
-      dateLabel += ` – ${new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(to)}`
+  if (search.from) {
+    dateLabel = formatAuditDate(search.from, language)
+    if (search.to) {
+      dateLabel += ` – ${formatAuditDate(search.to, language)}`
     }
   }
 
@@ -237,6 +238,7 @@ function AuditDateFilter({
             locale={locale}
             selected={from ? { from, to } : undefined}
             defaultMonth={from ?? new Date()}
+            disabled={{ after: new Date() }}
             onSelect={(range) => updateSearch({
               from: range?.from ? dateValue(range.from) : undefined,
               to: range?.to ? dateValue(range.to) : undefined,
@@ -658,7 +660,9 @@ export function AuditLogView({
     const dates = [search.from, search.to].filter((date): date is string => Boolean(date))
     activeFilterChips.push({
       key: "date",
-      label: `${t("audit.dateRange")}: ${dates.join(" – ")}`,
+      label: `${t("audit.dateRange")}: ${dates
+        .map((date) => formatAuditDate(date, i18n.language))
+        .join(" – ")}`,
       clear: { from: undefined, to: undefined },
     })
   }
