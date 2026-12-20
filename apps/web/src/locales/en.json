@@ -266,7 +266,7 @@
     "emptyDescription": "Recorded changes will appear here.",
     "newestFirst": "Newest first, oldest as you go down",
     "changesTogether": "{{count}} changes together",
-    "oneSave": "One save at {{time}}, no before/after order.",
+    "oneSave": "One save at {{time}}: {{count}} changes below happened together, in no before/after order.",
     "openRecord": "View details: {{action}} {{target}}",
     "loadMore": "Load more",
     "loadingMore": "Loading…",

@@ -58,6 +58,13 @@ describe("audit request grouping", () => {
       ["3", ["3"], 1],
       ["4", ["4"], 1],
     ])
+    expect(groupAuditRequests(records)[0].records.map((record) => [
+      record.actor_id,
+      record.occurred_at,
+    ])).toEqual([
+      ["00000000-0000-4000-8000-000000000001", "2026-12-20T03:00:00Z"],
+      ["00000000-0000-4000-8000-000000000001", "2026-12-20T03:00:00Z"],
+    ])
   })
 
   it("appends pages without losing page-local names", () => {

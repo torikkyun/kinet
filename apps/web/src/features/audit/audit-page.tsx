@@ -693,29 +693,20 @@ export function AuditLogView({
                           <TableCell colSpan={5}>
                             <div className="flex min-w-0 flex-col gap-2 rounded-lg bg-muted/50 p-3">
                               <p className="text-sm text-muted-foreground">
-                                {t("audit.oneSave", { time: timeLabel(lead) })}
+                                {t("audit.oneSave", {
+                                  time: auditTimeParts(lead.occurred_at, i18n.language).time,
+                                  count: group.requestCount,
+                                })}
                               </p>
                               <ul className="flex min-w-0 flex-col gap-1">
                                 {group.records.map((record) => (
-                                  <li key={record.id} className="grid min-w-0 gap-2 border-t py-2 md:grid-cols-[8rem_13rem_15rem_minmax(0,1fr)_10rem]">
-                                    <time
-                                      className="text-xs tabular-nums text-muted-foreground"
-                                      dateTime={record.occurred_at}
-                                      title={timeLabel(record)}
-                                    >
-                                      {shortTimeLabel(record)}
-                                    </time>
-                                    <span className="min-w-0 break-words">{actorName(record, merged.names, t)}</span>
+                                  <li key={record.id} className="grid min-w-0 gap-2 border-t py-2 md:grid-cols-[15rem_minmax(0,1fr)_10rem_auto]">
                                     <span className="min-w-0 break-words">{actionLabel(record)}</span>
-                                    <Button
-                                      variant="link"
-                                      className="h-auto min-w-0 justify-start whitespace-normal px-0 py-0 text-left"
-                                      aria-label={t("audit.openRecord", { action: actionLabel(record), target: recordTitle(record) })}
-                                      onClick={() => setOpened(record)}
-                                    >
+                                    <span className="min-w-0 break-words">
                                       {auditTargetName(record, merged.names) ?? recordTitle(record)}
-                                    </Button>
+                                    </span>
                                     <span className="min-w-0 break-words text-muted-foreground">{locationName(record)}</span>
+                                    {openButton(record)}
                                   </li>
                                 ))}
                               </ul>
@@ -756,7 +747,10 @@ export function AuditLogView({
                   {isGroup && isExpanded && (
                     <div className="flex min-w-0 flex-col gap-2 rounded-lg bg-muted/50 p-3">
                       <p className="text-sm text-muted-foreground">
-                        {t("audit.oneSave", { time: timeLabel(lead) })}
+                        {t("audit.oneSave", {
+                          time: auditTimeParts(lead.occurred_at, i18n.language).time,
+                          count: group.requestCount,
+                        })}
                       </p>
                       <ul className="flex min-w-0 flex-col gap-1">
                         {group.records.map((record) => (
