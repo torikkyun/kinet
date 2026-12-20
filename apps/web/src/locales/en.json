@@ -333,6 +333,19 @@
     "notAssigned": "Not assigned to anyone",
     "notAssignedInWorkspace": "Not assigned in this workspace",
     "memberAdmin": "Member-admin role",
+    "memberAdminWarning": {
+      "title": "This role will become a member-admin role",
+      "description": "After saving, only Godmode can assign this role or change or revoke a member who has it."
+    },
+    "memberAdminRemovedWarning": {
+      "title": "This role will no longer be a member-admin role",
+      "description": "After saving, members with sufficient permissions can assign or revoke this role, not just Godmode."
+    },
+    "commentPermissionWarning": {
+      "title": "Comment permissions have no effect",
+      "description": "Comment access also requires read access to a work item."
+    },
+    "grantWorkItemRead": "Grant Read",
     "noDescription": "No description.",
     "emptyTitle": "No roles in this workspace",
     "emptyDescription": "There are no roles to view.",

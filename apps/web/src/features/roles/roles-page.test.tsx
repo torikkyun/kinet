@@ -513,6 +513,114 @@ describe("RolesPage", () => {
     ).toBeTruthy()
   })
 
+  it("warns when draft grants make the role a member-admin role", () => {
+    mocks.workspace = {
+      can: { manage_roles: true, read_roles: true },
+      name: "Acme",
+      slug: "acme",
+    }
+    const nonAdminGrants = grants.filter(
+      (grant) => grant.resource !== "member" || grant.action === "read",
+    )
+    mocks.roles = [
+      {
+        ...role(1, "Analyst"),
+        can: { clone: false, delete: false, update: true },
+        grants: nonAdminGrants,
+        is_member_admin: false,
+      },
+    ]
+
+    render(<RolesPage workspaceSlug="acme" />)
+
+    expect(
+      screen.queryByText("This role will become a member-admin role"),
+    ).toBeNull()
+    const memberTrigger = screen.getByRole("button", { name: /^Member/ })
+    const memberMatrix = memberTrigger.parentElement!
+    fireEvent.click(memberTrigger)
+    fireEvent.click(
+      within(memberMatrix).getByRole("checkbox", {
+        name: "Member: Create",
+      }),
+    )
+
+    expect(
+      screen.getByText("This role will become a member-admin role"),
+    ).toBeTruthy()
+  })
+
+  it("warns when draft grants stop making the role a member-admin role", () => {
+    mocks.workspace = {
+      can: { manage_roles: true, read_roles: true },
+      name: "Acme",
+      slug: "acme",
+    }
+    const onlyMemberReadAndCreate = grants.filter(
+      (grant) =>
+        grant.resource !== "member" ||
+        grant.action === "read" ||
+        grant.action === "create",
+    )
+    mocks.roles = [
+      {
+        ...role(0, "Administrator"),
+        can: { clone: false, delete: false, update: true },
+        grants: onlyMemberReadAndCreate,
+        is_member_admin: true,
+      },
+    ]
+
+    render(<RolesPage workspaceSlug="acme" />)
+
+    const memberTrigger = screen.getByRole("button", { name: /^Member/ })
+    const memberMatrix = memberTrigger.parentElement!
+    fireEvent.click(memberTrigger)
+    fireEvent.click(
+      within(memberMatrix).getByRole("checkbox", {
+        name: "Member: Create",
+      }),
+    )
+
+    expect(
+      screen.getByText("This role will no longer be a member-admin role"),
+    ).toBeTruthy()
+  })
+
+  it("warns about ineffective comment access and offers to grant work item read", () => {
+    mocks.workspace = {
+      can: { manage_roles: true, read_roles: true },
+      name: "Acme",
+      slug: "acme",
+    }
+    const commentOnlyGrants = grants.filter(
+      (grant) => grant.resource !== "work_item" || grant.action !== "read",
+    )
+    mocks.roles = [
+      {
+        ...role(1, "Comment role"),
+        can: { clone: false, delete: false, update: true },
+        grants: [
+          ...commentOnlyGrants,
+          {
+            action: "read",
+            field_groups: [],
+            resource: "comment",
+            scope: "all",
+          },
+        ],
+        is_member_admin: false,
+      },
+    ]
+
+    render(<RolesPage workspaceSlug="acme" />)
+
+    expect(screen.getByText("Comment permissions have no effect")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Grant Read" }))
+
+    expect(screen.queryByText("Comment permissions have no effect")).toBeNull()
+  })
+
   it("does not describe a role with overrides as unassigned", () => {
     mocks.roles = [
       {

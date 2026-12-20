@@ -333,6 +333,19 @@
     "notAssigned": "Chưa gán cho ai",
     "notAssignedInWorkspace": "Chưa gán ở workspace",
     "memberAdmin": "Role quản trị member",
+    "memberAdminWarning": {
+      "title": "Role này sẽ thành role quản trị member",
+      "description": "Sau khi lưu, chỉ Godmode mới gán được role này hoặc đổi, thu hồi member đang giữ role."
+    },
+    "memberAdminRemovedWarning": {
+      "title": "Role này sẽ không còn là role quản trị member",
+      "description": "Sau khi lưu, người có đủ quyền cũng gán và thu hồi được role này, không chỉ Godmode."
+    },
+    "commentPermissionWarning": {
+      "title": "Quyền comment chưa có tác dụng",
+      "description": "Muốn dùng quyền comment, người dùng cũng cần quyền xem work item."
+    },
+    "grantWorkItemRead": "Cấp quyền xem",
     "noDescription": "Chưa có mô tả.",
     "emptyTitle": "Workspace chưa có role",
     "emptyDescription": "Chưa có role nào để xem.",

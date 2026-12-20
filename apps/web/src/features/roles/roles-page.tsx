@@ -5,8 +5,11 @@ import {
   CopyIcon,
   PencilIcon,
   PlusIcon,
+  ShieldAlertIcon,
   ShieldCheckIcon,
+  ShieldIcon,
   Trash2Icon,
+  TriangleAlertIcon,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -20,6 +23,12 @@ import type {
 import { ErrorAlert } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
 import { PageHeader } from "@/components/page-header"
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -74,6 +83,20 @@ type DiscardIntent =
 
 function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404
+}
+
+function isGrantScope(scope: string): scope is RoleGrantDraft["scope"] {
+  return scope === "all" || scope === "own" || scope === "assigned"
+}
+
+function isMemberAdminGrant(grants: RoleGrantDraft[]): boolean {
+  return grants.some(
+    (grant) =>
+      grant.resource === "member" &&
+      (grant.action === "create" ||
+        grant.action === "update" ||
+        grant.action === "delete"),
+  )
 }
 
 function grantSnapshot(grants: RoleGrantDraft[]): string {
@@ -243,6 +266,10 @@ function RolesContent({
   const grantsMutation = useReplaceRoleGrants(workspaceSlug)
   const selectedRole =
     roles.find((role) => role.id === selectedRoleId) ?? roles[0]
+  const canEdit =
+    selectedRole !== undefined &&
+    workspace.can.manage_roles &&
+    selectedRole.can.update
   let assignmentLabel = t("roles.notAssigned")
   if (selectedRole?.workspace_member_count) {
     assignmentLabel = t("roles.assignedCount", {
@@ -266,10 +293,29 @@ function RolesContent({
   const roleAssignmentCount = selectedRole
     ? selectedRole.workspace_member_count + selectedRole.override_count
     : 0
-  const canEdit =
-    selectedRole !== undefined &&
-    workspace.can.manage_roles &&
-    selectedRole.can.update
+  const activeGrants =
+    draftGrants ?? (selectedRole?.grants as RoleGrantDraft[] | undefined) ?? []
+  let draftIsMemberAdmin = selectedRole?.is_member_admin ?? false
+  if (draftGrants) draftIsMemberAdmin = isMemberAdminGrant(draftGrants)
+  const willBecomeMemberAdmin =
+    canEdit &&
+    isDirty &&
+    selectedRole?.is_member_admin === false &&
+    draftIsMemberAdmin
+  const willStopBeingMemberAdmin =
+    canEdit &&
+    isDirty &&
+    selectedRole?.is_member_admin === true &&
+    !draftIsMemberAdmin
+  const commentHasNoEffect =
+    activeGrants.some((grant) => grant.resource === "comment") &&
+    !activeGrants.some(
+      (grant) => grant.resource === "work_item" && grant.action === "read",
+    )
+  const workItemReadPermission = catalog.find(
+    (permission) =>
+      permission.resource === "work_item" && permission.action === "read",
+  )
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next }) =>
       isDirty && current.pathname !== next.pathname,
@@ -548,6 +594,63 @@ function RolesContent({
                     </div>
                   </div>
                   <div className="min-w-0">
+                    {willBecomeMemberAdmin && (
+                      <Alert className="mb-4">
+                        <ShieldAlertIcon />
+                        <AlertTitle>
+                          {t("roles.memberAdminWarning.title")}
+                        </AlertTitle>
+                        <AlertDescription>
+                          {t("roles.memberAdminWarning.description")}
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                    {willStopBeingMemberAdmin && (
+                      <Alert className="mb-4">
+                        <ShieldIcon />
+                        <AlertTitle>
+                          {t("roles.memberAdminRemovedWarning.title")}
+                        </AlertTitle>
+                        <AlertDescription>
+                          {t("roles.memberAdminRemovedWarning.description")}
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                    {commentHasNoEffect && (
+                      <Alert className="mb-4">
+                        <TriangleAlertIcon />
+                        <AlertTitle>
+                          {t("roles.commentPermissionWarning.title")}
+                        </AlertTitle>
+                        <AlertDescription>
+                          {t("roles.commentPermissionWarning.description")}
+                        </AlertDescription>
+                        {canEdit && workItemReadPermission && (
+                          <AlertAction>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                changeGrant(
+                                  {
+                                    action: "read",
+                                    field_groups: [],
+                                    resource: "work_item",
+                                    scope:
+                                      workItemReadPermission.scopes.find(
+                                        isGrantScope,
+                                      ) ?? "all",
+                                  },
+                                  undefined,
+                                )
+                              }
+                            >
+                              {t("roles.grantWorkItemRead")}
+                            </Button>
+                          </AlertAction>
+                        )}
+                      </Alert>
+                    )}
                     {grantsMutation.error !== null && (
                       <div className="mb-4">
                         <ErrorAlert error={grantsMutation.error} />
