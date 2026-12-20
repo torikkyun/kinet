@@ -156,6 +156,186 @@
     "creating": "Creating…",
     "cancel": "Cancel"
   },
+  "audit": {
+    "workspaceDescription": "Changes in {{workspace}}. Times use your browser's time zone.",
+    "godDescription": "Changes across the instance and all workspaces. Times use your browser's time zone.",
+    "scope": "Scope",
+    "allScope": "All",
+    "instanceScope": "Instance level",
+    "instanceLevel": "Instance level",
+    "emptyValue": "(empty)",
+    "yes": "Yes",
+    "no": "No",
+    "userStatuses": {
+      "invited": "Invited",
+      "active": "Active",
+      "disabled": "Disabled"
+    },
+    "actor": "Actor",
+    "actorTypes": {
+      "user": "User",
+      "system": "System",
+      "agent": "Agent"
+    },
+    "system": "System",
+    "allActors": "All",
+    "resourceType": "Resource type",
+    "allResourceTypes": "All",
+    "resourceTypes": {
+      "user": "Account",
+      "workspace": "Workspace",
+      "project": "Project",
+      "role": "Role",
+      "role_grant": "Role grant",
+      "workspace_membership": "Workspace member",
+      "project_membership": "Project role",
+      "instance_settings": "Instance settings",
+      "smtp_settings": "SMTP settings",
+      "email_template": "Email template"
+    },
+    "table": {
+      "time": "Time",
+      "who": "Who",
+      "what": "What",
+      "on": "On",
+      "where": "Where",
+      "actions": "Actions"
+    },
+    "grantSetUpdate": "Change permission set",
+    "moreLocations": "{{first}} +{{count}} more",
+    "actions": {
+      "workspace": {
+        "create": "Create workspace",
+        "update": "Update workspace"
+      },
+      "project": {
+        "create": "Create project",
+        "update": "Update project"
+      },
+      "role": {
+        "create": "Create role",
+        "update": "Update role",
+        "delete": "Delete role"
+      },
+      "role_grant": {
+        "create": "Grant permission",
+        "update": "Change permission",
+        "delete": "Revoke permission"
+      },
+      "workspace_membership": {
+        "create": "Add member",
+        "invite": "Invite member",
+        "invite_resend": "Resend invitation",
+        "update": "Change workspace role",
+        "delete": "Revoke membership"
+      },
+      "project_membership": {
+        "create": "Set project role",
+        "update": "Change project role",
+        "delete": "Remove project role"
+      },
+      "user": {
+        "create": "Create account",
+        "register": "Register first Godmode account",
+        "update": "Update account",
+        "activate": "Activate account",
+        "login": "Sign in",
+        "login_failed": "Failed sign-in",
+        "logout": "Sign out",
+        "password_change": "Change password",
+        "password_reset": "Reset password",
+        "user_disable": "Disable account",
+        "user_enable": "Enable account",
+        "godmode_grant": "Grant Godmode",
+        "godmode_revoke": "Revoke Godmode"
+      },
+      "instance_settings": {
+        "update": "Update instance settings"
+      },
+      "smtp_settings": {
+        "create": "Set up SMTP",
+        "update": "Update SMTP settings"
+      },
+      "email_template": {
+        "create": "Create email template",
+        "update": "Update email template"
+      }
+    },
+    "project": "Project",
+    "allProjects": "All",
+    "archivedProject": "Archived",
+    "filters": "Filters",
+    "dateRange": "Date range",
+    "allDates": "Any time",
+    "today": "Today",
+    "last7Days": "Last 7 days",
+    "last30Days": "Last 30 days",
+    "yesterday": "Yesterday",
+    "clearDate": "Clear date",
+    "requestId": "Request ID",
+    "requestPlaceholder": "Paste and press Enter",
+    "copyRequestId": "Copy",
+    "requestIdCopied": "Request ID copied",
+    "requestIdCopyFailed": "Could not copy request ID",
+    "expandValue": "Show more",
+    "collapseValue": "Collapse",
+    "endOfList": "All records shown.",
+    "activeFilters": "Active filters",
+    "removeFilter": "Remove {{filter}} filter",
+    "clearFilters": "Clear all filters",
+    "noMatchesTitle": "No matching records",
+    "noMatchesDescription": "Remove a filter or choose a wider date range.",
+    "emptyTitle": "No changes yet",
+    "emptyDescription": "Recorded changes will appear here.",
+    "newestFirst": "Newest first, oldest as you go down",
+    "changesTogether": "{{count}} changes together",
+    "requestGroupSummary": "This event is one of {{count}} changes in the same save at {{time}}.",
+    "viewRequestGroup": "View entire group",
+    "oneSave": "One save at {{time}}: {{count}} changes below happened together, in no before/after order.",
+    "openRecord": "View details: {{action}} {{target}}",
+    "loadMore": "Load more",
+    "loadingMore": "Loading…",
+    "changes": "Changes",
+    "source": "Source",
+    "field": "Field",
+    "fields": {
+      "name": "Name",
+      "slug": "Slug",
+      "key": "Project key",
+      "description": "Description",
+      "start_date": "Start date",
+      "target_date": "End date",
+      "archived_at": "Archived on",
+      "email": "Email",
+      "status": "Status",
+      "is_godmode": "Godmode access",
+      "locale": "Language",
+      "role_id": "Role",
+      "scope": "Scope",
+      "field_groups": "Field groups",
+      "timezone": "Time zone",
+      "host": "Host",
+      "port": "Port",
+      "username": "Username",
+      "from_address": "From address",
+      "from_name": "Sender name",
+      "use_tls": "TLS",
+      "has_password": "Password configured",
+      "subject": "Subject",
+      "body": "Body"
+    },
+    "before": "Before",
+    "after": "After",
+    "beforeDelete": "Value before deletion",
+    "value": "Value",
+    "noDiff": "No data changes are available for this event. Sensitive data remains as returned by the API.",
+    "time": "Time",
+    "location": "Location",
+    "instance": "Instance level",
+    "ip": "IP",
+    "userAgent": "Browser",
+    "notAvailable": "Not available"
+  },
   "projectSettings": {
     "title": "Project settings",
     "description": "Project key: {{key}}",

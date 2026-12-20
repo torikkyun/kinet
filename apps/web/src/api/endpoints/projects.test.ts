@@ -44,6 +44,23 @@ describe("project endpoints", () => {
     ])
   })
 
+  it("includes archived projects when requested", async () => {
+    vi.stubEnv("VITE_API_URL", "https://api.test")
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ items: [], next_cursor: null }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await listProjects("acme", true)
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://api.test/api/v1/workspaces/acme/projects?limit=200&include_archived=true",
+    )
+  })
+
   it("uses the project patch and override endpoints with their expected payloads", async () => {
     vi.stubEnv("VITE_API_URL", "https://api.test")
     const calls: { url: string; method: string; body: string | null }[] = []

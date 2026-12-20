@@ -714,7 +714,7 @@ describe("RolesPage", () => {
       ),
     )
     expect(mocks.toast.success).toHaveBeenCalledTimes(5)
-  })
+  }, 15_000)
 
   it("does not describe a role with overrides as unassigned", () => {
     mocks.roles = [

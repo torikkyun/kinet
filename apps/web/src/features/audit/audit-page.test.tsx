@@ -1,0 +1,319 @@
+import { useState, type PropsWithChildren } from "react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { toast } from "sonner"
+
+vi.mock("@/hooks/use-mobile", () => ({
+  useIsMobile: () => false,
+}))
+
+vi.mock("sonner", () => ({
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+  },
+}))
+
+import type { AuditLog, AuditLogList } from "@/api/endpoints/audit"
+import { AuditLogView } from "@/features/audit/audit-page"
+import type { AuditDataSource } from "@/features/audit/hooks/use-audit"
+import {
+  auditDatePresetRange,
+  auditFiltersFromSearch,
+  type AuditSearch,
+} from "@/features/audit/audit-utils"
+import { i18n } from "@/lib/i18n"
+
+afterEach(cleanup)
+
+const record: AuditLog = {
+  id: "00000000-0000-4000-8000-000000000001",
+  occurred_at: "2026-12-20T03:00:00Z",
+  actor_type: "user",
+  actor_id: "00000000-0000-4000-8000-000000000002",
+  workspace_id: "00000000-0000-4000-8000-000000000003",
+  project_id: null,
+  resource_type: "workspace_membership",
+  resource_id: "00000000-0000-4000-8000-000000000004",
+  action: "update",
+  changes: {},
+  request_id: null,
+  request_count: 1,
+  ip: null,
+  user_agent: null,
+}
+
+function createWrapper({ children }: PropsWithChildren) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { gcTime: 0, retry: false } },
+  })
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+}
+
+function AuditHarness({
+  source,
+  projects = [],
+}: {
+  source: AuditDataSource
+  projects?: { id: string; key: string; name: string; archived?: boolean }[]
+}) {
+  const [search, setSearch] = useState<AuditSearch>({})
+  return (
+    <AuditLogView
+      scopeKey="workspace:acme"
+      description=""
+      projects={projects}
+      source={source}
+      search={search}
+      updateSearch={(patch) => setSearch((current) => ({ ...current, ...patch }))}
+      clearFilters={() => setSearch({})}
+    />
+  )
+}
+
+describe("AuditLogView filtering", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    void i18n.changeLanguage("en")
+  })
+
+  afterEach(() => {
+    void i18n.changeLanguage("vi")
+  })
+
+  it("keeps the resource filter focused while the filtered page loads", async () => {
+    let resolveFiltered: (page: AuditLogList) => void = () => {}
+    const filteredPage = new Promise<AuditLogList>((resolve) => {
+      resolveFiltered = resolve
+    })
+    const source: AuditDataSource = {
+      listLogs: vi.fn((filters) => filters.resource_type
+        ? filteredPage
+        : Promise.resolve({ items: [record], names: {}, next_cursor: null })),
+      listActors: async () => [],
+    }
+
+    render(<AuditHarness source={source} />, { wrapper: createWrapper })
+    const resourceFilter = await screen.findByRole("combobox", { name: "Resource type" })
+
+    fireEvent.click(resourceFilter)
+    const projectOption = await screen.findByRole("option", { name: "Project" })
+    fireEvent.keyDown(projectOption, { key: "Enter" })
+
+    await waitFor(() => {
+      expect(source.listLogs).toHaveBeenLastCalledWith(
+        expect.objectContaining({ resource_type: "project" }),
+        null,
+      )
+    })
+    const auditLists = [...document.querySelectorAll("[data-audit-list]")]
+    expect(auditLists).toHaveLength(2)
+    expect(auditLists.every((list) => list.getAttribute("aria-busy") === "true")).toBe(true)
+    expect(auditLists.every((list) => list.closest(".opacity-60") !== null)).toBe(true)
+    expect(resourceFilter.isConnected).toBe(true)
+    expect(document.activeElement).toBe(resourceFilter)
+
+    await act(async () => {
+      resolveFiltered({ items: [record], names: {}, next_cursor: null })
+    })
+    await waitFor(() => {
+      expect(auditLists.every((list) => list.getAttribute("aria-busy") === "false")).toBe(true)
+      expect(auditLists.every((list) => list.closest(".opacity-60") === null)).toBe(true)
+    })
+  })
+
+  it("uses a settings icon instead of initials for system actors", async () => {
+    const source: AuditDataSource = {
+      listLogs: async () => ({
+        items: [{ ...record, actor_type: "system", actor_id: null }],
+        names: {},
+        next_cursor: null,
+      }),
+      listActors: async () => [],
+    }
+
+    render(<AuditHarness source={source} />, { wrapper: createWrapper })
+    const systemActors = await screen.findAllByText("System", { exact: true })
+    expect(systemActors).toHaveLength(2)
+    for (const systemActor of systemActors) {
+      const fallback = systemActor.parentElement?.querySelector('[data-slot="avatar-fallback"]')
+      expect(fallback?.querySelector("svg")).not.toBeNull()
+      expect(fallback?.textContent).toBe("")
+    }
+  })
+
+  it("localizes boolean and user status values in the diff", async () => {
+    const source: AuditDataSource = {
+      listLogs: async () => ({
+        items: [{
+          ...record,
+          request_id: "single-request",
+          request_count: 1,
+          resource_type: "user",
+          action: "update",
+          changes: {
+            is_godmode: { before: false, after: true },
+            use_tls: { before: null, after: true },
+            status: { before: "active", after: "disabled" },
+          },
+        }],
+        names: {},
+        next_cursor: null,
+      }),
+      listActors: async () => [],
+    }
+
+    render(<AuditHarness source={source} />, { wrapper: createWrapper })
+    fireEvent.click((await screen.findAllByRole("button", { name: /View details/ }))[0])
+
+    expect(await screen.findByText("No")).toBeTruthy()
+    expect(screen.getAllByText("Yes")).toHaveLength(2)
+    expect(screen.getByText("Active")).toBeTruthy()
+    expect(screen.getByText("Disabled")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "View entire group" })).toBeNull()
+  })
+
+  it("filters to the whole request group from a record sheet", async () => {
+    const groupedRecord = {
+      ...record,
+      request_id: "request-group",
+      request_count: 2,
+    }
+    const secondRecord = { ...groupedRecord, id: "00000000-0000-4000-8000-000000000005" }
+    const source: AuditDataSource = {
+      listLogs: vi.fn(async (filters) => ({
+        items: filters.request_id ? [groupedRecord, secondRecord] : [groupedRecord],
+        names: {},
+        next_cursor: null,
+      })),
+      listActors: async () => [],
+    }
+
+    render(<AuditHarness source={source} />, { wrapper: createWrapper })
+    fireEvent.click((await screen.findAllByRole("button", { name: "2 changes together" }))[0])
+    fireEvent.click((await screen.findAllByRole("button", { name: /View details/ }))[0])
+
+    expect(await screen.findByText(/one of 2 changes in the same save/)).toBeTruthy()
+    expect(await screen.findByRole("dialog")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "View entire group" }))
+
+    await waitFor(() => {
+      expect(source.listLogs).toHaveBeenLastCalledWith(
+        expect.objectContaining({ request_id: "request-group" }),
+        null,
+      )
+      expect(screen.queryByRole("dialog")).toBeNull()
+    })
+  })
+
+  it("labels archived projects in the project filter", async () => {
+    const source: AuditDataSource = {
+      listLogs: async () => ({ items: [], names: {}, next_cursor: null }),
+      listActors: async () => [],
+    }
+
+    render(
+      <AuditHarness
+        source={source}
+        projects={[{
+          id: "00000000-0000-4000-8000-000000000006",
+          key: "ARCH",
+          name: "Archived project",
+          archived: true,
+        }]}
+      />,
+      { wrapper: createWrapper },
+    )
+    fireEvent.click(await screen.findByRole("combobox", { name: "Project" }))
+
+    expect(await screen.findByRole("option", {
+      name: "ARCH · Archived project · Archived",
+    })).toBeTruthy()
+  })
+
+  it("expands long diff values and copies the request ID", async () => {
+    const requestId = "request-id-to-copy"
+    const longValue = "Long description ".repeat(20).trimEnd()
+    const source: AuditDataSource = {
+      listLogs: async () => ({
+        items: [{
+          ...record,
+          request_id: requestId,
+          changes: { description: { before: "Short value", after: longValue } },
+        }],
+        names: {},
+        next_cursor: null,
+      }),
+      listActors: async () => [],
+    }
+    const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard")
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    })
+
+    try {
+      render(<AuditHarness source={source} />, { wrapper: createWrapper })
+      fireEvent.click((await screen.findAllByRole("button", { name: /View details/ }))[0])
+
+      const dialog = await screen.findByRole("dialog")
+      const diffValue = await within(dialog).findByText(longValue)
+      expect(diffValue.className).toContain("line-clamp-4")
+      fireEvent.click(within(dialog).getByRole("button", { name: "Show more" }))
+      expect(diffValue.className).not.toContain("line-clamp-4")
+
+      fireEvent.click(within(dialog).getByRole("button", { name: "Copy" }))
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(requestId))
+      expect(toast.success).toHaveBeenCalledWith("Request ID copied")
+    } finally {
+      if (clipboardDescriptor) {
+        Object.defineProperty(navigator, "clipboard", clipboardDescriptor)
+      } else {
+        Reflect.deleteProperty(navigator, "clipboard")
+      }
+    }
+  })
+
+  it("shows an end-of-list status when there is no next cursor", async () => {
+    const source: AuditDataSource = {
+      listLogs: async () => ({ items: [record], names: {}, next_cursor: null }),
+      listActors: async () => [],
+    }
+
+    render(<AuditHarness source={source} />, { wrapper: createWrapper })
+
+    expect((await screen.findByRole("status")).textContent).toBe("All records shown.")
+  })
+
+  it("applies each date preset to the audit API filters", async () => {
+    const source: AuditDataSource = {
+      listLogs: vi.fn(async () => ({ items: [record], names: {}, next_cursor: null })),
+      listActors: async () => [],
+    }
+    const now = new Date()
+    const presets = [
+      ["today", "Today"],
+      ["last7Days", "Last 7 days"],
+      ["last30Days", "Last 30 days"],
+    ] as const
+
+    render(<AuditHarness source={source} />, { wrapper: createWrapper })
+    const dateTrigger = await screen.findByLabelText("Date range", { selector: "button" })
+
+    for (const [preset, label] of presets) {
+      if (dateTrigger.getAttribute("aria-expanded") !== "true") {
+        fireEvent.click(dateTrigger)
+      }
+      fireEvent.click(await screen.findByRole("button", { name: label }))
+
+      await waitFor(() => {
+        expect(source.listLogs).toHaveBeenLastCalledWith(
+          auditFiltersFromSearch(auditDatePresetRange(preset, now)),
+          null,
+        )
+      })
+    }
+  })
+})

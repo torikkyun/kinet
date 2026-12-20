@@ -12,10 +12,15 @@ export type AssignableRole = components["schemas"]["AssignableRoleRead"]
 export type AssignableRoleList = components["schemas"]["AssignableRoleList"]
 export type OverridePut = components["schemas"]["OverridePut"]
 
-function listQuery(cursor: string | null, projectKey?: string): string {
+function listQuery(
+  cursor: string | null,
+  projectKey?: string,
+  includeArchived = false,
+): string {
   const params = new URLSearchParams({ limit: "200" })
   if (cursor) params.set("cursor", cursor)
   if (projectKey) params.set("project", projectKey)
+  if (includeArchived) params.set("include_archived", "true")
   return `?${params.toString()}`
 }
 
@@ -24,9 +29,12 @@ function projectPath(workspaceSlug: string, projectKey?: string): string {
   return projectKey ? `${path}/${encodeURIComponent(projectKey)}` : path
 }
 
-export async function listProjects(workspaceSlug: string): Promise<ProjectList> {
+export async function listProjects(
+  workspaceSlug: string,
+  includeArchived = false,
+): Promise<ProjectList> {
   const items = await loadAllPages<Project>((cursor) =>
-    api<ProjectList>(`${projectPath(workspaceSlug)}${listQuery(cursor)}`),
+    api<ProjectList>(`${projectPath(workspaceSlug)}${listQuery(cursor, undefined, includeArchived)}`),
   )
   return { items, next_cursor: null }
 }
