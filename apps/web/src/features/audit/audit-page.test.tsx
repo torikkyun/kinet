@@ -114,4 +114,32 @@ describe("AuditLogView filtering", () => {
       expect(fallback?.textContent).toBe("")
     }
   })
+
+  it("localizes boolean and user status values in the diff", async () => {
+    const source: AuditDataSource = {
+      listLogs: async () => ({
+        items: [{
+          ...record,
+          resource_type: "user",
+          action: "update",
+          changes: {
+            is_godmode: { before: false, after: true },
+            use_tls: { before: null, after: true },
+            status: { before: "active", after: "disabled" },
+          },
+        }],
+        names: {},
+        next_cursor: null,
+      }),
+      listActors: async () => [],
+    }
+
+    render(<AuditHarness source={source} />, { wrapper: createWrapper })
+    fireEvent.click((await screen.findAllByRole("button", { name: /View details/ }))[0])
+
+    expect(await screen.findByText("No")).toBeTruthy()
+    expect(screen.getAllByText("Yes")).toHaveLength(2)
+    expect(screen.getByText("Active")).toBeTruthy()
+    expect(screen.getByText("Disabled")).toBeTruthy()
+  })
 })

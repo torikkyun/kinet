@@ -145,6 +145,12 @@ function auditDiffValue(
       }
     }
   }
+  if (typeof value === "boolean") {
+    return t(value ? "audit.yes" : "audit.no")
+  }
+  if (field === "status" && typeof value === "string") {
+    return t(`audit.userStatuses.${value}`, { defaultValue: value })
+  }
   return displayAuditValue(value, names, t("audit.emptyValue"))
 }
 

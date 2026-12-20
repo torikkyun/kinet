@@ -205,10 +205,20 @@ function sameAuditValue(before: unknown, after: unknown): boolean {
 }
 
 export function auditDiffChanges(record: AuditLog): [string, AuditDiffChange][] {
+  const grant = record.resource_type === "role_grant"
+    ? auditGrantDetails(record)
+    : undefined
   return Object.entries(record.changes).flatMap(([field, value]) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return []
     if (!("before" in value) || !("after" in value)) return []
     if (record.resource_type === "role_grant" && (field === "resource" || field === "action")) {
+      return []
+    }
+    if (
+      field === "field_groups" &&
+      record.resource_type === "role_grant" &&
+      (grant?.resource !== "work_item" || grant.action !== "update")
+    ) {
       return []
     }
     if (sameAuditValue(value.before, value.after)) return []

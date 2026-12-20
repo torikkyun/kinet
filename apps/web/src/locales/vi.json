@@ -164,6 +164,13 @@
     "instanceScope": "Cấp instance",
     "instanceLevel": "Cấp instance",
     "emptyValue": "(trống)",
+    "yes": "Có",
+    "no": "Không",
+    "userStatuses": {
+      "invited": "Đã mời",
+      "active": "Đang hoạt động",
+      "disabled": "Đã vô hiệu"
+    },
     "actor": "Người thực hiện",
     "actorTypes": {
       "user": "Người dùng",

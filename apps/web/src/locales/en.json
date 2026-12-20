@@ -164,6 +164,13 @@
     "instanceScope": "Instance level",
     "instanceLevel": "Instance level",
     "emptyValue": "(empty)",
+    "yes": "Yes",
+    "no": "No",
+    "userStatuses": {
+      "invited": "Invited",
+      "active": "Active",
+      "disabled": "Disabled"
+    },
     "actor": "Actor",
     "actorTypes": {
       "user": "User",

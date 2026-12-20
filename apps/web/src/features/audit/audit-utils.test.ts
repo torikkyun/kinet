@@ -194,8 +194,28 @@ describe("audit diff", () => {
     expect(auditTargetName(record, { [roleId]: "QA outside" })).toBe("QA outside")
     expect(auditDiffChanges(record)).toEqual([
       ["scope", { before: "own", after: "assigned" }],
+    ])
+
+    const updateRecord = {
+      ...record,
+      resource_id: `${roleId}:work_item:update`,
+    } satisfies AuditLog
+    expect(auditDiffChanges(updateRecord)).toEqual([
+      ["scope", { before: "own", after: "assigned" }],
       ["field_groups", { before: ["content"], after: [] }],
     ])
+  })
+
+  it("omits field groups for grants other than work_item update", () => {
+    const record = {
+      ...log("1", null, 1, {
+        field_groups: { before: null, after: [] },
+      }),
+      resource_type: "role_grant",
+      resource_id: "00000000-0000-4000-8000-000000000102:comment:read",
+    } satisfies AuditLog
+
+    expect(auditDiffChanges(record)).toEqual([])
   })
 
   it("uses readable targets for instance settings and email templates", () => {
