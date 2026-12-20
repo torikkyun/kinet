@@ -261,6 +261,7 @@ describe("audit URL filters", () => {
       from: "2026-12-01",
       to: "2026-12-31",
       project: "KIN",
+      scope: "instance",
       request_id: " req-1 ",
       unknown: "ignored",
     })).toEqual({
@@ -270,6 +271,7 @@ describe("audit URL filters", () => {
       from: "2026-12-01",
       to: "2026-12-31",
       project: "KIN",
+      scope: undefined,
       request_id: "req-1",
     })
     expect(validateAuditSearch({

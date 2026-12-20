@@ -70,6 +70,7 @@ export function validateAuditSearch(
       typeof search.project === "string" && search.project.length > 0
         ? search.project
         : undefined,
+    scope: undefined,
     from: isLocalDate(search.from) ? search.from : undefined,
     to: isLocalDate(search.to) ? search.to : undefined,
     request_id:
