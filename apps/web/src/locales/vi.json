@@ -203,9 +203,7 @@
       },
       "project": {
         "create": "Tạo project",
-        "update": "Sửa project",
-        "archive": "Lưu trữ project",
-        "unarchive": "Mở lại project"
+        "update": "Sửa project"
       },
       "role": {
         "create": "Tạo role",
@@ -248,9 +246,11 @@
         "update": "Sửa cài đặt instance"
       },
       "smtp_settings": {
+        "create": "Cấu hình SMTP lần đầu",
         "update": "Sửa cấu hình SMTP"
       },
       "email_template": {
+        "create": "Tạo mẫu email",
         "update": "Sửa mẫu email"
       }
     },

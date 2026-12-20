@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import { auditQuery, type AuditLog, type AuditLogList } from "@/api/endpoints/audit"
+import {
+  auditQuery,
+  type AuditLog,
+  type AuditLogList,
+  type AuditResourceType,
+} from "@/api/endpoints/audit"
+import enTranslations from "@/locales/en.json"
+import viTranslations from "@/locales/vi.json"
 import {
   auditDiffChanges,
   auditFiltersFromSearch,
@@ -44,6 +51,58 @@ function log(
 function page(items: AuditLog[], names: Record<string, string>): AuditLogList {
   return { items, names, next_cursor: null }
 }
+
+const recordedAuditActions = {
+  user: [
+    "create",
+    "register",
+    "login",
+    "login_failed",
+    "logout",
+    "activate",
+    "update",
+    "password_change",
+    "password_reset",
+    "user_enable",
+    "user_disable",
+    "godmode_grant",
+    "godmode_revoke",
+  ],
+  workspace: ["create", "update"],
+  project: ["create", "update"],
+  role: ["create", "update", "delete"],
+  role_grant: ["create", "update", "delete"],
+  project_membership: ["create", "update", "delete"],
+  workspace_membership: ["create", "invite", "invite_resend", "update", "delete"],
+  instance_settings: ["update"],
+  smtp_settings: ["create", "update"],
+  email_template: ["create", "update"],
+} satisfies Record<AuditResourceType, readonly string[]>
+
+describe("audit action translations", () => {
+  it("translates every action recorded by the API in both locales", () => {
+    const locales = {
+      vi: viTranslations.audit.actions,
+      en: enTranslations.audit.actions,
+    }
+
+    for (const locale of ["vi", "en"] as const) {
+      for (const resourceType of Object.keys(recordedAuditActions) as AuditResourceType[]) {
+        const translations = Object.entries(locales[locale][resourceType])
+        for (const action of recordedAuditActions[resourceType]) {
+          const label = translations.find(([key]) => key === action)?.[1]
+          expect(label, `${locale} ${resourceType}.${action}`).toBeTruthy()
+          expect(label).not.toBe(action)
+        }
+      }
+    }
+
+    expect(Object.hasOwn(viTranslations.audit.actions.project, "archive")).toBe(false)
+    expect(Object.hasOwn(viTranslations.audit.actions.project, "unarchive")).toBe(false)
+    expect(Object.hasOwn(enTranslations.audit.actions.project, "archive")).toBe(false)
+    expect(Object.hasOwn(enTranslations.audit.actions.project, "unarchive")).toBe(false)
+  })
+})
 
 describe("audit request grouping", () => {
   it("keeps all rows with the same request together and leaves null request IDs standalone", () => {

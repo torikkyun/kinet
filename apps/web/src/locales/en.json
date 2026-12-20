@@ -203,9 +203,7 @@
       },
       "project": {
         "create": "Create project",
-        "update": "Update project",
-        "archive": "Archive project",
-        "unarchive": "Unarchive project"
+        "update": "Update project"
       },
       "role": {
         "create": "Create role",
@@ -248,9 +246,11 @@
         "update": "Update instance settings"
       },
       "smtp_settings": {
+        "create": "Set up SMTP",
         "update": "Update SMTP settings"
       },
       "email_template": {
+        "create": "Create email template",
         "update": "Update email template"
       }
     },
