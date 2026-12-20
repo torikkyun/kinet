@@ -896,7 +896,7 @@ export function AuditLogView({
                         <TableCell className="whitespace-normal break-words text-muted-foreground" title={location.title}>
                           {location.label}
                         </TableCell>
-                        <TableCell className="w-44">
+                        <TableCell className="w-44 text-right">
                           {isGroup ? groupButton(group, isExpanded) : openButton(lead)}
                         </TableCell>
                       </TableRow>
@@ -927,7 +927,7 @@ export function AuditLogView({
                               <TableCell className="whitespace-normal break-words text-muted-foreground">
                                 {locationName(record)}
                               </TableCell>
-                              <TableCell>{openButton(record)}</TableCell>
+                              <TableCell className="text-right">{openButton(record)}</TableCell>
                             </TableRow>
                           ))}
                         </>
