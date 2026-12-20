@@ -300,7 +300,7 @@ describe("audit URL filters", () => {
       scope: "instance",
       request_id: " req-1 ",
       unknown: "ignored",
-    })).toEqual({
+    })).toStrictEqual({
       actor_type: "system",
       actor_id: undefined,
       resource_type: "role_grant",
