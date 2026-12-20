@@ -1,0 +1,97 @@
+import { useState, type PropsWithChildren } from "react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+vi.mock("@/hooks/use-mobile", () => ({
+  useIsMobile: () => false,
+}))
+
+import type { AuditLog, AuditLogList } from "@/api/endpoints/audit"
+import { AuditLogView } from "@/features/audit/audit-page"
+import type { AuditDataSource } from "@/features/audit/hooks/use-audit"
+import type { AuditSearch } from "@/features/audit/audit-utils"
+import { i18n } from "@/lib/i18n"
+
+afterEach(cleanup)
+
+const record: AuditLog = {
+  id: "00000000-0000-4000-8000-000000000001",
+  occurred_at: "2026-12-20T03:00:00Z",
+  actor_type: "user",
+  actor_id: "00000000-0000-4000-8000-000000000002",
+  workspace_id: "00000000-0000-4000-8000-000000000003",
+  project_id: null,
+  resource_type: "workspace_membership",
+  resource_id: "00000000-0000-4000-8000-000000000004",
+  action: "update",
+  changes: {},
+  request_id: null,
+  request_count: 1,
+  ip: null,
+  user_agent: null,
+}
+
+function createWrapper({ children }: PropsWithChildren) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { gcTime: 0, retry: false } },
+  })
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+}
+
+function AuditHarness({ source }: { source: AuditDataSource }) {
+  const [search, setSearch] = useState<AuditSearch>({})
+  return (
+    <AuditLogView
+      scopeKey="workspace:acme"
+      description=""
+      source={source}
+      search={search}
+      updateSearch={(patch) => setSearch((current) => ({ ...current, ...patch }))}
+      clearFilters={() => setSearch({})}
+    />
+  )
+}
+
+describe("AuditLogView filtering", () => {
+  beforeEach(() => {
+    void i18n.changeLanguage("en")
+  })
+
+  afterEach(() => {
+    void i18n.changeLanguage("vi")
+  })
+
+  it("keeps the resource filter focused while the filtered page loads", async () => {
+    let resolveFiltered: (page: AuditLogList) => void = () => {}
+    const filteredPage = new Promise<AuditLogList>((resolve) => {
+      resolveFiltered = resolve
+    })
+    const source: AuditDataSource = {
+      listLogs: vi.fn((filters) => filters.resource_type
+        ? filteredPage
+        : Promise.resolve({ items: [record], names: {}, next_cursor: null })),
+      listActors: async () => [],
+    }
+
+    render(<AuditHarness source={source} />, { wrapper: createWrapper })
+    const resourceFilter = await screen.findByRole("combobox", { name: "Resource type" })
+
+    fireEvent.click(resourceFilter)
+    const projectOption = await screen.findByRole("option", { name: "Project" })
+    fireEvent.keyDown(projectOption, { key: "Enter" })
+
+    await waitFor(() => {
+      expect(source.listLogs).toHaveBeenLastCalledWith(
+        expect.objectContaining({ resource_type: "project" }),
+        null,
+      )
+    })
+    expect(resourceFilter.isConnected).toBe(true)
+    expect(document.activeElement).toBe(resourceFilter)
+
+    await act(async () => {
+      resolveFiltered({ items: [record], names: {}, next_cursor: null })
+    })
+  })
+})

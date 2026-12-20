@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query"
 
 import { ApiError } from "@/api/client"
 import type { AuditActor } from "@/api/endpoints/audit"
@@ -30,6 +30,7 @@ export function useAuditLogs(
     queryFn: ({ pageParam }) => source.listLogs(filters, pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+    placeholderData: keepPreviousData,
     retry: retryAuditQuery,
   })
 }
@@ -38,6 +39,7 @@ export function useAuditActors(scopeKey: string, source: AuditDataSource) {
   return useQuery({
     queryKey: ["audit", scopeKey, "actors"],
     queryFn: source.listActors,
+    placeholderData: keepPreviousData,
     retry: retryAuditQuery,
   })
 }
