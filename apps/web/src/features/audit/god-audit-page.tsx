@@ -53,11 +53,10 @@ export function GodAuditPage() {
   const updateSearch = (patch: Partial<AuditSearch>) => {
     void navigate({
       search: (previous) => ({ ...previous, ...patch }),
-      replace: true,
     })
   }
   const clearFilters = () => {
-    void navigate({ search: {}, replace: true })
+    void navigate({ search: {} })
   }
 
   if (workspacesQuery.isLoading) return <Skeleton className="h-72 w-full" />

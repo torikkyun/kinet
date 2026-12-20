@@ -996,11 +996,10 @@ export function AuditPage() {
   const updateSearch = (patch: Partial<AuditSearch>) => {
     void navigate({
       search: (previous) => ({ ...previous, ...patch }),
-      replace: true,
     })
   }
   const clearFilters = () => {
-    void navigate({ search: {}, replace: true })
+    void navigate({ search: {} })
   }
 
   if (!workspace || !workspace.can.read_audit) return <NotFound />
