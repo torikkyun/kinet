@@ -235,6 +235,18 @@ describe("audit diff", () => {
     expect(auditTargetName(template, {})).toBe("invite · vi")
   })
 
+  it("uses the failed login email when the API has no resource ID", () => {
+    const failedLogin = {
+      ...log("1", null, 1, {
+        email: { before: null, after: "unknown@example.test" },
+      }),
+      resource_type: "user",
+      resource_id: null,
+      action: "login_failed",
+    } satisfies AuditLog
+
+    expect(auditTargetName(failedLogin, {})).toBe("unknown@example.test")
+  })
 })
 
 describe("audit timestamps", () => {

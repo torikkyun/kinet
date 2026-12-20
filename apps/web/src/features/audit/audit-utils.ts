@@ -329,6 +329,17 @@ export function auditTargetName(
   record: AuditLog,
   names: Record<string, string>,
 ): string | undefined {
+  const emailChange = record.resource_type === "user" && record.action === "login_failed"
+    ? record.changes.email
+    : undefined
+  if (
+    emailChange &&
+    typeof emailChange === "object" &&
+    "after" in emailChange &&
+    typeof emailChange.after === "string"
+  ) {
+    return emailChange.after
+  }
   if (
     (record.resource_type === "instance_settings" || record.resource_type === "smtp_settings") &&
     record.resource_id === "1"
