@@ -462,7 +462,8 @@ export function AuditLogView({
     clearFilters()
   }
   const activeFilters = Object.values(search).some(Boolean)
-  const showProjectFilter = !scopeFilter || Boolean(auditWorkspaceFromScope(search.scope))
+  const showProjectFilter = projects.length > 0 &&
+    (!scopeFilter || Boolean(auditWorkspaceFromScope(search.scope)))
   const actorError = actors.error
   const logError = logs.error
   const projectName = (record: AuditLog) => {
@@ -1039,7 +1040,9 @@ export function AuditPage() {
     )
   }
   if (!projectsQuery.data) return <Skeleton className="h-72 w-full" />
-  const projects = projectsQuery.data.items.map(({ id, key, name }) => ({ id, key, name }))
+  const projects = projectsQuery.data.items
+    .filter(({ can }) => can.read_audit)
+    .map(({ id, key, name }) => ({ id, key, name }))
   return (
     <AuditLogView
       scopeKey={`workspace:${workspace.slug}`}
