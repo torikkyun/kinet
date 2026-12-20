@@ -15,6 +15,7 @@ import {
 import { enUS, vi } from "react-day-picker/locale"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import { cn } from "cn"
 
 import { ApiError } from "@/api/client"
 import {
@@ -168,7 +169,7 @@ function AuditDiffValue({
 
   return (
     <div className="min-w-0">
-      <span className={`break-words whitespace-pre-wrap${expandable && !expanded ? " line-clamp-4" : ""}`}>
+      <span className={cn("break-words whitespace-pre-wrap", expandable && !expanded && "line-clamp-4")}>
         {value}
       </span>
       {expandable && (
