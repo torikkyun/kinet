@@ -550,6 +550,10 @@ export function AuditLogView({
       target: auditTargetName(lead, merged.names)
         ?? t(`audit.resourceTypes.${lead.resource_type}`, { defaultValue: lead.resource_type }),
       location: groupLocation(group.records),
+      recordsInDisplayOrder: [
+        lead,
+        ...group.records.filter((record) => record.id !== lead.id),
+      ],
     }
   }
   const groupButton = (group: (typeof groups)[number], isExpanded: boolean) => (
@@ -754,7 +758,15 @@ export function AuditLogView({
               </TableHeader>
               <TableBody data-audit-list>
                 {groups.map((group) => {
-                  const { lead, isGroup, isExpanded, action, target, location } = groupSummary(group)
+                  const {
+                    lead,
+                    isGroup,
+                    isExpanded,
+                    action,
+                    target,
+                    location,
+                    recordsInDisplayOrder,
+                  } = groupSummary(group)
                   return (
                     <Fragment key={group.key}>
                       <TableRow data-audit-row>
@@ -783,30 +795,36 @@ export function AuditLogView({
                         </TableCell>
                       </TableRow>
                       {isGroup && isExpanded && (
-                        <TableRow>
-                          <TableCell colSpan={6}>
-                            <div className="flex min-w-0 flex-col gap-2 rounded-lg bg-muted/50 p-3">
-                              <p className="text-sm text-muted-foreground">
-                                {t("audit.oneSave", {
-                                  time: auditTimeParts(lead.occurred_at, i18n.language).time,
-                                  count: group.requestCount,
-                                })}
-                              </p>
-                              <ul className="flex min-w-0 flex-col gap-1">
-                                {group.records.map((record) => (
-                                  <li key={record.id} className="grid min-w-0 gap-2 border-t py-2 md:grid-cols-[15rem_minmax(0,1fr)_10rem_auto]">
-                                    <span className="min-w-0 break-words">{actionLabel(record)}</span>
-                                    <span className="min-w-0 break-words">
-                                      {recordSubject(record)}
-                                    </span>
-                                    <span className="min-w-0 break-words text-muted-foreground">{locationName(record)}</span>
-                                    {openButton(record)}
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          </TableCell>
-                        </TableRow>
+                        <>
+                          <TableRow data-audit-group-summary>
+                            <TableCell colSpan={2} />
+                            <TableCell colSpan={4}>
+                              <div className="rounded-lg bg-muted/50 p-3">
+                                <p className="text-sm text-muted-foreground">
+                                  {t("audit.oneSave", {
+                                    time: auditTimeParts(lead.occurred_at, i18n.language).time,
+                                    count: group.requestCount,
+                                  })}
+                                </p>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                          {recordsInDisplayOrder.map((record) => (
+                            <TableRow key={record.id} data-audit-group-record>
+                              <TableCell colSpan={2} />
+                              <TableCell className="whitespace-normal break-words">
+                                {actionLabel(record)}
+                              </TableCell>
+                              <TableCell className="min-w-0 whitespace-normal break-words">
+                                {recordSubject(record)}
+                              </TableCell>
+                              <TableCell className="whitespace-normal break-words text-muted-foreground">
+                                {locationName(record)}
+                              </TableCell>
+                              <TableCell>{openButton(record)}</TableCell>
+                            </TableRow>
+                          ))}
+                        </>
                       )}
                     </Fragment>
                   )
@@ -816,7 +834,15 @@ export function AuditLogView({
           </div>
           <ul className="flex min-w-0 flex-col md:hidden" data-audit-list>
             {groups.map((group) => {
-              const { lead, isGroup, isExpanded, action, target, location } = groupSummary(group)
+              const {
+                lead,
+                isGroup,
+                isExpanded,
+                action,
+                target,
+                location,
+                recordsInDisplayOrder,
+              } = groupSummary(group)
               return (
                 <li key={group.key} data-audit-row className="flex min-w-0 flex-col gap-2 border-b py-3 last:border-0">
                   <div className="flex min-w-0 items-start justify-between gap-2">
@@ -847,20 +873,18 @@ export function AuditLogView({
                         })}
                       </p>
                       <ul className="flex min-w-0 flex-col gap-1">
-                        {group.records.map((record) => (
-                          <li key={record.id} className="flex min-w-0 items-start justify-between gap-2 border-t py-2">
+                        {recordsInDisplayOrder.map((record) => (
+                          <li key={record.id} data-audit-group-record className="flex min-w-0 items-start justify-between gap-2 border-t py-2">
                             <span className="min-w-0 break-words">
                               <span className="font-medium">{actionLabel(record)}</span>
-                              <span className="text-muted-foreground"> · {recordTitle(record)}</span>
+                              <span className="text-muted-foreground">
+                                {" · "}
+                                {recordTitle(record)}
+                                {" · "}
+                                {locationName(record)}
+                              </span>
                             </span>
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={t("audit.openRecord", { action: actionLabel(record), target: recordTitle(record) })}
-                              onClick={() => setOpened(record)}
-                            >
-                              <ChevronRightIcon />
-                            </Button>
+                            {openButton(record)}
                           </li>
                         ))}
                       </ul>
