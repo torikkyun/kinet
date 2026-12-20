@@ -8,15 +8,17 @@ import {
 } from "lucide-react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
+import { useIsMobile } from "@/hooks/use-mobile"
 import { useThemePreference } from "@/hooks/use-theme-preference"
 
 const Toaster = (props: ToasterProps) => {
   const { preference } = useThemePreference()
+  const isMobile = useIsMobile()
 
   return (
     <Sonner
       theme={preference}
-      position="bottom-left"
+      position={isMobile ? "top-left" : "bottom-left"}
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,

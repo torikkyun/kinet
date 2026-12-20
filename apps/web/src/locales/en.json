@@ -268,6 +268,171 @@
       "memberRevoked": "{{name}} was removed from the workspace."
     }
   },
+  "roles": {
+    "title": "Roles",
+    "description": "Permissions for each role in {{workspace}}.",
+    "readOnly": "Read only",
+    "roleList": "Role list",
+    "currentRole": "Role being viewed",
+    "descriptionManage": "Each role is a permission set assigned to workspace members or members of individual projects.",
+    "create": "Create role",
+    "rename": "Rename",
+    "clone": "Clone",
+    "delete": "Delete",
+    "viewAssignedMembers": "View these people",
+    "save": "Save",
+    "cancel": "Cancel",
+    "createTitle": "Create a role",
+    "createNote": "The new role has no permissions yet. Grant permissions after creating it.",
+    "renameTitle": "Rename role",
+    "renameNote": "People who already have this role will not be affected.",
+    "cloneTitle": "Clone role",
+    "cloneNote": "The new role copies these permissions and is not assigned to anyone.",
+    "cloneNameSuffix": " (copy)",
+    "name": "Role name",
+    "nameRequired": "Enter a role name.",
+    "descriptionLabel": "Description",
+    "descriptionHint": "Optional. Helps others choose the right role when inviting someone.",
+    "deleteTitle": "Delete {{role}}?",
+    "deleteDescription": "This role is not assigned to anyone. Deleting it cannot be undone.",
+    "deleteBlockedTitle": "Could not delete {{role}}",
+    "deleteBlockedDescription": "This role is assigned to people. Move them to another role before deleting it.",
+    "deleteBlockedCounts": "Workspace assignments: {{workspaceCount}}; project-specific assignments: {{overrideCount}}. Reassign these people before deleting the role.",
+    "toast": {
+      "created": "{{name}} was created.",
+      "renamed": "{{name}} was renamed.",
+      "cloned": "{{name}} was cloned.",
+      "deleted": "{{name}} was deleted.",
+      "saved": "Permissions for {{name}} were saved."
+    },
+    "discardTitle": "Discard unsaved changes?",
+    "discardDescription": "This role's permissions have changed but are not saved. Leaving will discard them.",
+    "stay": "Stay",
+    "discardChanges": "Discard changes",
+    "unsavedRegion": "Unsaved changes",
+    "unsavedCount_one": "{{count}} unsaved change",
+    "unsavedCount_other": "{{count}} unsaved changes",
+    "unsavedBadge": "Unsaved",
+    "noUnsavedChanges": "No changes yet.",
+    "noGrantedActions": "No permissions granted.",
+    "viewChanges": "View changes",
+    "applyImmediately_one": "Saving applies immediately to {{count}} person.",
+    "applyImmediately_other": "Saving applies immediately to {{count}} people.",
+    "changeList": "Permission changes",
+    "changeFromTo": "{{before}} → {{after}}",
+    "allFieldGroups": "All fields",
+    "noFieldGroups": "No field groups selected.",
+    "changeKinds": {
+      "add": "Added",
+      "remove": "Removed",
+      "edit": "Changed"
+    },
+    "cancelChanges": "Cancel changes",
+    "emptyManageDescription": "Create the first role to start assigning permissions.",
+    "fieldGroupsRequired": "Select at least one field group to continue.",
+    "fieldGroupsValidation": "Check the selected field groups.",
+    "resource": "Resource",
+    "memberCount_one": "{{count}} person",
+    "memberCount_other": "{{count}} people",
+    "overrideCount_one": "{{count}} override",
+    "overrideCount_other": "{{count}} overrides",
+    "assignedCount_one": "Assigned to {{count}} person",
+    "assignedCount_other": "Assigned to {{count}} people",
+    "notAssigned": "Not assigned to anyone",
+    "notAssignedInWorkspace": "Not assigned in this workspace",
+    "memberAdmin": "Member-admin role",
+    "memberAdminWarning": {
+      "title": "This role will become a member-admin role",
+      "description": "After saving, only Godmode can assign this role or change or revoke a member who has it."
+    },
+    "memberAdminRemovedWarning": {
+      "title": "This role will no longer be a member-admin role",
+      "description": "After saving, members with sufficient permissions can assign or revoke this role, not just Godmode."
+    },
+    "commentPermissionWarning": {
+      "title": "Comment permissions have no effect",
+      "description": "Comment access also requires read access to a work item."
+    },
+    "grantWorkItemRead": "Grant Read",
+    "noDescription": "No description.",
+    "emptyTitle": "No roles in this workspace",
+    "emptyDescription": "There are no roles to view.",
+    "notGranted": "Not granted",
+    "notApplicable": "Not applicable",
+    "granted": "Granted",
+    "notGrantedFor": "Not granted: {{grant}}",
+    "grantedFor": "Granted: {{grant}}",
+    "scopeFor": "Scope for {{grant}}",
+    "matrixLegend": "An empty box means the permission is not granted. “—” means the action does not apply to that resource.",
+    "projectCreateScope": "Workspace level",
+    "archiveAction": "Archive",
+    "memberActions": {
+      "create": "Invite",
+      "update": "Change role",
+      "delete": "Revoke"
+    },
+    "sections": {
+      "workspace": {
+        "title": "Workspace level",
+        "description": "Always follows the workspace role. Project-specific roles cannot change it."
+      },
+      "both": {
+        "title": "Both levels",
+        "description": "Assigned at workspace level, it applies at both levels; assigned as a project role, it applies only in that project."
+      },
+      "project": {
+        "title": "Project level",
+        "description": "Follows the project role if one is assigned; otherwise, the workspace role."
+      }
+    },
+    "resourceNotes": {
+      "role": "Creating and editing roles is reserved for Godmode.",
+      "member": "At project level: assign, change, and remove project-specific roles.",
+      "comment": "Only on work items the viewer can access."
+    },
+    "actions": {
+      "read": "Read",
+      "create": "Create",
+      "update": "Update",
+      "delete": "Delete"
+    },
+    "scopes": {
+      "all": "All",
+      "own": "Own",
+      "assigned": "Assigned"
+    },
+    "resources": {
+      "workspace": "Workspace",
+      "project": "Project",
+      "member": "Member",
+      "role": "Role",
+      "work_item": "Work item",
+      "comment": "Comment",
+      "state": "State",
+      "label": "Label",
+      "timeline": "Timeline",
+      "dashboard": "Dashboard",
+      "audit_log": "Audit log"
+    },
+    "fieldGroupsAll": "When editing a work item, all fields can be changed",
+    "fieldGroupsPartial": "When editing a work item, {{count}}/6 field groups can be changed",
+    "fieldGroups": {
+      "content": "Content",
+      "state": "State",
+      "schedule": "Schedule",
+      "assignment": "Assignment",
+      "classification": "Classification",
+      "structure": "Structure"
+    },
+    "fieldGroupFields": {
+      "content": "Title, description",
+      "state": "State",
+      "schedule": "Start date, due date, estimate, priority",
+      "assignment": "Assignee",
+      "classification": "Labels",
+      "structure": "Parent work item, links"
+    }
+  },
   "godNav": {
     "audit": "Audit log",
     "workspaces": "All workspaces",

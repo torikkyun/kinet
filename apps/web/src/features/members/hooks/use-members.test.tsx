@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const apiMocks = vi.hoisted(() => ({
+  listMembers: vi.fn(),
   removeMember: vi.fn(),
   removeProjectOverride: vi.fn(),
   updateMember: vi.fn(),
@@ -12,7 +13,7 @@ const apiMocks = vi.hoisted(() => ({
 
 vi.mock("@/api/endpoints/members", () => ({
   inviteMember: vi.fn(),
-  listMembers: vi.fn(),
+  listMembers: apiMocks.listMembers,
   removeMember: apiMocks.removeMember,
   resendMemberInvite: vi.fn(),
   updateMember: apiMocks.updateMember,
@@ -31,13 +32,22 @@ vi.mock("@/api/endpoints/projects", () => ({
 
 import { ApiError } from "@/api/client"
 import { queryKeys } from "@/api/query-keys"
-import { useRemoveMember, useUpdateMember } from "@/features/members/hooks/use-members"
+import {
+  useMembers,
+  useRemoveMember,
+  useUpdateMember,
+} from "@/features/members/hooks/use-members"
 import {
   useRemoveProjectOverride,
   useUpdateProjectMember,
 } from "@/hooks/use-projects"
 
 afterEach(cleanup)
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.clearAllMocks()
+})
 
 function createWrapper(queryClient: QueryClient) {
   return function Wrapper({ children }: PropsWithChildren) {
@@ -52,6 +62,64 @@ function createQueryClient() {
   queryClient.setQueryData(queryKeys.workspaceMembers("acme"), { items: [] })
   return queryClient
 }
+
+describe("useMembers invitation polling", () => {
+  it("refetches while an invitation is sending, then stops", async () => {
+    vi.useFakeTimers()
+    apiMocks.listMembers
+      .mockResolvedValueOnce({
+        items: [
+          {
+            can: { delete: false, resend_invite: false, update: false },
+            email: "member@example.com",
+            invite: { expires_at: null, sent_at: null, status: "sending" },
+            name: "Member",
+            projects: [],
+            status: "invited",
+            user_id: "member",
+          },
+        ],
+        next_cursor: null,
+      })
+      .mockResolvedValueOnce({ items: [], next_cursor: null })
+    const queryClient = createQueryClient()
+
+    renderHook(() => useMembers("acme"), { wrapper: createWrapper(queryClient) })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(apiMocks.listMembers).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000)
+    })
+    expect(apiMocks.listMembers).toHaveBeenCalledTimes(2)
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6000)
+    })
+    expect(apiMocks.listMembers).toHaveBeenCalledTimes(2)
+    queryClient.clear()
+  })
+
+  it("does not poll when no invitation is sending", async () => {
+    vi.useFakeTimers()
+    apiMocks.listMembers.mockResolvedValue({
+      items: [],
+      next_cursor: null,
+    })
+    const queryClient = createQueryClient()
+
+    renderHook(() => useMembers("acme"), { wrapper: createWrapper(queryClient) })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+      await vi.advanceTimersByTimeAsync(6000)
+    })
+
+    expect(apiMocks.listMembers).toHaveBeenCalledTimes(1)
+    queryClient.clear()
+  })
+})
 
 async function expectMembersInvalidated(
   queryClient: QueryClient,

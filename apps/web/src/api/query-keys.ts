@@ -5,10 +5,13 @@ export const queryKeys = {
   workspaces: ["workspaces"] as const,
   workspace: (slug: string) => ["workspaces", slug] as const,
   workspaceMembers: (slug: string) => ["workspaces", slug, "members"] as const,
+  workspaceRoles: (slug: string) => ["workspaces", slug, "roles"] as const,
   projects: (slug: string) => ["workspaces", slug, "projects"] as const,
-  project: (slug: string, key: string) => ["workspaces", slug, "projects", key] as const,
+  project: (slug: string, key: string) =>
+    ["workspaces", slug, "projects", key] as const,
   projectMembers: (slug: string, key: string) =>
     ["workspaces", slug, "projects", key, "members"] as const,
   assignableRoles: (slug: string, projectKey?: string) =>
     ["workspaces", slug, "assignable-roles", projectKey ?? null] as const,
+  permissionCatalog: ["permission-catalog"] as const,
 }

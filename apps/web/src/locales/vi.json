@@ -268,6 +268,171 @@
       "memberRevoked": "Đã thu hồi {{name}} khỏi workspace."
     }
   },
+  "roles": {
+    "title": "Role",
+    "description": "Quyền của từng role trong {{workspace}}.",
+    "readOnly": "Chỉ đọc",
+    "roleList": "Danh sách role",
+    "currentRole": "Role đang xem",
+    "descriptionManage": "Mỗi role là một bộ quyền, dùng để gán cho member ở workspace hoặc ở từng project.",
+    "create": "Tạo role",
+    "rename": "Đổi tên",
+    "clone": "Nhân bản",
+    "delete": "Xóa",
+    "viewAssignedMembers": "Xem những người này",
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "createTitle": "Tạo role",
+    "createNote": "Role mới chưa có quyền nào. Cấp quyền ở bước sau.",
+    "renameTitle": "Đổi tên role",
+    "renameNote": "Người đang giữ role không bị ảnh hưởng.",
+    "cloneTitle": "Nhân bản role",
+    "cloneNote": "Role mới có cùng bộ quyền, chưa gán cho ai.",
+    "cloneNameSuffix": " (bản sao)",
+    "name": "Tên role",
+    "nameRequired": "Nhập tên role.",
+    "descriptionLabel": "Mô tả",
+    "descriptionHint": "Không bắt buộc. Giúp người khác chọn đúng role khi mời.",
+    "deleteTitle": "Xóa role {{role}}?",
+    "deleteDescription": "Role này chưa gán cho ai. Xóa rồi không khôi phục được.",
+    "deleteBlockedTitle": "Chưa xóa được {{role}}",
+    "deleteBlockedDescription": "Role này đang được gán cho người. Đổi họ sang role khác rồi thử xóa.",
+    "deleteBlockedCounts": "Đang gán ở workspace: {{workspaceCount}}; role riêng ở project: {{overrideCount}}. Đổi role cho những người này trước khi xóa.",
+    "toast": {
+      "created": "Đã tạo {{name}}.",
+      "renamed": "Đã đổi tên {{name}}.",
+      "cloned": "Đã nhân bản {{name}}.",
+      "deleted": "Đã xóa {{name}}.",
+      "saved": "Đã lưu quyền cho {{name}}."
+    },
+    "discardTitle": "Bỏ các thay đổi chưa lưu?",
+    "discardDescription": "Bộ quyền của role này đã sửa nhưng chưa lưu. Rời đi thì các thay đổi sẽ mất.",
+    "stay": "Ở lại",
+    "discardChanges": "Bỏ thay đổi",
+    "unsavedRegion": "Thay đổi chưa lưu",
+    "unsavedCount_one": "{{count}} thay đổi chưa lưu",
+    "unsavedCount_other": "{{count}} thay đổi chưa lưu",
+    "unsavedBadge": "Chưa lưu",
+    "noUnsavedChanges": "Chưa có thay đổi.",
+    "noGrantedActions": "Chưa có quyền nào.",
+    "viewChanges": "Xem thay đổi",
+    "applyImmediately_one": "Lưu là áp dụng ngay cho {{count}} người.",
+    "applyImmediately_other": "Lưu là áp dụng ngay cho {{count}} người.",
+    "changeList": "Thay đổi quyền",
+    "changeFromTo": "{{before}} → {{after}}",
+    "allFieldGroups": "Mọi field",
+    "noFieldGroups": "Chưa chọn nhóm field nào.",
+    "changeKinds": {
+      "add": "Thêm",
+      "remove": "Bỏ",
+      "edit": "Đổi"
+    },
+    "cancelChanges": "Hủy thay đổi",
+    "emptyManageDescription": "Tạo role đầu tiên để bắt đầu cấp quyền.",
+    "fieldGroupsRequired": "Chọn ít nhất một nhóm field để tiếp tục.",
+    "fieldGroupsValidation": "Kiểm tra lại các nhóm field được chọn.",
+    "resource": "Đối tượng",
+    "memberCount_one": "{{count}} người",
+    "memberCount_other": "{{count}} người",
+    "overrideCount_one": "{{count}} override",
+    "overrideCount_other": "{{count}} override",
+    "assignedCount_one": "Đang gán cho {{count}} người",
+    "assignedCount_other": "Đang gán cho {{count}} người",
+    "notAssigned": "Chưa gán cho ai",
+    "notAssignedInWorkspace": "Chưa gán ở workspace",
+    "memberAdmin": "Role quản trị member",
+    "memberAdminWarning": {
+      "title": "Role này sẽ thành role quản trị member",
+      "description": "Sau khi lưu, chỉ Godmode mới gán được role này hoặc đổi, thu hồi member đang giữ role."
+    },
+    "memberAdminRemovedWarning": {
+      "title": "Role này sẽ không còn là role quản trị member",
+      "description": "Sau khi lưu, người có đủ quyền cũng gán và thu hồi được role này, không chỉ Godmode."
+    },
+    "commentPermissionWarning": {
+      "title": "Quyền comment chưa có tác dụng",
+      "description": "Muốn dùng quyền comment, người dùng cũng cần quyền xem work item."
+    },
+    "grantWorkItemRead": "Cấp quyền xem",
+    "noDescription": "Chưa có mô tả.",
+    "emptyTitle": "Workspace chưa có role",
+    "emptyDescription": "Chưa có role nào để xem.",
+    "notGranted": "Chưa cấp",
+    "notApplicable": "Không áp dụng",
+    "granted": "Đã cấp",
+    "notGrantedFor": "Chưa cấp quyền: {{grant}}",
+    "grantedFor": "Đã cấp quyền: {{grant}}",
+    "scopeFor": "Phạm vi của {{grant}}",
+    "matrixLegend": "Ô trống là quyền chưa cấp. Dấu “—” là việc không áp dụng cho đối tượng đó.",
+    "projectCreateScope": "Cấp workspace",
+    "archiveAction": "Lưu trữ",
+    "memberActions": {
+      "create": "Mời",
+      "update": "Đổi role",
+      "delete": "Thu hồi"
+    },
+    "sections": {
+      "workspace": {
+        "title": "Cấp workspace",
+        "description": "Luôn theo role workspace. Role riêng ở project không thay đổi được."
+      },
+      "both": {
+        "title": "Cả hai cấp",
+        "description": "Gán ở workspace thì có tác dụng ở cả hai cấp. Gán làm role riêng thì chỉ trong project đó."
+      },
+      "project": {
+        "title": "Cấp project",
+        "description": "Theo role riêng của project nếu có, không thì theo role workspace."
+      }
+    },
+    "resourceNotes": {
+      "role": "Tạo và sửa role chỉ dành cho Godmode.",
+      "member": "Ở project: đặt, đổi, gỡ role riêng.",
+      "comment": "Chỉ trên work item xem được."
+    },
+    "actions": {
+      "read": "Xem",
+      "create": "Tạo",
+      "update": "Sửa",
+      "delete": "Xóa"
+    },
+    "scopes": {
+      "all": "Tất cả",
+      "own": "Của mình",
+      "assigned": "Được giao"
+    },
+    "resources": {
+      "workspace": "Workspace",
+      "project": "Project",
+      "member": "Member",
+      "role": "Role",
+      "work_item": "Work item",
+      "comment": "Comment",
+      "state": "State",
+      "label": "Label",
+      "timeline": "Timeline",
+      "dashboard": "Dashboard",
+      "audit_log": "Audit log"
+    },
+    "fieldGroupsAll": "Khi sửa work item, được đổi mọi field",
+    "fieldGroupsPartial": "Khi sửa work item, được đổi {{count}}/6 nhóm field",
+    "fieldGroups": {
+      "content": "Nội dung",
+      "state": "Trạng thái",
+      "schedule": "Lịch",
+      "assignment": "Người được giao",
+      "classification": "Phân loại",
+      "structure": "Cấu trúc"
+    },
+    "fieldGroupFields": {
+      "content": "Tiêu đề, mô tả",
+      "state": "State của work item",
+      "schedule": "Ngày bắt đầu, ngày hạn, estimate, priority",
+      "assignment": "Assignee",
+      "classification": "Label",
+      "structure": "Work item cha, liên kết"
+    }
+  },
   "godNav": {
     "audit": "Audit log",
     "workspaces": "Tất cả workspace",
