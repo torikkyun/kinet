@@ -271,7 +271,7 @@ function AuditFilters({
 }: {
   search: AuditSearch
   actors: AuditActor[]
-  projects: { id: string; key: string; name: string }[]
+  projects: { id: string; key: string; name: string; archived?: boolean }[]
   scopeFilter?: ReactNode
   showProjectFilter: boolean
   updateSearch: (patch: Partial<AuditSearch>) => void
@@ -284,6 +284,8 @@ function AuditFilters({
       : search.actor_type === actor.actor_type && search.actor_id === actor.actor_id,
   )
   const projectSelected = projects.find((project) => project.key === search.project)
+  const projectLabel = (project: (typeof projects)[number]) =>
+    `${project.key} · ${project.name}${project.archived ? ` · ${t("audit.archivedProject")}` : ""}`
   const gridColumns = scopeFilter && showProjectFilter
     ? "xl:grid-cols-6"
     : "xl:grid-cols-5"
@@ -354,7 +356,7 @@ function AuditFilters({
             <SelectTrigger id="audit-project">
               <SelectValue>
                 {projectSelected
-                  ? `${projectSelected.key} · ${projectSelected.name}`
+                  ? projectLabel(projectSelected)
                   : search.project ?? t("audit.allProjects")}
               </SelectValue>
             </SelectTrigger>
@@ -363,7 +365,7 @@ function AuditFilters({
                 <SelectItem value="all">{t("audit.allProjects")}</SelectItem>
                 {projects.map((project) => (
                   <SelectItem key={project.id} value={project.key}>
-                    {project.key} · {project.name}
+                    {projectLabel(project)}
                   </SelectItem>
                 ))}
               </SelectGroup>
@@ -416,7 +418,7 @@ export function AuditLogView({
 }: {
   scopeKey: string
   description: string
-  projects?: { id: string; key: string; name: string }[]
+  projects?: { id: string; key: string; name: string; archived?: boolean }[]
   workspaces?: { slug: string; name: string }[]
   source: AuditDataSource
   search: AuditSearch
@@ -653,7 +655,9 @@ export function AuditLogView({
     const selectedProject = projects.find((project) => project.key === search.project)
     activeFilterChips.push({
       key: "project",
-      label: `${t("audit.project")}: ${selectedProject?.key ?? search.project}`,
+      label: `${t("audit.project")}: ${selectedProject
+        ? `${selectedProject.key}${selectedProject.archived ? ` · ${t("audit.archivedProject")}` : ""}`
+        : search.project}`,
       clear: { project: undefined },
     })
   }

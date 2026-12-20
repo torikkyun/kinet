@@ -39,12 +39,19 @@ function createWrapper({ children }: PropsWithChildren) {
   return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 }
 
-function AuditHarness({ source }: { source: AuditDataSource }) {
+function AuditHarness({
+  source,
+  projects = [],
+}: {
+  source: AuditDataSource
+  projects?: { id: string; key: string; name: string; archived?: boolean }[]
+}) {
   const [search, setSearch] = useState<AuditSearch>({})
   return (
     <AuditLogView
       scopeKey="workspace:acme"
       description=""
+      projects={projects}
       source={source}
       search={search}
       updateSearch={(patch) => setSearch((current) => ({ ...current, ...patch }))}
@@ -177,5 +184,30 @@ describe("AuditLogView filtering", () => {
       )
       expect(screen.queryByRole("dialog")).toBeNull()
     })
+  })
+
+  it("labels archived projects in the project filter", async () => {
+    const source: AuditDataSource = {
+      listLogs: async () => ({ items: [], names: {}, next_cursor: null }),
+      listActors: async () => [],
+    }
+
+    render(
+      <AuditHarness
+        source={source}
+        projects={[{
+          id: "00000000-0000-4000-8000-000000000006",
+          key: "ARCH",
+          name: "Archived project",
+          archived: true,
+        }]}
+      />,
+      { wrapper: createWrapper },
+    )
+    fireEvent.click(await screen.findByRole("combobox", { name: "Project" }))
+
+    expect(await screen.findByRole("option", {
+      name: "ARCH · Archived project · Archived",
+    })).toBeTruthy()
   })
 })

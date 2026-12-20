@@ -263,6 +263,7 @@
     },
     "project": "Project",
     "allProjects": "All",
+    "archivedProject": "Archived",
     "filters": "Filters",
     "dateRange": "Date range",
     "allDates": "Any time",

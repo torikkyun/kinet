@@ -17,7 +17,6 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useProjects } from "@/hooks/use-projects"
 
 import { AuditLogView } from "./audit-page"
 import type { AuditDataSource } from "./hooks/use-audit"
@@ -44,7 +43,11 @@ export function GodAuditPage() {
       : [],
   })
   const workspaceSlug = auditWorkspaceFromScope(search.scope)
-  const projectsQuery = useProjects(workspaceSlug ?? "", Boolean(workspaceSlug))
+  const projectsQuery = useQuery({
+    queryKey: ["audit", "godmode", "project-keys", workspaceSlug],
+    queryFn: () => listProjects(workspaceSlug ?? "", true),
+    enabled: Boolean(workspaceSlug),
+  })
   const source = useMemo<AuditDataSource>(() => ({
     listLogs: (filters: AuditLogFilters, cursor: string | null) =>
       listInstanceAuditLogs(filters, cursor),
@@ -136,10 +139,15 @@ export function GodAuditPage() {
       </Select>
     </Field>
   )
-  const projects = [
-    ...(projectsQuery.data?.items ?? []),
-    ...allProjectQueries.flatMap((query) => query.data?.items ?? []),
-  ].map(({ id, key, name }) => ({ id, key, name }))
+  const projectItems = workspaceSlug
+    ? projectsQuery.data?.items ?? []
+    : allProjectQueries.flatMap((query) => query.data?.items ?? [])
+  const projects = projectItems.map(({ id, key, name, archived_at }) => ({
+    id,
+    key,
+    name,
+    archived: Boolean(archived_at),
+  }))
 
   return (
     <AuditLogView
