@@ -669,7 +669,7 @@ export function AuditLogView({
                             {shortTimeLabel(lead)}
                           </time>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="whitespace-normal">
                           <div className="flex min-w-0 items-center gap-2">
                             <Avatar size="sm">
                               <AvatarFallback>{initials(actorName(lead, merged.names, t))}</AvatarFallback>
@@ -684,7 +684,7 @@ export function AuditLogView({
                           </div>
                         </TableCell>
                         <TableCell className="min-w-40 whitespace-normal break-words">{target}</TableCell>
-                        <TableCell className="text-muted-foreground" title={location.title}>
+                        <TableCell className="truncate text-muted-foreground" title={location.title}>
                           {location.label}
                         </TableCell>
                       </TableRow>
