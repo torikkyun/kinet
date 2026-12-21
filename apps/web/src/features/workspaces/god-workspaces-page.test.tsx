@@ -119,7 +119,10 @@ describe("GodWorkspacesPage", () => {
     vi.stubGlobal("fetch", fetchMock)
 
     renderPage()
-    await screen.findByRole("link", { name: "Existing workspace" })
+    const existingWorkspaceLink = await screen.findByRole("link", {
+      name: "Existing workspace",
+    })
+    expect(existingWorkspaceLink.getAttribute("href")).toBe("/w/existing")
     expect(screen.getByRole("link", { name: "Archived workspace" })).not.toBeNull()
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/v1/workspaces?limit=200&include_archived=true",
