@@ -70,6 +70,13 @@ let putHandler: (body: SmtpSettingsUpdate) => Response | Promise<Response>
 let testHandler: (body: SmtpTestRequest) => Response | Promise<Response>
 
 function applyPut(body: SmtpSettingsUpdate): Response {
+  let hasPassword = saved?.has_password ?? false
+  if ("password" in body) {
+    // On the API an explicit null clears the password and a truthy string
+    // replaces it, while "" leaves the stored password untouched.
+    if (body.password === null) hasPassword = false
+    else if (body.password) hasPassword = true
+  }
   const next: SmtpSettings = {
     host: body.host,
     port: body.port,
@@ -77,10 +84,7 @@ function applyPut(body: SmtpSettingsUpdate): Response {
     from_address: body.from_address,
     from_name: body.from_name,
     use_tls: body.use_tls,
-    has_password:
-      "password" in body
-        ? body.password !== null && body.password !== undefined && body.password !== ""
-        : saved?.has_password ?? false,
+    has_password: hasPassword,
   }
   saved = next
   return jsonResponse(next)
