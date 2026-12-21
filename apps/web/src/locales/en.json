@@ -138,6 +138,36 @@
     "audit": "Audit log",
     "settings": "Workspace settings"
   },
+  "workspaceSettings": {
+    "title": "Workspace settings",
+    "description": "Update the workspace name. The slug cannot be changed.",
+    "general": "General",
+    "generalDescription": "The workspace name can change after creation.",
+    "name": "Workspace name",
+    "slug": "Slug",
+    "slugDescription": "The slug is immutable after creation.",
+    "save": "Save changes",
+    "saving": "Saving…"
+  },
+  "godWorkspaces": {
+    "description": "Create workspaces and view every workspace in this instance.",
+    "create": "Create workspace",
+    "createTitle": "Create a workspace",
+    "createDescription": "Godmode does not automatically become a workspace member.",
+    "creating": "Creating…",
+    "cancel": "Cancel",
+    "name": "Workspace name",
+    "slug": "Slug",
+    "slugDescription": "The slug is used in the workspace URL and cannot be changed later.",
+    "status": "Status",
+    "active": "Active",
+    "archived": "Archived",
+    "createdTitle": "Workspace {{name}} created",
+    "openWorkspace": "Open workspace",
+    "tableLabel": "All workspaces",
+    "emptyTitle": "No workspaces yet",
+    "emptyDescription": "Create the first workspace to get started."
+  },
   "projects": {
     "title": "Projects",
     "description": "Projects in {{workspace}}.",

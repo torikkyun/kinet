@@ -138,6 +138,36 @@
     "audit": "Audit log",
     "settings": "Cài đặt workspace"
   },
+  "workspaceSettings": {
+    "title": "Cài đặt workspace",
+    "description": "Cập nhật tên workspace. Slug không thể thay đổi.",
+    "general": "Thông tin chung",
+    "generalDescription": "Tên workspace có thể thay đổi sau khi tạo.",
+    "name": "Tên workspace",
+    "slug": "Slug",
+    "slugDescription": "Slug là bất biến sau khi tạo.",
+    "save": "Lưu thay đổi",
+    "saving": "Đang lưu…"
+  },
+  "godWorkspaces": {
+    "description": "Tạo workspace và xem mọi workspace trong instance.",
+    "create": "Tạo workspace",
+    "createTitle": "Tạo workspace mới",
+    "createDescription": "Godmode không tự trở thành member của workspace.",
+    "creating": "Đang tạo…",
+    "cancel": "Hủy",
+    "name": "Tên workspace",
+    "slug": "Slug",
+    "slugDescription": "Slug dùng trong địa chỉ workspace và không thể thay đổi sau khi tạo.",
+    "status": "Trạng thái",
+    "active": "Đang hoạt động",
+    "archived": "Đã lưu trữ",
+    "createdTitle": "Đã tạo workspace {{name}}",
+    "openWorkspace": "Đi vào workspace",
+    "tableLabel": "Tất cả workspace",
+    "emptyTitle": "Chưa có workspace",
+    "emptyDescription": "Tạo workspace đầu tiên để bắt đầu."
+  },
   "projects": {
     "title": "Project",
     "description": "Các project trong {{workspace}}.",

@@ -4,6 +4,8 @@ import type { components } from "@/api/schema.gen"
 
 export type Workspace = components["schemas"]["WorkspaceRead"]
 export type WorkspaceList = components["schemas"]["WorkspaceList"]
+export type WorkspaceCreate = components["schemas"]["WorkspaceCreate"]
+export type WorkspaceUpdate = components["schemas"]["WorkspaceUpdate"]
 
 export async function listWorkspaces(includeArchived = false): Promise<WorkspaceList> {
   const items = await loadAllPages<Workspace>((cursor) => {
@@ -13,4 +15,21 @@ export async function listWorkspaces(includeArchived = false): Promise<Workspace
     return api<WorkspaceList>(`/workspaces?${params.toString()}`)
   })
   return { items, next_cursor: null }
+}
+
+export function createWorkspace(input: WorkspaceCreate): Promise<Workspace> {
+  return api<Workspace>("/workspaces", {
+    method: "POST",
+    body: JSON.stringify(input),
+  })
+}
+
+export function updateWorkspace(
+  workspaceSlug: string,
+  input: WorkspaceUpdate,
+): Promise<Workspace> {
+  return api<Workspace>(`/workspaces/${encodeURIComponent(workspaceSlug)}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  })
 }

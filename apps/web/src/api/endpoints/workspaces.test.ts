@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { listWorkspaces } from "@/api/endpoints/workspaces"
+import {
+  createWorkspace,
+  listWorkspaces,
+  updateWorkspace,
+} from "@/api/endpoints/workspaces"
 import type { components } from "@/api/schema.gen"
 
 const NOW = "2026-12-20T03:00:00Z"
@@ -32,9 +36,9 @@ function workspace(
   }
 }
 
-function jsonResponse(body: unknown) {
+function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
-    status: 200,
+    status,
     headers: { "content-type": "application/json" },
   })
 }
@@ -90,5 +94,35 @@ describe("listWorkspaces (S5)", () => {
     expect(fetchMock.mock.calls[0][0]).toBe(
       "/api/v1/workspaces?limit=200&include_archived=true",
     )
+  })
+
+  it("creates a workspace with only the API's name and slug fields", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(workspace("design-team", "00000000-0000-4000-8000-000000000003"), 201),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await createWorkspace({ name: "Design Team", slug: "design-team" })
+
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/workspaces")
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({
+      method: "POST",
+      body: JSON.stringify({ name: "Design Team", slug: "design-team" }),
+    })
+  })
+
+  it("updates a workspace name without sending its immutable slug", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(workspace("design-team", "00000000-0000-4000-8000-000000000003")),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await updateWorkspace("design-team", { name: "Design Systems" })
+
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/workspaces/design-team")
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({
+      method: "PATCH",
+      body: JSON.stringify({ name: "Design Systems" }),
+    })
   })
 })
