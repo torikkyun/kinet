@@ -225,7 +225,7 @@
     "placeholder": "Search timezones, e.g. Asia/Ho_Chi_Minh",
     "empty": "No matching timezones.",
     "save": "Save changes",
-    "saving": "Saving.",
+    "saving": "Saving…",
     "saved": "Timezone saved."
   },
   "projects": {
