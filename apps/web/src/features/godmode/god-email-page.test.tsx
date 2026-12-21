@@ -528,7 +528,7 @@ describe("GodEmailPage SMTP section", () => {
     expect(tls.getAttribute("aria-checked")).toBe("false")
   })
 
-  it("shows not found when the API hides SMTP settings", async () => {
+  it("shows an error with a retry button instead of a section-level not found", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => apiErrorResponse("NOT_FOUND", 404)),
@@ -536,7 +536,9 @@ describe("GodEmailPage SMTP section", () => {
 
     renderPage()
 
-    expect(await screen.findByText(i18n.t("notFound.title"))).not.toBeNull()
+    expect(await screen.findByText(i18n.t("errors.NOT_FOUND"))).not.toBeNull()
+    expect(screen.getByRole("button", { name: i18n.t("common.retry") })).not.toBeNull()
+    expect(screen.queryByText(i18n.t("notFound.title"))).toBeNull()
     expect(screen.queryByLabelText("Host")).toBeNull()
   })
 })

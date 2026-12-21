@@ -9,7 +9,6 @@ import type {
 } from "@/api/endpoints/instance"
 import { getApiFieldErrors } from "@/api/field-errors"
 import { ErrorAlert } from "@/components/error-alert"
-import { NotFound } from "@/components/not-found"
 import { PasswordInput } from "@/components/password-input"
 import {
   AlertDialog,
@@ -116,9 +115,6 @@ export function SmtpSettingsSection() {
 
   if (settings.data === undefined) {
     if (settings.isError) {
-      if (settings.error instanceof ApiError && settings.error.status === 404) {
-        return <NotFound />
-      }
       return (
         <div className="flex flex-col items-start gap-3">
           <ErrorAlert error={settings.error} />
