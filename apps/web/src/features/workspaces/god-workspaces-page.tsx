@@ -122,7 +122,7 @@ function CreateWorkspaceForm({
                 value={slug}
                 maxLength={40}
                 minLength={2}
-                pattern="[a-z0-9-]{2,40}"
+                pattern="[a-z0-9\-]{2,40}"
                 autoCapitalize="none"
                 aria-invalid={slugInvalid || undefined}
                 onChange={(event) => {
@@ -259,11 +259,11 @@ export function GodWorkspacesPage() {
             <TableBody>
               {items.map((workspace) => (
                 <TableRow key={workspace.id}>
-                  <TableCell className="break-words">
+                  <TableCell className="whitespace-normal break-words">
                     <Link
                       to="/w/$workspaceSlug"
                       params={{ workspaceSlug: workspace.slug }}
-                      className="break-words font-medium hover:underline focus-visible:rounded-sm focus-visible:outline-ring"
+                      className="block break-words font-medium hover:underline focus-visible:rounded-sm focus-visible:outline-ring"
                     >
                       {workspace.name}
                     </Link>
