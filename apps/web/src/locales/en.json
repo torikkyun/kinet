@@ -168,6 +168,40 @@
     "emptyTitle": "No workspaces yet",
     "emptyDescription": "Create the first workspace to get started."
   },
+  "godUsers": {
+    "description": "Review accounts and manage access to this instance.",
+    "emptyTitle": "No accounts yet",
+    "emptyDescription": "Accounts will appear here when they are created.",
+    "email": "Email",
+    "godmodeEnabled": "Godmode",
+    "godmodeDisabled": "No godmode",
+    "kinds": {
+      "human": "Human",
+      "agent": "Agent"
+    },
+    "disable": "Disable",
+    "enable": "Enable",
+    "grant": "Grant godmode",
+    "revoke": "Revoke godmode",
+    "changeEmail": "Change email",
+    "cancel": "Cancel",
+    "loadMore": "Load more",
+    "loadingMore": "Loading…",
+    "saving": "Saving…",
+    "selfActionsReason": "You cannot disable your own account or revoke your own Godmode access.",
+    "confirm": {
+      "disableTitle": "Disable {{name}}?",
+      "disableDescription": "All of this account's sessions will end, and activation and password-reset links will stop working.",
+      "enableTitle": "Enable {{name}}?",
+      "enableDescription": "If this account has no password, it will return to invited status and need a new invitation.",
+      "grantTitle": "Grant Godmode to {{name}}?",
+      "grantDescription": "This gives the account Godmode access across every workspace and instance-wide administration.",
+      "revokeTitle": "Revoke Godmode from {{name}}?",
+      "revokeDescription": "This removes the account's Godmode access across every workspace and instance-wide administration.",
+      "emailTitle": "Change {{name}}'s email?",
+      "emailDescription": "Changing the email invalidates the account's existing activation and password-reset links."
+    }
+  },
   "projects": {
     "title": "Projects",
     "description": "Projects in {{workspace}}.",

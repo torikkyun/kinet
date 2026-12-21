@@ -168,6 +168,40 @@
     "emptyTitle": "Chưa có workspace",
     "emptyDescription": "Tạo workspace đầu tiên để bắt đầu."
   },
+  "godUsers": {
+    "description": "Xem tài khoản và quản lý quyền truy cập instance.",
+    "emptyTitle": "Chưa có tài khoản",
+    "emptyDescription": "Tài khoản sẽ xuất hiện ở đây sau khi được tạo.",
+    "email": "Email",
+    "godmodeEnabled": "Godmode",
+    "godmodeDisabled": "Không có godmode",
+    "kinds": {
+      "human": "Người dùng",
+      "agent": "Agent"
+    },
+    "disable": "Vô hiệu hóa",
+    "enable": "Bật lại",
+    "grant": "Cấp godmode",
+    "revoke": "Thu godmode",
+    "changeEmail": "Đổi email",
+    "cancel": "Hủy",
+    "loadMore": "Tải thêm",
+    "loadingMore": "Đang tải…",
+    "saving": "Đang lưu…",
+    "selfActionsReason": "Bạn không thể tự vô hiệu hóa tài khoản hoặc tự thu quyền Godmode.",
+    "confirm": {
+      "disableTitle": "Vô hiệu hóa {{name}}?",
+      "disableDescription": "Mọi phiên đăng nhập của tài khoản sẽ kết thúc; link kích hoạt và đặt lại mật khẩu sẽ mất hiệu lực.",
+      "enableTitle": "Bật lại {{name}}?",
+      "enableDescription": "Nếu tài khoản chưa có mật khẩu, trạng thái sẽ trở về đã mời và cần gửi lại lời mời.",
+      "grantTitle": "Cấp Godmode cho {{name}}?",
+      "grantDescription": "Tài khoản sẽ có quyền Godmode trên mọi workspace và quyền quản trị toàn instance.",
+      "revokeTitle": "Thu Godmode của {{name}}?",
+      "revokeDescription": "Tài khoản sẽ mất quyền Godmode trên mọi workspace và quyền quản trị toàn instance.",
+      "emailTitle": "Đổi email của {{name}}?",
+      "emailDescription": "Đổi email sẽ làm mất hiệu lực các link kích hoạt và đặt lại mật khẩu hiện có."
+    }
+  },
   "projects": {
     "title": "Project",
     "description": "Các project trong {{workspace}}.",
