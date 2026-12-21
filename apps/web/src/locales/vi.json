@@ -217,6 +217,17 @@
       "email": "Đã đổi email của {{name}}."
     }
   },
+  "instanceSettings": {
+    "description": "Múi giờ này xác định \"hôm nay\" và đầu tuần cho cả instance.",
+    "title": "Múi giờ của instance",
+    "cardDescription": "Chọn múi giờ theo tên IANA. Gõ để tìm trong danh sách.",
+    "timezone": "Múi giờ IANA",
+    "placeholder": "Tìm múi giờ, ví dụ Asia/Ho_Chi_Minh",
+    "empty": "Không tìm thấy múi giờ phù hợp.",
+    "save": "Lưu thay đổi",
+    "saving": "Đang lưu…",
+    "saved": "Đã lưu múi giờ."
+  },
   "projects": {
     "title": "Project",
     "description": "Các project trong {{workspace}}.",

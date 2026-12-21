@@ -217,6 +217,17 @@
       "email": "Email for {{name}} changed."
     }
   },
+  "instanceSettings": {
+    "description": "This timezone determines \"today\" and the start of the week for the entire instance.",
+    "title": "Instance timezone",
+    "cardDescription": "Choose a timezone by its IANA name. Type to search the list.",
+    "timezone": "IANA timezone",
+    "placeholder": "Search timezones, e.g. Asia/Ho_Chi_Minh",
+    "empty": "No matching timezones.",
+    "save": "Save changes",
+    "saving": "Saving.",
+    "saved": "Timezone saved."
+  },
   "projects": {
     "title": "Projects",
     "description": "Projects in {{workspace}}.",

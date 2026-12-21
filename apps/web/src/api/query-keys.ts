@@ -5,6 +5,7 @@ export const queryKeys = {
   workspaces: ["workspaces"] as const,
   godWorkspaces: ["godmode", "workspaces"] as const,
   godUsers: ["godmode", "users"] as const,
+  instanceSettings: ["instance", "settings"] as const,
   workspace: (slug: string) => ["workspaces", slug] as const,
   workspaceMembers: (slug: string) => ["workspaces", slug, "members"] as const,
   workspaceRoles: (slug: string) => ["workspaces", slug, "roles"] as const,
