@@ -149,11 +149,7 @@ function UserKindBadge({ user }: { user: GodUser }) {
 function UserGodmodeBadge({ user }: { user: GodUser }) {
   const { t } = useTranslation()
 
-  return (
-    <Badge variant={user.is_godmode ? "default" : "outline"}>
-      {t(user.is_godmode ? "godUsers.godmodeEnabled" : "godUsers.godmodeDisabled")}
-    </Badge>
-  )
+  return user.is_godmode ? <Badge>{t("godUsers.godmodeEnabled")}</Badge> : null
 }
 
 function UserActions({

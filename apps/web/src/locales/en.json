@@ -181,7 +181,6 @@
     "emptyDescription": "Accounts will appear here when they are created.",
     "email": "Email",
     "godmodeEnabled": "Godmode",
-    "godmodeDisabled": "No godmode",
     "kinds": {
       "human": "Human",
       "agent": "Agent"

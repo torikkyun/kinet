@@ -181,7 +181,6 @@
     "emptyDescription": "Tài khoản sẽ xuất hiện ở đây sau khi được tạo.",
     "email": "Email",
     "godmodeEnabled": "Godmode",
-    "godmodeDisabled": "Không có godmode",
     "kinds": {
       "human": "Người dùng",
       "agent": "Agent"
