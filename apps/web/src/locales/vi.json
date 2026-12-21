@@ -211,7 +211,7 @@
     "toast": {
       "disable": "Đã vô hiệu hóa {{name}}.",
       "enable": "Đã bật lại {{name}}.",
-      "enabledInvited": "{{name}} đã về trạng thái đã mời, hãy gửi lại lời mời từ trang Thành viên của workspace.",
+      "enabledInvited": "{{name}} đã về trạng thái đã mời, hãy gửi lại lời mời từ trang Member của workspace.",
       "grant": "Đã cấp quyền Godmode cho {{name}}.",
       "revoke": "Đã thu quyền Godmode của {{name}}.",
       "email": "Đã đổi email của {{name}}."
