@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
 
 import { ApiError } from "@/api/client"
 import { getApiFieldErrors } from "@/api/field-errors"
@@ -83,6 +84,7 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
       baselineName.current = updated.name
       previousUpdatedAt.current = updated.updated_at
       setName(updated.name)
+      toast.success(t("workspaceSettings.saved"))
     } catch {
       // The mutation error stays visible beside the field or in the form.
     } finally {

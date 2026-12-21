@@ -147,7 +147,8 @@
     "slug": "Slug",
     "slugDescription": "The slug is immutable after creation.",
     "save": "Save changes",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "saved": "Saved."
   },
   "godWorkspaces": {
     "description": "Create workspaces and view every workspace in this instance.",
@@ -206,6 +207,14 @@
       "revokeDescription": "This removes the account's Godmode access across every workspace and instance-wide administration.",
       "emailTitle": "Change {{name}}'s email?",
       "emailDescription": "Changing the email invalidates the account's existing activation and password-reset links."
+    },
+    "toast": {
+      "disable": "{{name}} was disabled.",
+      "enable": "{{name}} was enabled.",
+      "enabledInvited": "{{name}} is back in invited status; send a new invitation from the workspace Members page.",
+      "grant": "Godmode was granted to {{name}}.",
+      "revoke": "Godmode was revoked from {{name}}.",
+      "email": "Email for {{name}} changed."
     }
   },
   "projects": {

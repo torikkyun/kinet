@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react"
 import { EllipsisIcon } from "lucide-react"
 import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
 
 import { ApiError } from "@/api/client"
 import type { GodUser, GodUserPatch } from "@/api/endpoints/users"
@@ -351,7 +352,12 @@ export function GodUsersPage() {
     inFlight.current = true
     patchUser.reset()
     try {
-      await patchUser.mutateAsync({ userId: dialog.user.id, patch })
+      const updated = await patchUser.mutateAsync({ userId: dialog.user.id, patch })
+      if (dialog.action === "enable" && updated.status === "invited") {
+        toast.success(t("godUsers.toast.enabledInvited", { name: dialog.user.name }))
+      } else {
+        toast.success(t(`godUsers.toast.${dialog.action}`, { name: dialog.user.name }))
+      }
       setDialog(null)
     } catch {
       // The mutation error is rendered in this dialog.

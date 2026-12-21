@@ -1,10 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { toast } from "sonner"
 
 import type { GodUser } from "@/api/endpoints/users"
 import { GodUsersPage } from "@/features/godmode/god-users-page"
 import { i18n } from "@/lib/i18n"
+
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn() },
+}))
 
 const NOW = "2026-12-20T03:00:00Z"
 const SELF_ID = "00000000-0000-4000-8000-000000000001"
@@ -58,6 +63,7 @@ afterEach(() => {
   cleanup()
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
+  vi.mocked(toast.success).mockReset()
 })
 
 beforeEach(() => {
@@ -265,4 +271,41 @@ describe("GodUsersPage", () => {
     }
   })
 
+  it("explains how to re-invite an enabled account returned to invited status", async () => {
+    let target = user({ name: "No Password User", status: "disabled" })
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url === "/api/v1/me") {
+        return jsonResponse({
+          id: SELF_ID,
+          email: "admin@example.test",
+          name: "Godmode Admin",
+          locale: "en",
+          kind: "human",
+          status: "active",
+          is_godmode: true,
+        })
+      }
+      if (url === "/api/v1/users?limit=50") {
+        return jsonResponse({ items: [target], next_cursor: null })
+      }
+      if (url === `/api/v1/users/${TARGET_ID}` && init?.method === "PATCH") {
+        target = { ...target, status: "invited" }
+        return jsonResponse(target)
+      }
+      throw new Error(`Unexpected request: ${init?.method ?? "GET"} ${url}`)
+    })
+    vi.stubGlobal("fetch", fetchMock)
+
+    renderPage()
+    await screen.findByRole("row", { name: /No Password User/ })
+    await selectUserAction("No Password User", "Enable")
+    fireEvent.click(screen.getByRole("button", { name: /^Enable$/ }))
+
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith(
+        i18n.t("godUsers.toast.enabledInvited", { name: "No Password User" }),
+      )
+    })
+  })
 })

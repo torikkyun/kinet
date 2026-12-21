@@ -147,7 +147,8 @@
     "slug": "Slug",
     "slugDescription": "Slug là bất biến sau khi tạo.",
     "save": "Lưu thay đổi",
-    "saving": "Đang lưu…"
+    "saving": "Đang lưu…",
+    "saved": "Đã lưu."
   },
   "godWorkspaces": {
     "description": "Tạo workspace và xem mọi workspace trong instance.",
@@ -206,6 +207,14 @@
       "revokeDescription": "Tài khoản sẽ mất quyền Godmode trên mọi workspace và quyền quản trị toàn instance.",
       "emailTitle": "Đổi email của {{name}}?",
       "emailDescription": "Đổi email sẽ làm mất hiệu lực các link kích hoạt và đặt lại mật khẩu hiện có."
+    },
+    "toast": {
+      "disable": "Đã vô hiệu hóa {{name}}.",
+      "enable": "Đã bật lại {{name}}.",
+      "enabledInvited": "{{name}} đã về trạng thái đã mời, hãy gửi lại lời mời từ trang Thành viên của workspace.",
+      "grant": "Đã cấp quyền Godmode cho {{name}}.",
+      "revoke": "Đã thu quyền Godmode của {{name}}.",
+      "email": "Đã đổi email của {{name}}."
     }
   },
   "projects": {

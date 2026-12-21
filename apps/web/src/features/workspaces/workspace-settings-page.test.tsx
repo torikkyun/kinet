@@ -1,10 +1,15 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { toast } from "sonner"
 
 import type { Workspace } from "@/api/endpoints/workspaces"
 import { WorkspaceSettingsPage } from "@/features/workspaces/workspace-settings-page"
 import { i18n } from "@/lib/i18n"
+
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn() },
+}))
 
 const state = vi.hoisted(() => ({
   workspace: null as Workspace | null,
@@ -42,7 +47,10 @@ vi.mock("@/features/workspaces/hooks/use-workspace-admin", () => ({
   useUpdateWorkspace: () => state.update,
 }))
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.mocked(toast.success).mockReset()
+})
 
 const NOW = "2026-12-20T03:00:00Z"
 
@@ -114,5 +122,8 @@ describe("WorkspaceSettingsPage", () => {
 
     expect(state.update.mutateAsync).toHaveBeenCalledWith({ name: "Acme North" })
     expect((screen.getByLabelText("Slug") as HTMLInputElement).value).toBe("acme")
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith(i18n.t("workspaceSettings.saved"))
+    })
   })
 })
