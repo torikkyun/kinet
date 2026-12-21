@@ -173,6 +173,7 @@ export function SmtpSettingsSection() {
       const updated = await updateSettings.mutateAsync(formToBody(form))
       setForm(formFromSettings(updated))
       toast.success(t("godEmail.smtp.saved"))
+      updateSettings.reset()
     } catch {
       // The mutation error is shown beside the field or above the buttons.
     } finally {

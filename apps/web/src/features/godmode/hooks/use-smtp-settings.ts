@@ -21,7 +21,7 @@ export function useUpdateSmtpSettings() {
 
   return useMutation({
     mutationFn: (input: SmtpSettingsUpdate) => updateSmtpSettings(input),
-    // Drop the mutation variables right after settling so a saved password is not kept in MutationCache.
+    // Drop the mutation variables once the page unmounts or the mutation resets, so a saved password is not kept in MutationCache.
     gcTime: 0,
     onSuccess: (updated) => {
       queryClient.setQueryData(queryKeys.instanceSmtp, updated)

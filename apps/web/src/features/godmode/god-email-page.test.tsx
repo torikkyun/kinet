@@ -56,11 +56,12 @@ function renderPage() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
-  return render(
+  const result = render(
     <QueryClientProvider client={queryClient}>
       <GodEmailPage />
     </QueryClientProvider>,
   )
+  return { ...result, queryClient }
 }
 
 let saved: SmtpSettings | null = null
@@ -239,6 +240,25 @@ describe("GodEmailPage SMTP section", () => {
     expect(putBodies[0]?.password).toBe("new-secret")
     await waitFor(() => {
       expect((screen.getByLabelText("Password") as HTMLInputElement).value).toBe("")
+    })
+  })
+
+  it("drops the saved password from the mutation cache after saving", async () => {
+    saved = { ...CONFIGURED }
+    installFetch()
+    const { queryClient } = renderPage()
+
+    await waitForForm()
+    fireEvent.input(screen.getByLabelText("Password"), {
+      target: { value: "new-secret" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
+
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith(i18n.t("godEmail.smtp.saved"))
+    })
+    await waitFor(() => {
+      expect(queryClient.getMutationCache().getAll()).toHaveLength(0)
     })
   })
 
