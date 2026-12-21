@@ -181,16 +181,16 @@ export function SmtpSettingsSection() {
   }
 
   async function removePassword() {
-    if (saveInFlight.current) return
+    if (saveInFlight.current || saved === null) return
 
     saveInFlight.current = true
     updateSettings.reset()
     try {
-      const updated = await updateSettings.mutateAsync({
-        ...formToBody(form),
+      await updateSettings.mutateAsync({
+        ...formToBody(formFromSettings(saved)),
         password: null,
       })
-      setForm(formFromSettings(updated))
+      setForm((current) => ({ ...current, password: "" }))
       setRemovePasswordOpen(false)
       toast.success(t("godEmail.smtp.passwordRemoved"))
     } catch {

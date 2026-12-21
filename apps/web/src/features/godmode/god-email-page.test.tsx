@@ -269,6 +269,65 @@ describe("GodEmailPage SMTP section", () => {
     expect(screen.getByText(i18n.t("godEmail.smtp.passwordEmpty"))).not.toBeNull()
   })
 
+  it("removes the password from the saved settings and keeps unsaved host edits", async () => {
+    saved = { ...CONFIGURED }
+    installFetch()
+
+    renderPage()
+    const host = await waitForForm()
+    fireEvent.change(host, { target: { value: "draft.example.test" } })
+    fireEvent.click(screen.getByRole("button", { name: "Remove password" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }))
+
+    await waitFor(() => {
+      expect(putBodies).toHaveLength(1)
+    })
+    expect(putBodies[0]).toEqual({
+      host: "smtp.example.test",
+      port: 587,
+      username: "mailer",
+      from_address: "no-reply@example.test",
+      from_name: "Kinet",
+      use_tls: true,
+      password: null,
+    })
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith(i18n.t("godEmail.smtp.passwordRemoved"))
+    })
+    expect(saved?.host).toBe("smtp.example.test")
+    expect(saved?.has_password).toBe(false)
+    expect(host.value).toBe("draft.example.test")
+    expect(screen.getByText(i18n.t("godEmail.smtp.test.unsaved"))).not.toBeNull()
+    expect(
+      (screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement).disabled,
+    ).toBe(false)
+  })
+
+  it("removes the saved password even when the draft form has an invalid field", async () => {
+    saved = { ...CONFIGURED }
+    installFetch()
+
+    renderPage()
+    const host = await waitForForm()
+    fireEvent.change(host, { target: { value: "" } })
+    fireEvent.click(screen.getByRole("button", { name: "Remove password" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }))
+
+    await waitFor(() => {
+      expect(putBodies).toHaveLength(1)
+    })
+    expect(putBodies[0]).toMatchObject({
+      host: "smtp.example.test",
+      password: null,
+    })
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith(i18n.t("godEmail.smtp.passwordRemoved"))
+    })
+    expect(saved?.host).toBe("smtp.example.test")
+    expect(saved?.has_password).toBe(false)
+    expect(host.value).toBe("")
+  })
+
   it("shows the SMTP error message from params.message below the test button", async () => {
     saved = { ...CONFIGURED }
     testHandler = () =>
