@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -63,6 +63,24 @@ function recipientLabel(
 function LastError({ error, clamp }: { error: string | null; clamp: boolean }) {
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
+  const [overflowing, setOverflowing] = useState(false)
+  const textRef = useRef<HTMLParagraphElement>(null)
+
+  useEffect(() => {
+    const element = textRef.current
+    if (!clamp || expanded || !element || typeof ResizeObserver === "undefined") {
+      return
+    }
+    const measure = () => {
+      if (element.scrollHeight > element.clientHeight + 1) {
+        setOverflowing(true)
+      }
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [clamp, expanded, error])
 
   if (!error) {
     return (
@@ -72,7 +90,11 @@ function LastError({ error, clamp }: { error: string | null; clamp: boolean }) {
     )
   }
 
-  const canExpand = clamp && error.length > LONG_ERROR_LENGTH
+  const canExpand =
+    clamp &&
+    (error.length > LONG_ERROR_LENGTH ||
+      error.includes("\n") ||
+      overflowing)
   const textClass =
     !clamp || expanded
       ? "whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
@@ -80,7 +102,7 @@ function LastError({ error, clamp }: { error: string | null; clamp: boolean }) {
 
   return (
     <div className="min-w-0">
-      <p title={error} className={textClass}>
+      <p ref={textRef} title={error} className={textClass}>
         {error}
       </p>
       {canExpand && (
