@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-import { ComingSoonPage } from "@/features/coming-soon/coming-soon-page"
+import { GodUsersPage } from "@/features/godmode/god-users-page"
 
 export const Route = createFileRoute("/_app/god/users")({
-  component: () => <ComingSoonPage titleKey="godNav.users" />,
+  component: GodUsersPage,
 })
