@@ -41,3 +41,19 @@ export function testSmtp(input: SmtpTestRequest): Promise<void> {
     body: JSON.stringify(input),
   })
 }
+
+export type FailedEmail = components["schemas"]["FailedEmailRead"]
+export type FailedEmailList = components["schemas"]["FailedEmailList"]
+
+export function listFailedEmails(cursor: string | null): Promise<FailedEmailList> {
+  const params = new URLSearchParams({ limit: "50" })
+  if (cursor) params.set("cursor", cursor)
+  return api<FailedEmailList>(`/instance/failed-emails?${params.toString()}`)
+}
+
+export function retryFailedEmail(failedEmailId: string): Promise<FailedEmail> {
+  return api<FailedEmail>(
+    `/instance/failed-emails/${encodeURIComponent(failedEmailId)}/retry`,
+    { method: "POST" },
+  )
+}

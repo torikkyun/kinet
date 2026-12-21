@@ -4,6 +4,8 @@ import type { ApiErrorParams } from "@/api/client"
 import {
   getInstanceSettings,
   getSmtpSettings,
+  listFailedEmails,
+  retryFailedEmail,
   testSmtp,
   updateInstanceSettings,
   updateSmtpSettings,
@@ -219,5 +221,85 @@ describe("SMTP settings endpoints", () => {
         credentials: "include",
       }),
     )
+  })
+})
+
+describe("failed email endpoints", () => {
+  const failedEmail = {
+    id: "00000000-0000-4000-8000-000000000001",
+    kind: "invite",
+    to_email: "member@example.test",
+    attempts: 3,
+    status: "failed",
+    last_error: "550 5.1.1 mailbox unavailable",
+    next_attempt_at: null,
+    created_at: "2026-12-20T03:00:00.000Z",
+  }
+
+  it("lists failed emails with a limit and no cursor on the first page", async () => {
+    vi.stubEnv("VITE_API_URL", "")
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ items: [failedEmail], next_cursor: "cursor-2" }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await expect(listFailedEmails(null)).resolves.toEqual({
+      items: [failedEmail],
+      next_cursor: "cursor-2",
+    })
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/instance/failed-emails?limit=50",
+      expect.objectContaining({ credentials: "include" }),
+    )
+  })
+
+  it("sends the cursor when loading more failed emails", async () => {
+    vi.stubEnv("VITE_API_URL", "")
+    const fetchMock = vi.fn(async () => jsonResponse({ items: [], next_cursor: null }))
+    vi.stubGlobal("fetch", fetchMock)
+
+    await listFailedEmails("00000000-0000-4000-8000-000000000050")
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/instance/failed-emails?limit=50&cursor=00000000-0000-4000-8000-000000000050",
+      expect.objectContaining({ credentials: "include" }),
+    )
+  })
+
+  it("retries a failed email with POST and returns the queued email from 202", async () => {
+    vi.stubEnv("VITE_API_URL", "")
+    const queued = {
+      ...failedEmail,
+      attempts: 0,
+      status: "pending",
+      last_error: null,
+      next_attempt_at: "2026-12-20T03:05:00.000Z",
+    }
+    const fetchMock = vi.fn(async () => jsonResponse(queued, 202))
+    vi.stubGlobal("fetch", fetchMock)
+
+    await expect(retryFailedEmail(failedEmail.id)).resolves.toEqual(queued)
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/v1/instance/failed-emails/${failedEmail.id}/retry`,
+      expect.objectContaining({ method: "POST", credentials: "include" }),
+    )
+  })
+
+  it.each([
+    ["CONFLICT", 409],
+    ["NOT_FOUND", 404],
+    ["SMTP_NOT_CONFIGURED", 409],
+  ])("preserves the %s API error from retry", async (code, status) => {
+    vi.stubEnv("VITE_API_URL", "")
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({ error: { code, params: null } }, status)),
+    )
+
+    await expect(retryFailedEmail(failedEmail.id)).rejects.toMatchObject({
+      code,
+      status,
+      params: null,
+    })
   })
 })
