@@ -751,6 +751,46 @@
         "notConfigured": "Cần lưu cấu hình SMTP trước khi gửi thử.",
         "unsaved": "Bạn có thay đổi chưa lưu. Gửi thử dùng cấu hình ĐÃ LƯU, không dùng các thay đổi này."
       }
+    },
+    "failedEmails": {
+      "title": "Email gửi lỗi",
+      "cardDescription": "Những email chưa gửi được và đang chờ thử lại. Bạn có thể đưa một email trở lại hàng đợi gửi lại.",
+      "tableLabel": "Danh sách email gửi lỗi",
+      "columns": {
+        "kind": "Loại thư",
+        "recipient": "Người nhận",
+        "attempts": "Số lần thử",
+        "lastError": "Lỗi cuối",
+        "status": "Trạng thái",
+        "nextAttempt": "Lần thử kế",
+        "createdAt": "Thời điểm tạo",
+        "actions": "Thao tác"
+      },
+      "kinds": {
+        "invite": "Lời mời",
+        "password_reset": "Đặt lại mật khẩu"
+      },
+      "statuses": {
+        "failed": "Lỗi",
+        "pending": "Đang chờ thử lại",
+        "done": "Đã gửi"
+      },
+      "unknownRecipient": "không rõ",
+      "noError": "Không có",
+      "notAvailable": "—",
+      "showFull": "Xem đủ",
+      "showLess": "Thu gọn",
+      "retry": "Gửi lại",
+      "retrying": "Đang gửi lại…",
+      "retryFor": "Gửi lại email gửi tới {{recipient}}",
+      "retryQueued": "Đã đưa thư vào hàng đợi gửi lại.",
+      "conflict": "Thư đã gửi xong hoặc đã có trong hàng đợi gửi lại. Danh sách đã được làm mới.",
+      "notFound": "Không tìm thấy thư này. Danh sách đã được làm mới.",
+      "smtpNotConfigured": "Cần lưu cấu hình SMTP trước khi gửi lại thư.",
+      "loadMore": "Tải thêm",
+      "loadingMore": "Đang tải…",
+      "emptyTitle": "Không có email gửi lỗi",
+      "emptyDescription": "Mọi email đã gửi thành công hoặc không còn email nào đang chờ thử lại."
     }
   },
   "breadcrumb": {

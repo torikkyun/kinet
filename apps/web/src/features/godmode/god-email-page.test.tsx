@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { toast } from "sonner"
 
 import type {
+  FailedEmail,
   SmtpSettings,
   SmtpSettingsUpdate,
   SmtpTestRequest,
@@ -13,7 +14,7 @@ import { GodEmailPage } from "@/features/godmode/god-email-page"
 import { i18n } from "@/lib/i18n"
 
 vi.mock("sonner", () => ({
-  toast: { success: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn() },
 }))
 
 vi.mock("@tanstack/react-router", () => ({
@@ -69,6 +70,51 @@ let putBodies: SmtpSettingsUpdate[] = []
 let testBodies: SmtpTestRequest[] = []
 let putHandler: (body: SmtpSettingsUpdate) => Response | Promise<Response>
 let testHandler: (body: SmtpTestRequest) => Response | Promise<Response>
+let failedEmails: FailedEmail[] = []
+let failedListRequests: string[] = []
+let failedListHandler: ((url: URL) => Response | Promise<Response>) | null = null
+let retryRequests: Array<{ path: string; method: string }> = []
+let retryHandler: (id: string) => Response | Promise<Response>
+
+function failedEmail(id: number, overrides: Partial<FailedEmail> = {}): FailedEmail {
+  return {
+    id: `00000000-0000-4000-8000-${String(id).padStart(12, "0")}`,
+    kind: "invite",
+    to_email: "member@example.test",
+    attempts: 3,
+    status: "failed",
+    last_error: "550 5.1.1 mailbox unavailable",
+    next_attempt_at: null,
+    created_at: "2026-12-20T03:00:00.000Z",
+    ...overrides,
+  }
+}
+
+// Mirrors apps/api/src/modules/instance/service.py: retry_failed_email.
+function applyRetry(id: string): Response {
+  const current = failedEmails.find((item) => item.id === id)
+  if (!current) return apiErrorResponse("NOT_FOUND", 404)
+  if (current.status === "done" || (current.status === "pending" && current.attempts === 0)) {
+    return apiErrorResponse("CONFLICT", 409)
+  }
+  const queued: FailedEmail = {
+    ...current,
+    status: "pending",
+    attempts: 0,
+    last_error: null,
+    next_attempt_at: "2026-12-20T03:05:00.000Z",
+  }
+  // list_failed_emails only returns failed rows and pending rows with attempts > 0.
+  failedEmails = failedEmails.filter((item) => item.id !== id)
+  return jsonResponse(queued, 202)
+}
+
+function formatExpectedDateTime(value: string) {
+  return new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: "medium",
+    timeStyle: "medium",
+  }).format(new Date(value))
+}
 
 function applyPut(body: SmtpSettingsUpdate): Response {
   let hasPassword = saved?.has_password ?? false
@@ -94,6 +140,7 @@ function applyPut(body: SmtpSettingsUpdate): Response {
 function installFetch() {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
+    const parsed = new URL(url, "http://localhost")
     if (url === "/api/v1/instance/smtp" && init?.method === "PUT") {
       const body = JSON.parse(String(init.body)) as SmtpSettingsUpdate
       putBodies.push(body)
@@ -106,6 +153,19 @@ function installFetch() {
       const body = JSON.parse(String(init.body)) as SmtpTestRequest
       testBodies.push(body)
       return testHandler(body)
+    }
+    if (parsed.pathname === "/api/v1/instance/failed-emails") {
+      failedListRequests.push(parsed.search)
+      if (failedListHandler) return failedListHandler(parsed)
+      return jsonResponse({ items: failedEmails, next_cursor: null })
+    }
+    const retryMatch = parsed.pathname.match(
+      /^\/api\/v1\/instance\/failed-emails\/([^/]+)\/retry$/,
+    )
+    if (retryMatch && init?.method === "POST") {
+      const id = decodeURIComponent(retryMatch[1] as string)
+      retryRequests.push({ path: parsed.pathname, method: init.method })
+      return retryHandler(id)
     }
     throw new Error(`Unexpected request: ${init?.method ?? "GET"} ${url}`)
   })
@@ -131,6 +191,11 @@ beforeEach(() => {
   testBodies = []
   putHandler = applyPut
   testHandler = () => new Response(null, { status: 204 })
+  failedEmails = []
+  failedListRequests = []
+  failedListHandler = null
+  retryRequests = []
+  retryHandler = applyRetry
 })
 
 afterEach(() => {
@@ -138,6 +203,7 @@ afterEach(() => {
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
   vi.mocked(toast.success).mockReset()
+  vi.mocked(toast.error).mockReset()
 })
 
 describe("GodEmailPage SMTP section", () => {
@@ -536,9 +602,335 @@ describe("GodEmailPage SMTP section", () => {
 
     renderPage()
 
-    expect(await screen.findByText(i18n.t("errors.NOT_FOUND"))).not.toBeNull()
-    expect(screen.getByRole("button", { name: i18n.t("common.retry") })).not.toBeNull()
+    expect(
+      (await screen.findAllByText(i18n.t("errors.NOT_FOUND"))).length,
+    ).toBeGreaterThan(0)
+    expect(
+      screen.getAllByRole("button", { name: i18n.t("common.retry") }).length,
+    ).toBeGreaterThan(0)
     expect(screen.queryByText(i18n.t("notFound.title"))).toBeNull()
     expect(screen.queryByLabelText("Host")).toBeNull()
+  })
+})
+
+describe("GodEmailPage failed emails section", () => {
+  function failedTable() {
+    return within(
+      screen.getByRole("region", {
+        name: i18n.t("godEmail.failedEmails.tableLabel"),
+      }),
+    )
+  }
+
+  it("shows every column, the readable and raw kinds, and an unknown recipient", async () => {
+    const nextAttempt = "2026-12-20T03:10:00.000Z"
+    const createdAt = "2026-12-20T02:00:00.000Z"
+    failedEmails = [
+      failedEmail(1),
+      failedEmail(2, {
+        kind: "password_reset",
+        to_email: null,
+        attempts: 1,
+        status: "pending",
+        last_error: null,
+        next_attempt_at: nextAttempt,
+        created_at: createdAt,
+      }),
+      failedEmail(3, {
+        kind: "digest_unknown",
+        to_email: "other@example.test",
+        attempts: 2,
+        last_error: "421 try again later",
+      }),
+    ]
+    installFetch()
+
+    renderPage()
+    const table = within(
+      await screen.findByRole("region", {
+        name: i18n.t("godEmail.failedEmails.tableLabel"),
+      }),
+    )
+
+    for (const column of [
+      "kind",
+      "recipient",
+      "attempts",
+      "lastError",
+      "status",
+      "nextAttempt",
+      "createdAt",
+      "actions",
+    ] as const) {
+      expect(
+        table.getByRole("columnheader", {
+          name: i18n.t(`godEmail.failedEmails.columns.${column}`),
+        }),
+      ).not.toBeNull()
+    }
+
+    const first = failedEmail(1)
+    const firstRow = table.getAllByRole("row")[1] as HTMLElement
+    expect(within(firstRow).getByText(i18n.t("godEmail.failedEmails.kinds.invite"))).not.toBeNull()
+    expect(within(firstRow).getByText("member@example.test")).not.toBeNull()
+    expect(within(firstRow).getByText("3")).not.toBeNull()
+    expect(within(firstRow).getByText("550 5.1.1 mailbox unavailable")).not.toBeNull()
+    expect(within(firstRow).getByText(i18n.t("godEmail.failedEmails.statuses.failed"))).not.toBeNull()
+    expect(within(firstRow).getAllByText(i18n.t("godEmail.failedEmails.notAvailable"))).toHaveLength(1)
+    expect(
+      within(firstRow).getByText(formatExpectedDateTime(first.created_at)),
+    ).not.toBeNull()
+
+    const secondRow = table.getAllByRole("row")[2] as HTMLElement
+    expect(
+      within(secondRow).getByText(i18n.t("godEmail.failedEmails.kinds.password_reset")),
+    ).not.toBeNull()
+    expect(
+      within(secondRow).getByText(i18n.t("godEmail.failedEmails.unknownRecipient")),
+    ).not.toBeNull()
+    expect(within(secondRow).queryByText("null")).toBeNull()
+    expect(within(secondRow).getByText(i18n.t("godEmail.failedEmails.noError"))).not.toBeNull()
+    expect(
+      within(secondRow).getByText(i18n.t("godEmail.failedEmails.statuses.pending")),
+    ).not.toBeNull()
+    expect(within(secondRow).getByText(formatExpectedDateTime(nextAttempt))).not.toBeNull()
+    expect(within(secondRow).getByText(formatExpectedDateTime(createdAt))).not.toBeNull()
+
+    const thirdRow = table.getAllByRole("row")[3] as HTMLElement
+    expect(within(thirdRow).getByText("digest_unknown")).not.toBeNull()
+  })
+
+  it("shows the empty state when there are no failed emails", async () => {
+    installFetch()
+
+    renderPage()
+
+    expect(
+      await screen.findByText(i18n.t("godEmail.failedEmails.emptyTitle")),
+    ).not.toBeNull()
+    expect(
+      screen.getByText(i18n.t("godEmail.failedEmails.emptyDescription")),
+    ).not.toBeNull()
+    expect(screen.queryByRole("region", {
+      name: i18n.t("godEmail.failedEmails.tableLabel"),
+    })).toBeNull()
+  })
+
+  it("loads more failed emails with the cursor returned by the API", async () => {
+    const all = Array.from({ length: 60 }, (_, index) =>
+      failedEmail(index + 1, {
+        to_email: `user${index + 1}@example.test`,
+      }),
+    )
+    const firstPage = all.slice(0, 50)
+    const secondPage = all.slice(50)
+    const cursor = firstPage[49]!.id
+    failedListHandler = (url) => {
+      if (url.searchParams.get("cursor") === cursor) {
+        return jsonResponse({ items: secondPage, next_cursor: null })
+      }
+      if (url.searchParams.get("cursor") === null) {
+        return jsonResponse({ items: firstPage, next_cursor: cursor })
+      }
+      return jsonResponse({ items: [], next_cursor: null })
+    }
+    installFetch()
+
+    renderPage()
+    await waitFor(() => {
+      expect(failedTable().getByText("user1@example.test")).not.toBeNull()
+    })
+    expect(failedTable().queryByText("user60@example.test")).toBeNull()
+    expect(failedListRequests).toEqual(["?limit=50"])
+
+    fireEvent.click(
+      screen.getByRole("button", { name: i18n.t("godEmail.failedEmails.loadMore") }),
+    )
+
+    await waitFor(() => {
+      expect(failedTable().getByText("user60@example.test")).not.toBeNull()
+    })
+    expect(failedListRequests).toEqual([
+      "?limit=50",
+      `?limit=50&cursor=${cursor}`,
+    ])
+    expect(
+      screen.queryByRole("button", { name: i18n.t("godEmail.failedEmails.loadMore") }),
+    ).toBeNull()
+  })
+
+  it("retries only the clicked row once, calls the retry URL, and refreshes the list", async () => {
+    const target = failedEmail(1, { to_email: "first@example.test" })
+    const other = failedEmail(2, { to_email: "second@example.test" })
+    failedEmails = [target, other]
+    let release: () => void = () => {}
+    retryHandler = async (id) => {
+      await new Promise<void>((resolve) => {
+        release = resolve
+      })
+      return applyRetry(id)
+    }
+    installFetch()
+
+    renderPage()
+    await waitFor(() => {
+      expect(failedTable().getByText("first@example.test")).not.toBeNull()
+    })
+    const firstButton = failedTable().getByRole("button", {
+      name: i18n.t("godEmail.failedEmails.retryFor", {
+        recipient: "first@example.test",
+      }),
+    }) as HTMLButtonElement
+    const secondButton = failedTable().getByRole("button", {
+      name: i18n.t("godEmail.failedEmails.retryFor", {
+        recipient: "second@example.test",
+      }),
+    }) as HTMLButtonElement
+
+    fireEvent.click(firstButton)
+    fireEvent.click(firstButton)
+
+    await waitFor(() => {
+      expect(retryRequests).toHaveLength(1)
+    })
+    expect(firstButton.disabled).toBe(true)
+    expect(secondButton.disabled).toBe(false)
+    expect(retryRequests).toEqual([
+      {
+        path: `/api/v1/instance/failed-emails/${target.id}/retry`,
+        method: "POST",
+      },
+    ])
+
+    release()
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith(
+        i18n.t("godEmail.failedEmails.retryQueued"),
+      )
+    })
+    await waitFor(() => {
+      expect(failedListRequests).toHaveLength(2)
+    })
+    await waitFor(() => {
+      expect(failedTable().queryByText("first@example.test")).toBeNull()
+    })
+    expect(failedTable().getByText("second@example.test")).not.toBeNull()
+    expect(retryRequests).toHaveLength(1)
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it("shows the conflict message and refreshes the list on CONFLICT", async () => {
+    failedEmails = [failedEmail(1, { to_email: "gone@example.test" })]
+    retryHandler = () => {
+      // The API says the email is already done or already queued, so the list drops it.
+      failedEmails = []
+      return apiErrorResponse("CONFLICT", 409)
+    }
+    installFetch()
+
+    renderPage()
+    await waitFor(() => {
+      expect(failedTable().getByText("gone@example.test")).not.toBeNull()
+    })
+    fireEvent.click(
+      failedTable().getByRole("button", {
+        name: i18n.t("godEmail.failedEmails.retryFor", {
+          recipient: "gone@example.test",
+        }),
+      }),
+    )
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(i18n.t("godEmail.failedEmails.conflict"))
+    })
+    expect(toast.success).not.toHaveBeenCalled()
+    await waitFor(() => {
+      expect(failedListRequests).toHaveLength(2)
+    })
+    expect(
+      await screen.findByText(i18n.t("godEmail.failedEmails.emptyTitle")),
+    ).not.toBeNull()
+  })
+
+  it("shows the not found message and refreshes the list on NOT_FOUND", async () => {
+    failedEmails = [failedEmail(1, { to_email: "missing@example.test" })]
+    retryHandler = () => {
+      failedEmails = []
+      return apiErrorResponse("NOT_FOUND", 404)
+    }
+    installFetch()
+
+    renderPage()
+    await waitFor(() => {
+      expect(failedTable().getByText("missing@example.test")).not.toBeNull()
+    })
+    fireEvent.click(
+      failedTable().getByRole("button", {
+        name: i18n.t("godEmail.failedEmails.retryFor", {
+          recipient: "missing@example.test",
+        }),
+      }),
+    )
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(i18n.t("godEmail.failedEmails.notFound"))
+    })
+    await waitFor(() => {
+      expect(failedListRequests).toHaveLength(2)
+    })
+  })
+
+  it("asks to configure SMTP first when retry returns SMTP_NOT_CONFIGURED", async () => {
+    failedEmails = [failedEmail(1, { to_email: "member@example.test" })]
+    retryHandler = () => apiErrorResponse("SMTP_NOT_CONFIGURED", 409)
+    installFetch()
+
+    renderPage()
+    await waitFor(() => {
+      expect(failedTable().getByText("member@example.test")).not.toBeNull()
+    })
+    fireEvent.click(
+      failedTable().getByRole("button", {
+        name: i18n.t("godEmail.failedEmails.retryFor", {
+          recipient: "member@example.test",
+        }),
+      }),
+    )
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(
+        i18n.t("godEmail.failedEmails.smtpNotConfigured"),
+      )
+    })
+    expect(failedListRequests).toHaveLength(1)
+  })
+
+  it("clamps a long last error and lets the admin expand it as plain text", async () => {
+    const longError = `550 5.1.1 <member@example.test>: Recipient address rejected: ${"x".repeat(160)} <b>not html</b>`
+    failedEmails = [failedEmail(1, { last_error: longError })]
+    installFetch()
+
+    renderPage()
+    const region = await screen.findByRole("region", {
+      name: i18n.t("godEmail.failedEmails.tableLabel"),
+    })
+    const row = within(region).getAllByRole("row")[1] as HTMLElement
+    const errorText = within(row).getByTitle(longError)
+    expect(errorText.textContent).toBe(longError)
+    expect(errorText.className).toContain("line-clamp-2")
+    expect(within(row).queryByText("not html")).toBeNull()
+
+    const toggle = within(row).getByRole("button", {
+      name: i18n.t("godEmail.failedEmails.showFull"),
+    })
+    expect(toggle.getAttribute("aria-expanded")).toBe("false")
+    fireEvent.click(toggle)
+
+    expect(errorText.className).not.toContain("line-clamp-2")
+    expect(
+      within(row)
+        .getByRole("button", { name: i18n.t("godEmail.failedEmails.showLess") })
+        .getAttribute("aria-expanded"),
+    ).toBe("true")
   })
 })
