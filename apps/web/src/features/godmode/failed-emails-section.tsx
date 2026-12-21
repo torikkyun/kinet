@@ -184,7 +184,7 @@ function FailedEmailRow({
 
   return (
     <TableRow>
-      <TableCell className="w-28 min-w-28 whitespace-normal">
+      <TableCell className="w-24 min-w-24 whitespace-normal">
         <span className="font-medium">{kindLabel(item.kind, t)}</span>
       </TableCell>
       <TableCell className="w-48 min-w-48 whitespace-normal">
@@ -198,19 +198,19 @@ function FailedEmailRow({
           {recipient}
         </span>
       </TableCell>
-      <TableCell className="w-20 min-w-20 whitespace-normal">
+      <TableCell className="w-16 min-w-16 whitespace-normal">
         {item.attempts}
       </TableCell>
       <TableCell className="whitespace-normal">
         <LastError error={item.last_error ?? null} clamp />
       </TableCell>
-      <TableCell className="w-32 min-w-32 whitespace-normal">
+      <TableCell className="w-36 min-w-36 whitespace-normal">
         <StatusBadge status={item.status} />
       </TableCell>
-      <TableCell className="w-40 min-w-40 whitespace-normal">
+      <TableCell className="w-32 min-w-32 whitespace-normal">
         {nextAttempt}
       </TableCell>
-      <TableCell className="w-40 min-w-40 whitespace-normal">
+      <TableCell className="w-32 min-w-32 whitespace-normal">
         {createdAt}
       </TableCell>
       <TableCell className="w-24 min-w-24 whitespace-normal text-right">
@@ -372,28 +372,28 @@ export function FailedEmailsSection() {
               tabIndex={0}
               className="hidden min-w-0 overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:block [&>[data-slot=table-container]]:overflow-x-visible"
             >
-              <Table className="min-w-[1200px] table-fixed">
+              <Table className="min-w-[1040px] table-fixed">
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-28 min-w-28 whitespace-normal">
+                    <TableHead className="w-24 min-w-24 whitespace-normal">
                       {t("godEmail.failedEmails.columns.kind")}
                     </TableHead>
                     <TableHead className="w-48 min-w-48 whitespace-normal">
                       {t("godEmail.failedEmails.columns.recipient")}
                     </TableHead>
-                    <TableHead className="w-20 min-w-20 whitespace-normal">
+                    <TableHead className="w-16 min-w-16 whitespace-normal">
                       {t("godEmail.failedEmails.columns.attempts")}
                     </TableHead>
                     <TableHead className="whitespace-normal">
                       {t("godEmail.failedEmails.columns.lastError")}
                     </TableHead>
-                    <TableHead className="w-32 min-w-32 whitespace-normal">
+                    <TableHead className="w-36 min-w-36 whitespace-normal">
                       {t("godEmail.failedEmails.columns.status")}
                     </TableHead>
-                    <TableHead className="w-40 min-w-40 whitespace-normal">
+                    <TableHead className="w-32 min-w-32 whitespace-normal">
                       {t("godEmail.failedEmails.columns.nextAttempt")}
                     </TableHead>
-                    <TableHead className="w-40 min-w-40 whitespace-normal">
+                    <TableHead className="w-32 min-w-32 whitespace-normal">
                       {t("godEmail.failedEmails.columns.createdAt")}
                     </TableHead>
                     <TableHead className="w-24 min-w-24 whitespace-normal text-right">
