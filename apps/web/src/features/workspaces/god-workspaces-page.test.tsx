@@ -37,21 +37,23 @@ afterEach(() => {
 
 const NOW = "2026-12-20T03:00:00Z"
 
-function workspace(slug: string, name: string): Workspace {
+function workspace(slug: string, name: string, archivedAt: string | null = null): Workspace {
+  const active = archivedAt === null
+
   return {
-    archived_at: null,
+    archived_at: archivedAt,
     can: {
-      archive: false,
-      create_member: false,
-      create_project: false,
-      delete_member: false,
-      manage_roles: false,
+      archive: true,
+      create_member: active,
+      create_project: active,
+      delete_member: true,
+      manage_roles: active,
       read: true,
-      read_audit: false,
-      read_members: false,
-      read_roles: false,
-      update: true,
-      update_member: false,
+      read_audit: true,
+      read_members: true,
+      read_roles: true,
+      update: active,
+      update_member: active,
     },
     created_at: NOW,
     id: `id-${slug}`,
@@ -99,7 +101,7 @@ describe("GodWorkspacesPage", () => {
   it("creates a workspace, refreshes the list and links to the new workspace", async () => {
     const items = [
       workspace("existing", "Existing workspace"),
-      { ...workspace("archived", "Archived workspace"), archived_at: NOW },
+      workspace("archived", "Archived workspace", NOW),
     ]
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === "POST") {
