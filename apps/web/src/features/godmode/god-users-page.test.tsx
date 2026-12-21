@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { GodUser } from "@/api/endpoints/users"
@@ -41,6 +41,17 @@ function renderPage() {
       <GodUsersPage />
     </QueryClientProvider>,
   )
+}
+
+function userRow(name: string) {
+  const row = screen.getAllByRole("row").find((item) => item.textContent?.includes(name))
+  if (!row) throw new Error(`Could not find user row for ${name}`)
+  return within(row)
+}
+
+async function selectUserAction(name: string, action: string) {
+  fireEvent.click(userRow(name).getByRole("button", { name: `Actions for ${name}` }))
+  fireEvent.click(await screen.findByRole("menuitem", { name: action }))
 }
 
 afterEach(() => {
@@ -91,18 +102,22 @@ describe("GodUsersPage", () => {
 
     renderPage()
 
-    await screen.findByText("Sam User")
-    expect(screen.getByText("Invited")).not.toBeNull()
-    expect(screen.getByText("Agent")).not.toBeNull()
-    expect(screen.getByRole("button", { name: "Disable: Godmode Admin" }).hasAttribute("disabled"))
-      .toBe(true)
-    expect(screen.getByRole("button", { name: "Revoke godmode: Godmode Admin" }).hasAttribute("disabled"))
-      .toBe(true)
-    expect(
-      screen.getByRole("button", { name: "Disable: Godmode Admin" }).getAttribute("aria-describedby"),
-    ).toBe("god-user-self-actions-reason")
-
-    fireEvent.click(screen.getByRole("button", { name: "Change email: Godmode Admin" }))
+    await screen.findByRole("row", { name: /Sam User/ })
+    expect(screen.getByRole("table")).not.toBeNull()
+    expect(userRow("Sam User").getByText("Invited")).not.toBeNull()
+    expect(userRow("Sam User").getByText("Agent")).not.toBeNull()
+    const menuTrigger = userRow("Godmode Admin").getByRole("button", {
+      name: "Actions for Godmode Admin",
+    })
+    fireEvent.click(menuTrigger)
+    const disableAction = await screen.findByRole("menuitem", { name: "Disable" })
+    const revokeAction = screen.getByRole("menuitem", { name: "Revoke godmode" })
+    expect(disableAction.getAttribute("aria-disabled")).toBe("true")
+    expect(revokeAction.getAttribute("aria-disabled")).toBe("true")
+    expect(disableAction.getAttribute("aria-describedby")).toBe(
+      "god-user-self-actions-reason-" + SELF_ID + "-table",
+    )
+    fireEvent.click(screen.getByRole("menuitem", { name: "Change email" }))
     expect(await screen.findByText(
       "Changing the email invalidates the account's existing activation and password-reset links.",
     )).not.toBeNull()
@@ -117,6 +132,7 @@ describe("GodUsersPage", () => {
     await waitFor(() => {
       expect(fetchMock.mock.calls.filter(([url]) => String(url) === "/api/v1/me").length).toBe(2)
     })
+    expect(document.activeElement).toBe(menuTrigger)
   })
 
   it("confirms disabling and sends a single disabled field", async () => {
@@ -148,21 +164,22 @@ describe("GodUsersPage", () => {
     vi.stubGlobal("fetch", fetchMock)
 
     renderPage()
-    await screen.findByText("Sam User")
-    fireEvent.click(screen.getByRole("button", { name: "Disable: Sam User" }))
+    await screen.findByRole("row", { name: /Sam User/ })
+    await selectUserAction("Sam User", "Disable")
     expect(await screen.findByText(
       "All of this account's sessions will end, and activation and password-reset links will stop working.",
     )).not.toBeNull()
     fireEvent.click(screen.getByRole("button", { name: /^Disable$/ }))
 
-    await screen.findByText("Disabled")
+    await waitFor(() => {
+      expect(userRow("Sam User").getByText("Disabled")).not.toBeNull()
+    })
     expect(patchBody).toEqual({ disabled: true })
   })
 
   it.each([
     {
       action: "Disable",
-      button: "Disable: Sam User",
       code: "NOT_FOUND",
       status: 404,
       patch: { disabled: true },
@@ -170,7 +187,6 @@ describe("GodUsersPage", () => {
     },
     {
       action: "Revoke godmode",
-      button: "Revoke godmode: Sam User",
       code: "LAST_GODMODE",
       status: 409,
       patch: { is_godmode: false },
@@ -179,7 +195,6 @@ describe("GodUsersPage", () => {
     },
     {
       action: "Change email",
-      button: "Change email: Sam User",
       code: "EMAIL_TAKEN",
       status: 409,
       patch: { email: "duplicate@example.test" },
@@ -187,7 +202,6 @@ describe("GodUsersPage", () => {
     },
     {
       action: "Change email",
-      button: "Change email: Sam User",
       code: "VALIDATION_FAILED",
       status: 422,
       patch: { email: "person@localhost" },
@@ -223,8 +237,8 @@ describe("GodUsersPage", () => {
     vi.stubGlobal("fetch", fetchMock)
 
     renderPage()
-    await screen.findByText("Sam User")
-    fireEvent.click(screen.getByRole("button", { name: scenario.button }))
+    await screen.findByRole("row", { name: /Sam User/ })
+    await selectUserAction("Sam User", scenario.action)
 
     if ("email" in scenario.patch) {
       fireEvent.change(await screen.findByLabelText("Email"), {
@@ -250,4 +264,5 @@ describe("GodUsersPage", () => {
       expect(await screen.findByText(i18n.t(`errors.${scenario.code}`))).not.toBeNull()
     }
   })
+
 })

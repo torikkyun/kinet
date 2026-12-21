@@ -1,4 +1,5 @@
-import { useRef, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
+import { EllipsisIcon } from "lucide-react"
 import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
 
@@ -10,6 +11,13 @@ import { NotFound } from "@/components/not-found"
 import { PageHeader } from "@/components/page-header"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,6 +42,14 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
 import { useMe } from "@/hooks/use-me"
 
 import { useGodUsers, usePatchGodUser } from "./hooks/use-god-users"
@@ -92,18 +108,71 @@ function actionButtonLabel(action: UserAction, t: TFunction) {
   }
 }
 
-function UserCard({
+function UserIdentity({
+  user,
+  reasonId,
+}: {
+  user: GodUser
+  reasonId: string | undefined
+}) {
+  const { t } = useTranslation()
+
+  return (
+    <div className="grid min-w-0">
+      <span className="break-words font-medium">{user.name}</span>
+      <span className="break-all text-sm text-muted-foreground">{user.email}</span>
+      {reasonId && (
+        <span id={reasonId} className="mt-1 text-xs text-muted-foreground">
+          {t("godUsers.selfActionsReason")}
+        </span>
+      )}
+    </div>
+  )
+}
+
+function UserStatusBadge({ user }: { user: GodUser }) {
+  const { t } = useTranslation()
+
+  return (
+    <Badge variant={user.status === "disabled" ? "secondary" : "outline"}>
+      {t(`audit.userStatuses.${user.status}`)}
+    </Badge>
+  )
+}
+
+function UserKindBadge({ user }: { user: GodUser }) {
+  const { t } = useTranslation()
+
+  return <Badge variant="secondary">{t(`godUsers.kinds.${user.kind}`)}</Badge>
+}
+
+function UserGodmodeBadge({ user }: { user: GodUser }) {
+  const { t } = useTranslation()
+
+  return (
+    <Badge variant={user.is_godmode ? "default" : "outline"}>
+      {t(user.is_godmode ? "godUsers.godmodeEnabled" : "godUsers.godmodeDisabled")}
+    </Badge>
+  )
+}
+
+function UserActions({
   user,
   currentUserId,
   pending,
+  reasonId,
   onAction,
+  onMenuOpen,
 }: {
   user: GodUser
   currentUserId: string | undefined
   pending: boolean
+  reasonId: string | undefined
   onAction: (user: GodUser, action: UserAction) => void
+  onMenuOpen: (trigger: HTMLButtonElement) => void
 }) {
   const { t } = useTranslation()
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const isSelf = user.id === currentUserId
   const statusAction: UserAction = user.status === "disabled" ? "enable" : "disable"
   const godmodeAction: UserAction = user.is_godmode ? "revoke" : "grant"
@@ -111,57 +180,131 @@ function UserCard({
   const revokeSelf = isSelf && godmodeAction === "revoke"
 
   return (
-    <article className="min-w-0 rounded-lg border p-4">
-      <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="break-words font-medium">{user.name}</h2>
-            <Badge variant={user.is_godmode ? "default" : "outline"}>
-              {t(user.is_godmode ? "godUsers.godmodeEnabled" : "godUsers.godmodeDisabled")}
-            </Badge>
-          </div>
-          <p className="break-all text-sm text-muted-foreground">{user.email}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Badge variant={user.status === "disabled" ? "secondary" : "outline"}>
-              {t(`audit.userStatuses.${user.status}`)}
-            </Badge>
-            <Badge variant="secondary">{t(`godUsers.kinds.${user.kind}`)}</Badge>
-          </div>
-        </div>
-        <div className="flex min-w-0 flex-wrap gap-2 sm:justify-end">
+    <DropdownMenu
+      onOpenChange={(open) => {
+        if (open && triggerRef.current) onMenuOpen(triggerRef.current)
+      }}
+    >
+      <DropdownMenuTrigger
+        render={
           <Button
-            variant={statusAction === "disable" ? "outline" : "default"}
-            disabled={pending || disableSelf}
-            aria-describedby={disableSelf ? "god-user-self-actions-reason" : undefined}
-            aria-label={`${actionButtonLabel(statusAction, t)}: ${user.name}`}
-            onClick={() => onAction(user, statusAction)}
-          >
-            {actionButtonLabel(statusAction, t)}
-          </Button>
-          <Button
-            variant={godmodeAction === "revoke" ? "outline" : "default"}
-            disabled={pending || revokeSelf}
-            aria-describedby={revokeSelf ? "god-user-self-actions-reason" : undefined}
-            aria-label={`${actionButtonLabel(godmodeAction, t)}: ${user.name}`}
-            onClick={() => onAction(user, godmodeAction)}
-          >
-            {actionButtonLabel(godmodeAction, t)}
-          </Button>
-          <Button
-            variant="outline"
+            ref={triggerRef}
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("godUsers.actionsFor", { name: user.name })}
             disabled={pending}
-            aria-label={`${actionButtonLabel("email", t)}: ${user.name}`}
+          />
+        }
+      >
+        <EllipsisIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuGroup>
+          <DropdownMenuItem
+            disabled={pending}
             onClick={() => onAction(user, "email")}
           >
             {actionButtonLabel("email", t)}
-          </Button>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={pending || disableSelf}
+            aria-describedby={disableSelf ? reasonId : undefined}
+            onClick={() => onAction(user, statusAction)}
+          >
+            {actionButtonLabel(statusAction, t)}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={pending || revokeSelf}
+            aria-describedby={revokeSelf ? reasonId : undefined}
+            onClick={() => onAction(user, godmodeAction)}
+          >
+            {actionButtonLabel(godmodeAction, t)}
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function UserRow({
+  user,
+  currentUserId,
+  pending,
+  onAction,
+  onMenuOpen,
+}: {
+  user: GodUser
+  currentUserId: string | undefined
+  pending: boolean
+  onAction: (user: GodUser, action: UserAction) => void
+  onMenuOpen: (trigger: HTMLButtonElement) => void
+}) {
+  const reasonId =
+    user.id === currentUserId ? `god-user-self-actions-reason-${user.id}-table` : undefined
+
+  return (
+    <TableRow>
+      <TableCell className="w-72 min-w-64 max-w-72 whitespace-normal">
+        <UserIdentity user={user} reasonId={reasonId} />
+      </TableCell>
+      <TableCell className="w-36 min-w-36 whitespace-normal">
+        <UserStatusBadge user={user} />
+      </TableCell>
+      <TableCell className="w-28 min-w-28 whitespace-normal">
+        <UserKindBadge user={user} />
+      </TableCell>
+      <TableCell className="w-28 min-w-28 whitespace-normal">
+        <UserGodmodeBadge user={user} />
+      </TableCell>
+      <TableCell className="w-12 min-w-12 text-right">
+        <UserActions
+          user={user}
+          currentUserId={currentUserId}
+          pending={pending}
+          reasonId={reasonId}
+          onAction={onAction}
+          onMenuOpen={onMenuOpen}
+        />
+      </TableCell>
+    </TableRow>
+  )
+}
+
+function MobileUserCard({
+  user,
+  currentUserId,
+  pending,
+  onAction,
+  onMenuOpen,
+}: {
+  user: GodUser
+  currentUserId: string | undefined
+  pending: boolean
+  onAction: (user: GodUser, action: UserAction) => void
+  onMenuOpen: (trigger: HTMLButtonElement) => void
+}) {
+  const reasonId =
+    user.id === currentUserId ? `god-user-self-actions-reason-${user.id}-mobile` : undefined
+
+  return (
+    <article className="flex min-w-0 items-start justify-between gap-3 rounded-lg border p-4">
+      <div className="grid min-w-0 gap-2">
+        <UserIdentity user={user} reasonId={reasonId} />
+        <div className="flex flex-wrap gap-2">
+          <UserStatusBadge user={user} />
+          <UserKindBadge user={user} />
+          <UserGodmodeBadge user={user} />
         </div>
       </div>
-      {isSelf && (
-        <p id="god-user-self-actions-reason" className="mt-3 text-xs text-muted-foreground">
-          {t("godUsers.selfActionsReason")}
-        </p>
-      )}
+      <UserActions
+        user={user}
+        currentUserId={currentUserId}
+        pending={pending}
+        reasonId={reasonId}
+        onAction={onAction}
+        onMenuOpen={onMenuOpen}
+      />
     </article>
   )
 }
@@ -174,10 +317,19 @@ export function GodUsersPage() {
   const [dialog, setDialog] = useState<{ user: GodUser; action: UserAction } | null>(null)
   const [email, setEmail] = useState("")
   const inFlight = useRef(false)
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const dialogWasOpen = useRef(false)
   const fieldErrors = getApiFieldErrors(patchUser.error)
   const emailTaken = patchUser.error instanceof ApiError && patchUser.error.code === "EMAIL_TAKEN"
   const emailInvalid = fieldErrors.has("email") || emailTaken
   const userItems = users.data?.pages.flatMap((page) => page.items) ?? []
+
+  useEffect(() => {
+    if (dialogWasOpen.current && dialog === null) {
+      menuTriggerRef.current?.focus()
+    }
+    dialogWasOpen.current = dialog !== null
+  }, [dialog])
 
   function openAction(user: GodUser, action: UserAction) {
     patchUser.reset()
@@ -251,17 +403,64 @@ export function GodUsersPage() {
           </EmptyHeader>
         </Empty>
       ) : (
-        <div className="flex min-w-0 flex-col gap-3">
-          {userItems.map((user) => (
-            <UserCard
-              key={user.id}
-              user={user}
-              currentUserId={me.data?.id}
-              pending={patchUser.isPending}
-              onAction={openAction}
-            />
-          ))}
-        </div>
+        <>
+          <div
+            role="region"
+            aria-label={t("godUsers.tableLabel")}
+            tabIndex={0}
+            className="hidden min-w-0 overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:block [&>[data-slot=table-container]]:overflow-x-visible"
+          >
+            <Table className="min-w-[704px] table-fixed">
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-72 min-w-64 max-w-72 whitespace-normal">
+                    {t("godUsers.account")}
+                  </TableHead>
+                  <TableHead className="w-36 min-w-36 whitespace-normal">
+                    {t("godUsers.status")}
+                  </TableHead>
+                  <TableHead className="w-28 min-w-28 whitespace-normal">
+                    {t("godUsers.kind")}
+                  </TableHead>
+                  <TableHead className="w-28 min-w-28 whitespace-normal">
+                    {t("godUsers.godmodeColumn")}
+                  </TableHead>
+                  <TableHead className="w-12 min-w-12">
+                    <span className="sr-only">{t("godUsers.actions")}</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {userItems.map((user) => (
+                  <UserRow
+                    key={user.id}
+                    user={user}
+                    currentUserId={me.data?.id}
+                    pending={patchUser.isPending}
+                    onAction={openAction}
+                    onMenuOpen={(trigger) => {
+                      menuTriggerRef.current = trigger
+                    }}
+                  />
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <div className="flex min-w-0 flex-col gap-3 md:hidden">
+            {userItems.map((user) => (
+              <MobileUserCard
+                key={user.id}
+                user={user}
+                currentUserId={me.data?.id}
+                pending={patchUser.isPending}
+                onAction={openAction}
+                onMenuOpen={(trigger) => {
+                  menuTriggerRef.current = trigger
+                }}
+              />
+            ))}
+          </div>
+        </>
       )}
       {users.hasNextPage && (
         <div className="flex flex-col items-start gap-3">

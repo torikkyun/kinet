@@ -170,6 +170,13 @@
   },
   "godUsers": {
     "description": "Xem tài khoản và quản lý quyền truy cập instance.",
+    "tableLabel": "Tài khoản",
+    "account": "Tài khoản",
+    "status": "Trạng thái",
+    "kind": "Loại tài khoản",
+    "godmodeColumn": "Godmode",
+    "actions": "Thao tác",
+    "actionsFor": "Thao tác với {{name}}",
     "emptyTitle": "Chưa có tài khoản",
     "emptyDescription": "Tài khoản sẽ xuất hiện ở đây sau khi được tạo.",
     "email": "Email",

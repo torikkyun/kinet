@@ -170,6 +170,13 @@
   },
   "godUsers": {
     "description": "Review accounts and manage access to this instance.",
+    "tableLabel": "Accounts",
+    "account": "Account",
+    "status": "Status",
+    "kind": "Account type",
+    "godmodeColumn": "Godmode",
+    "actions": "Actions",
+    "actionsFor": "Actions for {{name}}",
     "emptyTitle": "No accounts yet",
     "emptyDescription": "Accounts will appear here when they are created.",
     "email": "Email",
