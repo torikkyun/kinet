@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import type { ApiErrorParams } from "@/api/client"
 import {
   getInstanceSettings,
+  getSmtpSettings,
+  testSmtp,
   updateInstanceSettings,
+  updateSmtpSettings,
 } from "@/api/endpoints/instance"
 
 const apiErrors: Array<{
@@ -29,6 +32,31 @@ const apiErrors: Array<{
     status: 422,
     params: { errors: [{ loc: ["body", "timezone"], type: "value_error" }] },
     call: () => updateInstanceSettings({ timezone: "Not/A_Timezone" }),
+  },
+  {
+    code: "SMTP_NOT_CONFIGURED",
+    status: 409,
+    params: null,
+    call: () => testSmtp({ to: null }),
+  },
+  {
+    code: "SMTP_SEND_FAILED",
+    status: 502,
+    params: { message: "Connection refused" },
+    call: () => testSmtp({ to: "ops@example.test" }),
+  },
+  {
+    code: "VALIDATION_FAILED",
+    status: 422,
+    params: { errors: [{ loc: ["body", "from_name"], type: "value_error" }] },
+    call: () =>
+      updateSmtpSettings({
+        host: "smtp.example.test",
+        port: 587,
+        from_address: "no-reply@example.test",
+        from_name: "Kinet",
+        use_tls: true,
+      }),
   },
 ]
 
@@ -93,4 +121,103 @@ describe("instance settings endpoints", () => {
       await expect(call()).rejects.toMatchObject({ code, status, params })
     },
   )
+})
+
+describe("SMTP settings endpoints", () => {
+  it("reads null when SMTP is not configured", async () => {
+    vi.stubEnv("VITE_API_URL", "")
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(null)))
+
+    await expect(getSmtpSettings()).resolves.toBeNull()
+  })
+
+  it("reads SMTP settings without a password", async () => {
+    vi.stubEnv("VITE_API_URL", "")
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({
+          host: "smtp.example.test",
+          port: 587,
+          username: "mailer",
+          from_address: "no-reply@example.test",
+          from_name: "Kinet",
+          use_tls: true,
+          has_password: true,
+        }),
+      ),
+    )
+
+    const settings = await getSmtpSettings()
+
+    expect(settings).toEqual({
+      host: "smtp.example.test",
+      port: 587,
+      username: "mailer",
+      from_address: "no-reply@example.test",
+      from_name: "Kinet",
+      use_tls: true,
+      has_password: true,
+    })
+    expect(settings).not.toHaveProperty("password")
+  })
+
+  it("replaces the SMTP settings with PUT", async () => {
+    vi.stubEnv("VITE_API_URL", "")
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({
+        host: "smtp.example.test",
+        port: 465,
+        username: null,
+        from_address: "no-reply@example.test",
+        from_name: "Kinet",
+        use_tls: true,
+        has_password: true,
+      }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await updateSmtpSettings({
+      host: "smtp.example.test",
+      port: 465,
+      username: null,
+      password: "s3cret",
+      from_address: "no-reply@example.test",
+      from_name: "Kinet",
+      use_tls: true,
+    })
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/instance/smtp",
+      expect.objectContaining({
+        method: "PUT",
+        body: JSON.stringify({
+          host: "smtp.example.test",
+          port: 465,
+          username: null,
+          password: "s3cret",
+          from_address: "no-reply@example.test",
+          from_name: "Kinet",
+          use_tls: true,
+        }),
+        credentials: "include",
+      }),
+    )
+  })
+
+  it("sends the test recipient and resolves on 204", async () => {
+    vi.stubEnv("VITE_API_URL", "")
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }))
+    vi.stubGlobal("fetch", fetchMock)
+
+    await expect(testSmtp({ to: "ops@example.test" })).resolves.toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/instance/smtp/test",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ to: "ops@example.test" }),
+        credentials: "include",
+      }),
+    )
+  })
 })
