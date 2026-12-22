@@ -933,4 +933,28 @@ describe("GodEmailPage failed emails section", () => {
         .getAttribute("aria-expanded"),
     ).toBe("true")
   })
+
+  it("clamps a long last error in the mobile card and lets the admin expand it", async () => {
+    const longError = `550 5.1.1 <member@example.test>: Recipient address rejected: ${"x".repeat(160)}`
+    failedEmails = [failedEmail(1, { last_error: longError })]
+    installFetch()
+
+    renderPage()
+    const card = await screen.findByRole("article")
+    const errorText = within(card).getByTitle(longError)
+    expect(errorText.className).toContain("line-clamp-2")
+
+    const toggle = within(card).getByRole("button", {
+      name: i18n.t("godEmail.failedEmails.showFull"),
+    })
+    expect(toggle.getAttribute("aria-expanded")).toBe("false")
+    fireEvent.click(toggle)
+
+    expect(errorText.className).not.toContain("line-clamp-2")
+    expect(
+      within(card)
+        .getByRole("button", { name: i18n.t("godEmail.failedEmails.showLess") })
+        .getAttribute("aria-expanded"),
+    ).toBe("true")
+  })
 })

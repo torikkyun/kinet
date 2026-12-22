@@ -284,7 +284,7 @@ function MobileFailedEmailCard({
         <span className="text-xs text-muted-foreground">
           {t("godEmail.failedEmails.columns.lastError")}
         </span>
-        <LastError error={item.last_error ?? null} clamp={false} />
+        <LastError error={item.last_error ?? null} clamp />
       </div>
     </article>
   )
