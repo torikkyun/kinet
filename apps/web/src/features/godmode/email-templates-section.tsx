@@ -229,6 +229,7 @@ export function EmailTemplatesSection() {
   }))
 
   function updateDraft(field: TemplateField, value: string) {
+    if (localeChoice === null) setLocaleChoice(templateLocale)
     setDraft((previous) => {
       const seed =
         previous && previous.id === currentId

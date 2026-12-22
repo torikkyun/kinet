@@ -513,6 +513,32 @@ describe("EmailTemplatesSection", () => {
     ).toBe("Mời bạn tham gia {{workspace_name}}")
   })
 
+  it("keeps the draft and its template locale when the UI language changes mid-edit", async () => {
+    await i18n.changeLanguage("vi")
+    installFetch()
+
+    renderSection()
+    const subject = await waitForForm()
+    fireEvent.change(subject, { target: { value: "BẢN NHÁP CHƯA LƯU" } })
+
+    await act(async () => {
+      await i18n.changeLanguage("en")
+    })
+
+    await waitFor(() => {
+      expect(
+        (screen.getByLabelText(
+          i18n.t("godEmail.templates.subject"),
+        ) as HTMLInputElement).value,
+      ).toBe("BẢN NHÁP CHƯA LƯU")
+    })
+    expect(localeSelect().textContent).toContain(i18n.t("language.vi"))
+    const save = screen.getByRole("button", {
+      name: i18n.t("godEmail.templates.save"),
+    }) as HTMLButtonElement
+    expect(save.disabled).toBe(false)
+  })
+
   it("inserts variables at the cursor in both subject and body and moves the caret after them", async () => {
     installFetch()
 
