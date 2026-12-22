@@ -8,6 +8,7 @@ export const queryKeys = {
   instanceSettings: ["instance", "settings"] as const,
   instanceSmtp: ["instance", "smtp"] as const,
   instanceFailedEmails: ["instance", "failed-emails"] as const,
+  instanceEmailTemplates: ["instance", "email-templates"] as const,
   workspace: (slug: string) => ["workspaces", slug] as const,
   workspaceMembers: (slug: string) => ["workspaces", slug, "members"] as const,
   workspaceRoles: (slug: string) => ["workspaces", slug, "roles"] as const,

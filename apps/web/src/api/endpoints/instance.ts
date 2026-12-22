@@ -57,3 +57,50 @@ export function retryFailedEmail(failedEmailId: string): Promise<FailedEmail> {
     { method: "POST" },
   )
 }
+
+export type EmailTemplate = components["schemas"]["EmailTemplateRead"]
+export type EmailTemplateKey = EmailTemplate["key"]
+export type EmailTemplateLocale = EmailTemplate["locale"]
+export type EmailTemplateList = components["schemas"]["EmailTemplateList"]
+export type EmailTemplateUpdate = components["schemas"]["EmailTemplateUpdate"]
+export type EmailTemplatePreviewRequest =
+  components["schemas"]["EmailTemplatePreviewRequest"]
+export type EmailTemplatePreview = components["schemas"]["EmailTemplatePreview"]
+
+export function listEmailTemplates(
+  cursor: string | null,
+): Promise<EmailTemplateList> {
+  const params = new URLSearchParams({ limit: "50" })
+  if (cursor) params.set("cursor", cursor)
+  return api<EmailTemplateList>(
+    `/instance/email-templates?${params.toString()}`,
+  )
+}
+
+export function updateEmailTemplate(
+  key: EmailTemplateKey,
+  locale: EmailTemplateLocale,
+  input: EmailTemplateUpdate,
+): Promise<EmailTemplate> {
+  return api<EmailTemplate>(
+    `/instance/email-templates/${encodeURIComponent(key)}/${encodeURIComponent(locale)}`,
+    {
+      method: "PUT",
+      body: JSON.stringify(input),
+    },
+  )
+}
+
+export function previewEmailTemplate(
+  key: EmailTemplateKey,
+  locale: EmailTemplateLocale,
+  input: EmailTemplatePreviewRequest,
+): Promise<EmailTemplatePreview> {
+  return api<EmailTemplatePreview>(
+    `/instance/email-templates/${encodeURIComponent(key)}/${encodeURIComponent(locale)}/preview`,
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+  )
+}

@@ -4,9 +4,12 @@ import type { ApiErrorParams } from "@/api/client"
 import {
   getInstanceSettings,
   getSmtpSettings,
+  listEmailTemplates,
   listFailedEmails,
+  previewEmailTemplate,
   retryFailedEmail,
   testSmtp,
+  updateEmailTemplate,
   updateInstanceSettings,
   updateSmtpSettings,
 } from "@/api/endpoints/instance"
@@ -58,6 +61,26 @@ const apiErrors: Array<{
         from_address: "no-reply@example.test",
         from_name: "Kinet",
         use_tls: true,
+      }),
+  },
+  {
+    code: "TEMPLATE_VARIABLE_UNKNOWN",
+    status: 422,
+    params: { variables: ["missing_url", "malformed"] },
+    call: () =>
+      previewEmailTemplate("invite", "en", {
+        subject: "Hello {{missing_url}}",
+        body: "<p>{{workspace_name}} {{</p>",
+      }),
+  },
+  {
+    code: "VALIDATION_FAILED",
+    status: 422,
+    params: { errors: [{ loc: ["body", "subject"], type: "value_error" }] },
+    call: () =>
+      updateEmailTemplate("invite", "en", {
+        subject: "",
+        body: "<p>Hi</p>",
       }),
   },
 ]
@@ -301,5 +324,102 @@ describe("failed email endpoints", () => {
       status,
       params: null,
     })
+  })
+})
+
+describe("email template endpoints", () => {
+  // Mirrors EmailTemplateRead in apps/api/src/modules/instance/schemas.py.
+  const template = {
+    key: "invite",
+    locale: "en",
+    subject: "You are invited to {{workspace_name}}",
+    body: "<p>Hi {{inviter_name}}, join {{workspace_name}}.</p>",
+    updated_at: "2026-12-20T03:00:00.000Z",
+  }
+
+  it("lists email templates with a limit and no cursor on the first page", async () => {
+    vi.stubEnv("VITE_API_URL", "")
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ items: [template], next_cursor: "invite:en" }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await expect(listEmailTemplates(null)).resolves.toEqual({
+      items: [template],
+      next_cursor: "invite:en",
+    })
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/instance/email-templates?limit=50",
+      expect.objectContaining({ credentials: "include" }),
+    )
+  })
+
+  it("sends the cursor when loading more email templates", async () => {
+    vi.stubEnv("VITE_API_URL", "")
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ items: [], next_cursor: null }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await listEmailTemplates("invite:en")
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/instance/email-templates?limit=50&cursor=invite%3Aen",
+      expect.objectContaining({ credentials: "include" }),
+    )
+  })
+
+  it("updates a template with PUT and returns the saved template", async () => {
+    vi.stubEnv("VITE_API_URL", "")
+    const updated = {
+      ...template,
+      subject: "Updated subject",
+      body: "<p>Updated {{inviter_name}}</p>",
+      updated_at: "2026-12-21T03:00:00.000Z",
+    }
+    const fetchMock = vi.fn(async () => jsonResponse(updated))
+    vi.stubGlobal("fetch", fetchMock)
+    const input = {
+      subject: "Updated subject",
+      body: "<p>Updated {{inviter_name}}</p>",
+    }
+
+    await expect(updateEmailTemplate("invite", "en", input)).resolves.toEqual(
+      updated,
+    )
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/instance/email-templates/invite/en",
+      expect.objectContaining({
+        method: "PUT",
+        body: JSON.stringify(input),
+        credentials: "include",
+      }),
+    )
+  })
+
+  it("previews unsaved subject and body with POST and returns the rendered template", async () => {
+    vi.stubEnv("VITE_API_URL", "")
+    const rendered = {
+      subject: "You are invited to Example workspace",
+      body: "<p>Hi A &amp; B, join Example workspace.</p>",
+    }
+    const fetchMock = vi.fn(async () => jsonResponse(rendered))
+    vi.stubGlobal("fetch", fetchMock)
+    const input = {
+      subject: "You are invited to {{workspace_name}}",
+      body: "<p>Hi {{inviter_name}}, join {{workspace_name}}.</p>",
+    }
+
+    await expect(
+      previewEmailTemplate("invite", "en", input),
+    ).resolves.toEqual(rendered)
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/instance/email-templates/invite/en/preview",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify(input),
+        credentials: "include",
+      }),
+    )
   })
 })
