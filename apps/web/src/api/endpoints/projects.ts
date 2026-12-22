@@ -61,6 +61,24 @@ export function updateProject(
   })
 }
 
+export function archiveProject(
+  workspaceSlug: string,
+  projectKey: string,
+): Promise<Project> {
+  return api<Project>(`${projectPath(workspaceSlug, projectKey)}/archive`, {
+    method: "POST",
+  })
+}
+
+export function unarchiveProject(
+  workspaceSlug: string,
+  projectKey: string,
+): Promise<Project> {
+  return api<Project>(`${projectPath(workspaceSlug, projectKey)}/unarchive`, {
+    method: "POST",
+  })
+}
+
 export async function listProjectMembers(
   workspaceSlug: string,
   projectKey: string,

@@ -14,6 +14,8 @@ function seedQueries(queryClient: QueryClient) {
     queryKeys.workspaces,
     queryKeys.workspace("acme"),
     queryKeys.projects("acme"),
+    queryKeys.projectList("acme", false),
+    queryKeys.projectList("acme", true),
     queryKeys.project("acme", "P1"),
     ["workspaces", "other", "members"],
   ] as const
@@ -32,10 +34,10 @@ describe("invalidateMemberAccessQueries", () => {
     for (const key of keys.slice(0, 5)) {
       expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
     }
-    for (const key of keys.slice(5, 9)) {
+    for (const key of keys.slice(5, 10)) {
       expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false)
     }
-    expect(queryClient.getQueryState(keys[9])?.isInvalidated).toBe(false)
+    expect(queryClient.getQueryState(keys[10])?.isInvalidated).toBe(false)
   })
 
   it("refreshes workspace and project data when the changed member is the current user", async () => {
@@ -45,9 +47,9 @@ describe("invalidateMemberAccessQueries", () => {
 
     await invalidateMemberAccessQueries(queryClient, "acme", "self")
 
-    for (const key of keys.slice(0, 9)) {
+    for (const key of keys.slice(0, 11)) {
       expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
     }
-    expect(queryClient.getQueryState(keys[9])?.isInvalidated).toBe(false)
+    expect(queryClient.getQueryState(keys[11])?.isInvalidated).toBe(false)
   })
 })

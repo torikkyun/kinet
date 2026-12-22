@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
+  archiveProject,
   listAssignableRoles,
   listProjects,
   removeProjectOverride,
+  unarchiveProject,
   updateProject,
   updateProjectMember,
 } from "@/api/endpoints/projects"
@@ -104,6 +106,41 @@ describe("project endpoints", () => {
       {
         url: "https://api.test/api/v1/workspaces/acme/assignable-roles?limit=200&project=ALPHA",
         method: "GET",
+        body: null,
+      },
+    ])
+  })
+
+  it("archives and unarchives a project with empty POST requests", async () => {
+    vi.stubEnv("VITE_API_URL", "https://api.test")
+    const calls: { url: string; method: string; body: string | null }[] = []
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({
+          url: input.toString(),
+          method: init?.method ?? "GET",
+          body: typeof init?.body === "string" ? init.body : null,
+        })
+        return new Response(JSON.stringify({}), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      }),
+    )
+
+    await archiveProject("acme", "ALPHA")
+    await unarchiveProject("acme", "ALPHA")
+
+    expect(calls).toEqual([
+      {
+        url: "https://api.test/api/v1/workspaces/acme/projects/ALPHA/archive",
+        method: "POST",
+        body: null,
+      },
+      {
+        url: "https://api.test/api/v1/workspaces/acme/projects/ALPHA/unarchive",
+        method: "POST",
         body: null,
       },
     ])
