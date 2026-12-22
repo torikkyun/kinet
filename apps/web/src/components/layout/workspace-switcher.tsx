@@ -24,7 +24,7 @@ export function WorkspaceSwitcher() {
   const navigate = useNavigate()
   const { isMobile } = useSidebar()
   const { workspace, workspaces } = useCurrentWorkspace()
-  const items = workspaces.data?.items ?? []
+  const items = (workspaces.data?.items ?? []).filter((item) => !item.archived_at)
 
   if (!workspaces.data) {
     if (workspaces.isError) return null
@@ -40,7 +40,7 @@ export function WorkspaceSwitcher() {
     )
   }
 
-  if (items.length === 0) {
+  if (items.length === 0 && !workspace) {
     return (
       <SidebarMenu>
         <SidebarMenuItem>

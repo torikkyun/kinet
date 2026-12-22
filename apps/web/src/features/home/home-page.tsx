@@ -32,7 +32,7 @@ export function HomePage() {
     return <Skeleton className="h-64 w-full" />
   }
 
-  const first = workspaces.data.items[0]
+  const first = workspaces.data.items.find((item) => !item.archived_at)
   if (!first) {
     return (
       <Empty className="flex-1">

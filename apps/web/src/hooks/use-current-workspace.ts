@@ -12,9 +12,10 @@ export function useCurrentWorkspace() {
   const slug = params.workspaceSlug
   const lastSlug =
     typeof window === "undefined" ? null : window.localStorage.getItem(LAST_WORKSPACE_KEY)
+  const activeItems = items.filter((item) => !item.archived_at)
   const workspace = slug
     ? items.find((item) => item.slug === slug)
-    : (items.find((item) => item.slug === lastSlug) ?? items[0])
+    : (activeItems.find((item) => item.slug === lastSlug) ?? activeItems[0])
 
   useEffect(() => {
     if (slug && workspace?.slug === slug) {
