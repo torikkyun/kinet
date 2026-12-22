@@ -70,8 +70,8 @@ const recordedAuditActions = {
     "godmode_grant",
     "godmode_revoke",
   ],
-  workspace: ["create", "update"],
-  project: ["create", "update"],
+  workspace: ["create", "update", "archive", "unarchive"],
+  project: ["create", "update", "archive", "unarchive"],
   role: ["create", "update", "delete"],
   role_grant: ["create", "update", "delete"],
   project_membership: ["create", "update", "delete"],
@@ -98,11 +98,6 @@ describe("audit action translations", () => {
         }
       }
     }
-
-    expect(Object.hasOwn(viTranslations.audit.actions.project, "archive")).toBe(false)
-    expect(Object.hasOwn(viTranslations.audit.actions.project, "unarchive")).toBe(false)
-    expect(Object.hasOwn(enTranslations.audit.actions.project, "archive")).toBe(false)
-    expect(Object.hasOwn(enTranslations.audit.actions.project, "unarchive")).toBe(false)
   })
 })
 

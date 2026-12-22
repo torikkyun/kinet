@@ -327,11 +327,15 @@
     "actions": {
       "workspace": {
         "create": "Tạo workspace",
-        "update": "Sửa workspace"
+        "update": "Sửa workspace",
+        "archive": "Lưu trữ workspace",
+        "unarchive": "Bỏ lưu trữ workspace"
       },
       "project": {
         "create": "Tạo project",
-        "update": "Sửa project"
+        "update": "Sửa project",
+        "archive": "Lưu trữ project",
+        "unarchive": "Bỏ lưu trữ project"
       },
       "role": {
         "create": "Tạo role",

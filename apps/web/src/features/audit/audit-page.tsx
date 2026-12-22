@@ -1117,7 +1117,11 @@ export function AuditPage() {
   const { workspace } = useCurrentWorkspace()
   const search = useSearch({ from: "/_app/w/$workspaceSlug/audit" })
   const navigate = useNavigate({ from: "/w/$workspaceSlug/audit" })
-  const projectsQuery = useProjects(workspace?.slug ?? "", Boolean(workspace?.can.read_audit))
+  const projectsQuery = useProjects(
+    workspace?.slug ?? "",
+    Boolean(workspace?.can.read_audit),
+    true,
+  )
   const source = useMemo<AuditDataSource>(() => ({
     listLogs: (filters: AuditLogFilters, cursor: string | null) =>
       listWorkspaceAuditLogs(workspace?.slug ?? "", filters, cursor),
@@ -1148,7 +1152,12 @@ export function AuditPage() {
   if (!projectsQuery.data) return <Skeleton className="h-72 w-full" />
   const projects = projectsQuery.data.items
     .filter(({ can }) => can.read_audit)
-    .map(({ id, key, name }) => ({ id, key, name }))
+    .map(({ id, key, name, archived_at }) => ({
+      id,
+      key,
+      name,
+      archived: Boolean(archived_at),
+    }))
   return (
     <AuditLogView
       key={workspace.slug}

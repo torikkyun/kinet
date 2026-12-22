@@ -327,11 +327,15 @@
     "actions": {
       "workspace": {
         "create": "Create workspace",
-        "update": "Update workspace"
+        "update": "Update workspace",
+        "archive": "Archive workspace",
+        "unarchive": "Unarchive workspace"
       },
       "project": {
         "create": "Create project",
-        "update": "Update project"
+        "update": "Update project",
+        "archive": "Archive project",
+        "unarchive": "Unarchive project"
       },
       "role": {
         "create": "Create role",

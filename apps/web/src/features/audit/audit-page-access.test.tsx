@@ -66,6 +66,13 @@ describe("AuditPage project access", () => {
             can: { read_audit: true },
           },
           {
+            id: "project-archived",
+            key: "ARCHIVED",
+            name: "Archived project",
+            archived_at: "2026-12-21T03:00:00Z",
+            can: { read_audit: true },
+          },
+          {
             id: "project-hidden",
             key: "HIDDEN",
             name: "Hidden project",
@@ -96,11 +103,22 @@ describe("AuditPage project access", () => {
       </I18nextProvider>,
     )
 
+    expect(mocks.useProjects).toHaveBeenCalledWith("acme", true, true)
     const projectFilter = await screen.findByRole("combobox", { name: "Project" })
     fireEvent.click(projectFilter)
 
-    expect(await screen.findByRole("option", { name: "VISIBLE · Visible project" })).toBeTruthy()
-    expect(screen.queryByRole("option", { name: "HIDDEN · Hidden project" })).toBeNull()
+    const visibleOption = await screen.findByRole("option", {
+      name: /VISIBLE.*Visible project/,
+    })
+    expect(visibleOption.textContent).not.toContain(i18n.t("audit.archivedProject"))
+    expect(
+      await screen.findByRole("option", {
+        name: new RegExp(
+          `ARCHIVED.*Archived project.*${i18n.t("audit.archivedProject")}`,
+        ),
+      }),
+    ).toBeTruthy()
+    expect(screen.queryByRole("option", { name: /HIDDEN/ })).toBeNull()
   })
 
   it("clears the previous workspace rows while the next workspace logs load", async () => {
