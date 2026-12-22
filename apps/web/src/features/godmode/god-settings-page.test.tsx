@@ -122,6 +122,31 @@ describe("GodSettingsPage", () => {
     ).toHaveLength(1)
   })
 
+  it("finds another timezone after saving one (A-14)", async () => {
+    vi.stubGlobal("fetch", defaultFetch())
+
+    renderPage()
+    const input = (await screen.findByLabelText("IANA timezone")) as HTMLInputElement
+    const save = screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement
+    expect(input.value).toBe("Asia/Ho_Chi_Minh")
+
+    await chooseTimezone(input, "Asia/Bangk", "Asia/Bangkok")
+    fireEvent.click(save)
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith(i18n.t("instanceSettings.saved"))
+    })
+    await waitFor(() => {
+      expect(save.disabled).toBe(true)
+    })
+    expect(input.value).toBe("Asia/Bangkok")
+
+    fireEvent.keyDown(input, { key: "ArrowDown" })
+    expect(screen.getAllByRole("option").length).toBeGreaterThan(0)
+    fireEvent.change(input, { target: { value: "Asia/Ho_C" } })
+    expect(await screen.findByRole("option", { name: "Asia/Ho_Chi_Minh" })).not.toBeNull()
+    expect(input.value).toBe("Asia/Ho_C")
+  })
+
   it("shows VALIDATION_FAILED at the timezone field", async () => {
     vi.stubGlobal(
       "fetch",
