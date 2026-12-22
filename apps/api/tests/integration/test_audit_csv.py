@@ -20,6 +20,7 @@ from src.modules.access.deps import CurrentUser
 from src.modules.audit import service as audit_service
 from src.modules.audit.models import AuditLog
 from src.modules.audit.schemas import AuditFilters
+from src.modules.identity.models import AppUser
 from src.modules.workspaces.models import WorkspaceMembership
 from tests.integration.test_audit_read import (
     _audit,
@@ -335,6 +336,62 @@ def test_a_revoked_grant_stops_every_later_batch(client, db_session, monkeypatch
 
     first = asyncio.run(drive())
     rows = list(csv.reader(io.StringIO(first.decode("utf-8-sig"))))
+    assert len(rows) == 3  # header plus one full batch
+
+
+def _first_batch_after_user_change(client, db_session, monkeypatch, change):
+    monkeypatch.setattr(audit_service, "CSV_BATCH_SIZE", 2)
+    god, workspace, _ = _world(client, db_session)
+    for index in range(5):
+        _audit(
+            db_session,
+            actor_id=god.id,
+            workspace_id=workspace["id"],
+            request_id=f"caller-{index}",
+            occurred_at=FUTURE + timedelta(seconds=index),
+        )
+    actor = CurrentUser(id=god.id, is_godmode=True)
+
+    async def drive():
+        with SessionLocal() as session:
+            stream = audit_service.workspace_audit_csv(
+                session,
+                actor,
+                workspace["slug"],
+                AuditFilters(occurred_from=FUTURE),
+            )
+        first = await stream.__anext__()
+        with SessionLocal() as session:
+            user = session.get(AppUser, god.id)
+            change(user)
+            session.add(user)
+            session.commit()
+        with pytest.raises(RuntimeError):
+            await stream.__anext__()
+        return first
+
+    first = asyncio.run(drive())
+    return list(csv.reader(io.StringIO(first.decode("utf-8-sig"))))
+
+
+def test_lowering_godmode_between_batches_stops_the_export(
+    client, db_session, monkeypatch
+):
+    rows = _first_batch_after_user_change(
+        client, db_session, monkeypatch, lambda user: setattr(user, "is_godmode", False)
+    )
+    assert len(rows) == 3  # header plus one full batch
+
+
+def test_disabling_the_user_between_batches_stops_the_export(
+    client, db_session, monkeypatch
+):
+    rows = _first_batch_after_user_change(
+        client,
+        db_session,
+        monkeypatch,
+        lambda user: setattr(user, "status", "disabled"),
+    )
     assert len(rows) == 3  # header plus one full batch
 
 

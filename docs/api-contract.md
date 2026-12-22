@@ -227,8 +227,10 @@ Bộ lọc dùng chung cho `GET .../audit-logs` và `.csv`:
 - Ô bắt đầu bằng `=`, `+`, `-`, `@`, tab, CR hoặc LF được thêm `'` phía trước để Excel không chạy
   công thức (tên, user agent, request id do người dùng kiểm soát nên áp dụng cho mọi ô).
 - File đọc theo lô 500 dòng (keyset `occurred_at desc, id desc`), mỗi lô một kết nối ngắn: client tải
-  chậm không giữ kết nối. Quyền bị thu hồi giữa chừng thì các lô sau không còn dòng nào. Lỗi ở lô sau
-  (200 đã gửi) làm đứt kết nối: file tải về là file thiếu, không phải file đủ.
+  chậm không giữ kết nối. Mỗi lô kiểm lại người gọi: user bị vô hiệu hóa/xóa hoặc `is_godmode` thay
+  đổi giữa chừng thì lô sau raise và kết nối bị đứt; đăng xuất không cắt lần tải đang chạy (token
+  session không kiểm lại). Role/grant bị thu hồi giữa chừng thì các lô sau không còn dòng nào. Lỗi ở
+  lô sau (200 đã gửi) làm đứt kết nối: file tải về là file thiếu, không phải file đủ.
 - Header: `Content-Type: text/csv; charset=utf-8`; `Content-Disposition: attachment;
   filename="audit-<slug>.csv"` (instance: `audit-instance.csv`); `Cache-Control: no-store`.
 

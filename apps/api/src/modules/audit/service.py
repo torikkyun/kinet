@@ -680,7 +680,20 @@ def _csv_page_in_new_session(
     workspace_id: UUID | None,
     after: tuple[datetime, UUID],
 ) -> tuple[bytes, tuple[datetime, UUID] | None]:
+    """Read one later CSV page after rechecking the caller in a fresh session.
+
+    A missing or non-active user, or a godmode change since the request began,
+    raises so a 200 stream is cut off rather than looking complete. The session
+    token is intentionally not rechecked: logout does not stop a running export.
+    """
     with SessionLocal() as session:
+        user = session.get(AppUser, actor.id)
+        if (
+            user is None
+            or user.status != "active"
+            or user.is_godmode != actor.is_godmode
+        ):
+            raise RuntimeError("CSV caller access changed during the export")
         return _csv_page(session, actor, filters, workspace_id, after, header=False)
 
 
