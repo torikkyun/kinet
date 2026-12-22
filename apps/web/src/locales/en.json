@@ -217,6 +217,17 @@
       "email": "Email for {{name}} changed."
     }
   },
+  "instanceSettings": {
+    "description": "This timezone determines \"today\" and the start of the week for the entire instance.",
+    "title": "Instance timezone",
+    "cardDescription": "Choose a timezone by its IANA name. Type to search the list.",
+    "timezone": "IANA timezone",
+    "placeholder": "Search timezones, e.g. Asia/Ho_Chi_Minh",
+    "empty": "No matching timezones.",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "saved": "Timezone saved."
+  },
   "projects": {
     "title": "Projects",
     "description": "Projects in {{workspace}}.",
@@ -698,6 +709,119 @@
     "users": "Accounts",
     "settings": "Timezone",
     "email": "Email and templates"
+  },
+  "godEmail": {
+    "description": "Configure outbound email for invitations and password resets.",
+    "smtp": {
+      "title": "SMTP server",
+      "cardDescription": "Kinet sends invitations and password reset links through this SMTP server.",
+      "notConfigured": "Email is not configured yet. Until you save SMTP settings, invitations and password resets cannot be sent.",
+      "host": "Host",
+      "port": "Port",
+      "username": "Username",
+      "password": "Password",
+      "passwordSaved": "A password is saved. Leave this field blank to keep it.",
+      "passwordEmpty": "No password is saved.",
+      "passwordKeepPlaceholder": "Leave blank to keep the saved password",
+      "passwordPlaceholder": "Enter the SMTP password",
+      "removePassword": "Remove password",
+      "removePasswordTitle": "Remove the saved SMTP password?",
+      "removePasswordDescription": "The saved password will be deleted. You can enter a new password later.",
+      "removePasswordConfirm": "Remove",
+      "cancel": "Cancel",
+      "fromAddress": "From address",
+      "fromName": "From name",
+      "fromNameHint": "Must not contain line breaks.",
+      "useTls": "Use TLS",
+      "tlsHint465": "Port 465 usually uses implicit TLS.",
+      "tlsHintOther": "Other ports usually use STARTTLS.",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "saved": "SMTP settings saved.",
+      "removing": "Removing…",
+      "passwordRemoved": "SMTP password removed.",
+      "test": {
+        "title": "Send a test email",
+        "cardDescription": "Kinet sends the test email immediately using the saved SMTP settings.",
+        "to": "Recipient",
+        "toHint": "Leave blank to send to the from address.",
+        "send": "Send test",
+        "sending": "Sending…",
+        "sent": "Test email sent.",
+        "notConfigured": "Save the SMTP settings before sending a test email.",
+        "unsaved": "You have unsaved changes. The test uses the saved settings, not these changes."
+      }
+    },
+    "failedEmails": {
+      "title": "Failed emails",
+      "cardDescription": "Emails that could not be delivered and emails waiting to retry. You can put an email back in the retry queue.",
+      "tableLabel": "Failed email list",
+      "columns": {
+        "kind": "Email type",
+        "recipient": "Recipient",
+        "attempts": "Attempts",
+        "lastError": "Last error",
+        "status": "Status",
+        "nextAttempt": "Next attempt",
+        "createdAt": "Created",
+        "actions": "Actions"
+      },
+      "kinds": {
+        "invite": "Invitation",
+        "password_reset": "Password reset"
+      },
+      "statuses": {
+        "failed": "Failed",
+        "pending": "Waiting to retry",
+        "done": "Sent"
+      },
+      "unknownRecipient": "unknown",
+      "noError": "None",
+      "notAvailable": "—",
+      "showFull": "Show full",
+      "showLess": "Show less",
+      "retry": "Retry",
+      "retrying": "Retrying…",
+      "retryFor": "Retry email to {{recipient}}",
+      "retryQueued": "The email is queued to be sent again.",
+      "conflict": "This email was already sent or is already queued for retry. The list has been refreshed.",
+      "notFound": "This email no longer exists. The list has been refreshed.",
+      "smtpNotConfigured": "Save the SMTP settings before retrying emails.",
+      "loadMore": "Load more",
+      "loadingMore": "Loading…",
+      "emptyTitle": "No failed emails",
+      "emptyDescription": "All emails were sent or none are waiting to retry."
+    },
+    "templates": {
+      "title": "Email templates",
+      "cardDescription": "Edit the subject and HTML body of invitation and password reset emails for each language.",
+      "key": "Template",
+      "locale": "Language",
+      "keys": {
+        "invite": "Invitation",
+        "password_reset": "Password reset"
+      },
+      "subject": "Subject",
+      "subjectHint": "Single line, no line breaks.",
+      "body": "HTML body",
+      "variables": "Variables you can insert",
+      "preview": "Preview",
+      "previewing": "Previewing…",
+      "previewTitle": "Preview",
+      "previewSubject": "Subject",
+      "previewBody": "Body",
+      "previewIframeTitle": "Preview email body",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Email template saved.",
+      "missing": "No template exists for this language.",
+      "unknownVariables": "The template uses unsupported variables: {{names}}.",
+      "malformed": "The template has a stray {{open}} or {{close}}.",
+      "discardTitle": "Discard unsaved changes?",
+      "discardDescription": "You have edited this email template without saving. Continuing will discard these changes.",
+      "stay": "Stay",
+      "discardChanges": "Discard changes"
+    }
   },
   "breadcrumb": {
     "label": "Current location",

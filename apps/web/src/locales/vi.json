@@ -217,6 +217,17 @@
       "email": "Đã đổi email của {{name}}."
     }
   },
+  "instanceSettings": {
+    "description": "Múi giờ này xác định \"hôm nay\" và đầu tuần cho cả instance.",
+    "title": "Múi giờ của instance",
+    "cardDescription": "Chọn múi giờ theo tên IANA. Gõ để tìm trong danh sách.",
+    "timezone": "Múi giờ IANA",
+    "placeholder": "Tìm múi giờ, ví dụ Asia/Ho_Chi_Minh",
+    "empty": "Không tìm thấy múi giờ phù hợp.",
+    "save": "Lưu thay đổi",
+    "saving": "Đang lưu…",
+    "saved": "Đã lưu múi giờ."
+  },
   "projects": {
     "title": "Project",
     "description": "Các project trong {{workspace}}.",
@@ -698,6 +709,119 @@
     "users": "Tài khoản",
     "settings": "Múi giờ",
     "email": "Email và mẫu thư"
+  },
+  "godEmail": {
+    "description": "Cấu hình email gửi đi cho lời mời và đặt lại mật khẩu.",
+    "smtp": {
+      "title": "Máy chủ SMTP",
+      "cardDescription": "Kinet gửi lời mời và link đặt lại mật khẩu qua máy chủ SMTP này.",
+      "notConfigured": "Chưa cấu hình email. Khi chưa lưu cấu hình SMTP, lời mời và đặt lại mật khẩu không gửi được.",
+      "host": "Máy chủ",
+      "port": "Cổng",
+      "username": "Tên đăng nhập",
+      "password": "Mật khẩu",
+      "passwordSaved": "Đã lưu password. Để trống ô này nếu muốn giữ password cũ.",
+      "passwordEmpty": "Chưa lưu password.",
+      "passwordKeepPlaceholder": "Để trống để giữ password đã lưu",
+      "passwordPlaceholder": "Nhập password SMTP",
+      "removePassword": "Xóa password",
+      "removePasswordTitle": "Xóa password SMTP đã lưu?",
+      "removePasswordDescription": "Password đã lưu sẽ bị xóa. Bạn có thể nhập password mới sau.",
+      "removePasswordConfirm": "Xóa",
+      "cancel": "Hủy",
+      "fromAddress": "Địa chỉ gửi",
+      "fromName": "Tên người gửi",
+      "fromNameHint": "Không được có xuống dòng.",
+      "useTls": "Dùng TLS",
+      "tlsHint465": "Cổng 465 thường dùng TLS ngầm.",
+      "tlsHintOther": "Cổng khác thường dùng STARTTLS.",
+      "save": "Lưu thay đổi",
+      "saving": "Đang lưu…",
+      "saved": "Đã lưu cấu hình SMTP.",
+      "removing": "Đang xóa…",
+      "passwordRemoved": "Đã xóa password SMTP.",
+      "test": {
+        "title": "Gửi thử email",
+        "cardDescription": "Kinet gửi thử ngay bằng cấu hình SMTP đã lưu.",
+        "to": "Người nhận",
+        "toHint": "Để trống để gửi về địa chỉ gửi (from address).",
+        "send": "Gửi thử",
+        "sending": "Đang gửi…",
+        "sent": "Đã gửi email thử.",
+        "notConfigured": "Cần lưu cấu hình SMTP trước khi gửi thử.",
+        "unsaved": "Bạn có thay đổi chưa lưu. Gửi thử dùng cấu hình ĐÃ LƯU, không dùng các thay đổi này."
+      }
+    },
+    "failedEmails": {
+      "title": "Email gửi lỗi",
+      "cardDescription": "Những email chưa gửi được và đang chờ thử lại. Bạn có thể đưa một email trở lại hàng đợi gửi lại.",
+      "tableLabel": "Danh sách email gửi lỗi",
+      "columns": {
+        "kind": "Loại thư",
+        "recipient": "Người nhận",
+        "attempts": "Số lần thử",
+        "lastError": "Lỗi cuối",
+        "status": "Trạng thái",
+        "nextAttempt": "Lần thử kế",
+        "createdAt": "Thời điểm tạo",
+        "actions": "Thao tác"
+      },
+      "kinds": {
+        "invite": "Lời mời",
+        "password_reset": "Đặt lại mật khẩu"
+      },
+      "statuses": {
+        "failed": "Lỗi",
+        "pending": "Đang chờ thử lại",
+        "done": "Đã gửi"
+      },
+      "unknownRecipient": "không rõ",
+      "noError": "Không có",
+      "notAvailable": "—",
+      "showFull": "Xem đủ",
+      "showLess": "Thu gọn",
+      "retry": "Gửi lại",
+      "retrying": "Đang gửi lại…",
+      "retryFor": "Gửi lại email gửi tới {{recipient}}",
+      "retryQueued": "Đã đưa thư vào hàng đợi gửi lại.",
+      "conflict": "Thư đã gửi xong hoặc đã có trong hàng đợi gửi lại. Danh sách đã được làm mới.",
+      "notFound": "Không tìm thấy thư này. Danh sách đã được làm mới.",
+      "smtpNotConfigured": "Cần lưu cấu hình SMTP trước khi gửi lại thư.",
+      "loadMore": "Tải thêm",
+      "loadingMore": "Đang tải…",
+      "emptyTitle": "Không có email gửi lỗi",
+      "emptyDescription": "Mọi email đã gửi thành công hoặc không còn email nào đang chờ thử lại."
+    },
+    "templates": {
+      "title": "Mẫu thư",
+      "cardDescription": "Sửa tiêu đề và nội dung HTML của thư mời và thư đặt lại mật khẩu cho từng ngôn ngữ.",
+      "key": "Mẫu thư",
+      "locale": "Ngôn ngữ",
+      "keys": {
+        "invite": "Lời mời",
+        "password_reset": "Đặt lại mật khẩu"
+      },
+      "subject": "Tiêu đề",
+      "subjectHint": "Một dòng, không có ký tự xuống dòng.",
+      "body": "Nội dung HTML",
+      "variables": "Biến có thể chèn",
+      "preview": "Xem trước",
+      "previewing": "Đang xem trước…",
+      "previewTitle": "Xem trước",
+      "previewSubject": "Tiêu đề",
+      "previewBody": "Nội dung",
+      "previewIframeTitle": "Nội dung email xem trước",
+      "save": "Lưu",
+      "saving": "Đang lưu…",
+      "saved": "Đã lưu mẫu thư.",
+      "missing": "Không tìm thấy mẫu thư cho ngôn ngữ này.",
+      "unknownVariables": "Mẫu dùng biến không được hỗ trợ: {{names}}.",
+      "malformed": "Mẫu có dấu {{open}} hoặc {{close}} bị lẻ.",
+      "discardTitle": "Hủy thay đổi chưa lưu?",
+      "discardDescription": "Bạn đã sửa mẫu thư nhưng chưa lưu. Nếu tiếp tục, các thay đổi này sẽ mất.",
+      "stay": "Ở lại",
+      "discardChanges": "Hủy thay đổi"
+    }
   },
   "breadcrumb": {
     "label": "Vị trí hiện tại",
