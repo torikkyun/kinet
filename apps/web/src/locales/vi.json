@@ -791,6 +791,36 @@
       "loadingMore": "Đang tải…",
       "emptyTitle": "Không có email gửi lỗi",
       "emptyDescription": "Mọi email đã gửi thành công hoặc không còn email nào đang chờ thử lại."
+    },
+    "templates": {
+      "title": "Mẫu thư",
+      "cardDescription": "Sửa tiêu đề và nội dung HTML của thư mời và thư đặt lại mật khẩu cho từng ngôn ngữ.",
+      "key": "Mẫu thư",
+      "locale": "Ngôn ngữ",
+      "keys": {
+        "invite": "Lời mời",
+        "password_reset": "Đặt lại mật khẩu"
+      },
+      "subject": "Tiêu đề",
+      "subjectHint": "Một dòng, không có ký tự xuống dòng.",
+      "body": "Nội dung HTML",
+      "variables": "Biến có thể chèn",
+      "preview": "Xem trước",
+      "previewing": "Đang xem trước…",
+      "previewTitle": "Xem trước",
+      "previewSubject": "Tiêu đề",
+      "previewBody": "Nội dung",
+      "previewIframeTitle": "Nội dung email xem trước",
+      "save": "Lưu",
+      "saving": "Đang lưu…",
+      "saved": "Đã lưu mẫu thư.",
+      "missing": "Không tìm thấy mẫu thư cho ngôn ngữ này.",
+      "unknownVariables": "Mẫu dùng biến không được hỗ trợ: {{names}}.",
+      "malformed": "Mẫu có dấu {{open}} hoặc {{close}} bị lẻ.",
+      "discardTitle": "Hủy thay đổi chưa lưu?",
+      "discardDescription": "Bạn đã sửa mẫu thư nhưng chưa lưu. Nếu tiếp tục, các thay đổi này sẽ mất.",
+      "stay": "Ở lại",
+      "discardChanges": "Hủy thay đổi"
     }
   },
   "breadcrumb": {

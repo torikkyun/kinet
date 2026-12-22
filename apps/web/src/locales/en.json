@@ -791,6 +791,36 @@
       "loadingMore": "Loading…",
       "emptyTitle": "No failed emails",
       "emptyDescription": "All emails were sent or none are waiting to retry."
+    },
+    "templates": {
+      "title": "Email templates",
+      "cardDescription": "Edit the subject and HTML body of invitation and password reset emails for each language.",
+      "key": "Template",
+      "locale": "Language",
+      "keys": {
+        "invite": "Invitation",
+        "password_reset": "Password reset"
+      },
+      "subject": "Subject",
+      "subjectHint": "Single line, no line breaks.",
+      "body": "HTML body",
+      "variables": "Variables you can insert",
+      "preview": "Preview",
+      "previewing": "Previewing…",
+      "previewTitle": "Preview",
+      "previewSubject": "Subject",
+      "previewBody": "Body",
+      "previewIframeTitle": "Preview email body",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Email template saved.",
+      "missing": "No template exists for this language.",
+      "unknownVariables": "The template uses unsupported variables: {{names}}.",
+      "malformed": "The template has a stray {{open}} or {{close}}.",
+      "discardTitle": "Discard unsaved changes?",
+      "discardDescription": "You have edited this email template without saving. Continuing will discard these changes.",
+      "stay": "Stay",
+      "discardChanges": "Discard changes"
     }
   },
   "breadcrumb": {

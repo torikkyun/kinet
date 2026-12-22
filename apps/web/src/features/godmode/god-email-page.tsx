@@ -2,11 +2,12 @@ import { useTranslation } from "react-i18next"
 
 import { PageHeader } from "@/components/page-header"
 
+import { EmailTemplatesSection } from "./email-templates-section"
 import { FailedEmailsSection } from "./failed-emails-section"
 import { SmtpSettingsSection } from "./smtp-settings-section"
 
 // The page is the frame for the email sections: SMTP settings, failed
-// emails and templates in later milestones.
+// emails and templates.
 export function GodEmailPage() {
   const { t } = useTranslation()
 
@@ -18,6 +19,7 @@ export function GodEmailPage() {
       />
       <SmtpSettingsSection />
       <FailedEmailsSection />
+      <EmailTemplatesSection />
     </div>
   )
 }

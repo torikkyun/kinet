@@ -21,7 +21,40 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to }: { children: ReactNode; to: string }) => (
     <a href={to}>{children}</a>
   ),
+  useBlocker: () => ({ status: "idle" }),
 }))
+
+// Mirrors DEFAULT_EMAIL_TEMPLATES in apps/api/src/modules/instance/email.py.
+const EMAIL_TEMPLATES = [
+  {
+    key: "invite",
+    locale: "vi",
+    subject: "Mời bạn tham gia {{workspace_name}}",
+    body: "<p>Xin chào,</p>",
+    updated_at: "2026-12-20T03:00:00.000Z",
+  },
+  {
+    key: "invite",
+    locale: "en",
+    subject: "You are invited to {{workspace_name}}",
+    body: "<p>Hi,</p>",
+    updated_at: "2026-12-20T03:00:00.000Z",
+  },
+  {
+    key: "password_reset",
+    locale: "vi",
+    subject: "Đặt lại mật khẩu Kinet",
+    body: "<p>Xin chào {{user_name}},</p>",
+    updated_at: "2026-12-20T03:00:00.000Z",
+  },
+  {
+    key: "password_reset",
+    locale: "en",
+    subject: "Reset your Kinet password",
+    body: "<p>Hi {{user_name}},</p>",
+    updated_at: "2026-12-20T03:00:00.000Z",
+  },
+]
 
 const CONFIGURED: SmtpSettings = {
   host: "smtp.example.test",
@@ -158,6 +191,12 @@ function installFetch() {
       failedListRequests.push(parsed.search)
       if (failedListHandler) return failedListHandler(parsed)
       return jsonResponse({ items: failedEmails, next_cursor: null })
+    }
+    if (
+      parsed.pathname === "/api/v1/instance/email-templates" &&
+      (init?.method ?? "GET") === "GET"
+    ) {
+      return jsonResponse({ items: EMAIL_TEMPLATES, next_cursor: null })
     }
     const retryMatch = parsed.pathname.match(
       /^\/api\/v1\/instance\/failed-emails\/([^/]+)\/retry$/,
