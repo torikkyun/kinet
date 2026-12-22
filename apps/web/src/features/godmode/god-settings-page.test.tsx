@@ -41,6 +41,42 @@ async function chooseTimezone(input: HTMLElement, query: string, option: string)
   fireEvent.click(await screen.findByRole("option", { name: option }))
 }
 
+const LEGACY_TIMEZONES = {
+  "Africa/Asmera": "Africa/Asmara",
+  "America/Buenos_Aires": "America/Argentina/Buenos_Aires",
+  "America/Catamarca": "America/Argentina/Catamarca",
+  "America/Cordoba": "America/Argentina/Cordoba",
+  "America/Godthab": "America/Nuuk",
+  "America/Indianapolis": "America/Indiana/Indianapolis",
+  "America/Jujuy": "America/Argentina/Jujuy",
+  "America/Louisville": "America/Kentucky/Louisville",
+  "America/Mendoza": "America/Argentina/Mendoza",
+  "Asia/Calcutta": "Asia/Kolkata",
+  "Asia/Katmandu": "Asia/Kathmandu",
+  "Asia/Rangoon": "Asia/Yangon",
+  "Asia/Saigon": "Asia/Ho_Chi_Minh",
+  "Atlantic/Faeroe": "Atlantic/Faroe",
+  "Europe/Kiev": "Europe/Kyiv",
+  "Pacific/Enderbury": "Pacific/Kanton",
+  "Pacific/Ponape": "Pacific/Pohnpei",
+  "Pacific/Truk": "Pacific/Chuuk",
+} as const
+
+// Same shape as Chromium: legacy names present, Asia/Ho_Chi_Minh absent.
+const CHROMIUM_TIMEZONES = [
+  ...Object.keys(LEGACY_TIMEZONES),
+  "America/Los_Angeles",
+  "Asia/Bangkok",
+  "Asia/Hong_Kong",
+  "Asia/Kolkata",
+  "Europe/Kyiv",
+]
+
+function mockSupportedTimezones(zones: string[]) {
+  vi.spyOn(Intl, "supportedValuesOf").mockImplementation(((key: string) =>
+    key === "timeZone" ? zones : []) as typeof Intl.supportedValuesOf)
+}
+
 let savedTimezone = "Asia/Ho_Chi_Minh"
 let patchBodies: unknown[] = []
 
@@ -67,6 +103,7 @@ function defaultFetch(
 beforeEach(() => {
   i18n.changeLanguage("en")
   vi.stubEnv("VITE_API_URL", "")
+  mockSupportedTimezones(CHROMIUM_TIMEZONES)
   savedTimezone = "Asia/Ho_Chi_Minh"
   patchBodies = []
 })
@@ -75,6 +112,7 @@ afterEach(() => {
   cleanup()
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   vi.mocked(toast.success).mockReset()
 })
 
@@ -120,6 +158,57 @@ describe("GodSettingsPage", () => {
     expect(
       fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH"),
     ).toHaveLength(1)
+  })
+
+  it("finds another timezone after saving one (A-14)", async () => {
+    vi.stubGlobal("fetch", defaultFetch())
+
+    const first = renderPage()
+    const input = (await screen.findByLabelText("IANA timezone")) as HTMLInputElement
+    const save = screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement
+    expect(input.value).toBe("Asia/Ho_Chi_Minh")
+
+    await chooseTimezone(input, "Asia/Bangk", "Asia/Bangkok")
+    fireEvent.click(save)
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith(i18n.t("instanceSettings.saved"))
+    })
+    await waitFor(() => {
+      expect(save.disabled).toBe(true)
+    })
+    expect(input.value).toBe("Asia/Bangkok")
+
+    fireEvent.keyDown(input, { key: "ArrowDown" })
+    expect(screen.getAllByRole("option").length).toBeGreaterThan(0)
+    fireEvent.change(input, { target: { value: "Asia/Ho_C" } })
+    expect(await screen.findByRole("option", { name: "Asia/Ho_Chi_Minh" })).not.toBeNull()
+    expect(input.value).toBe("Asia/Ho_C")
+
+    first.unmount()
+    renderPage()
+    const reloadedInput = (await screen.findByLabelText("IANA timezone")) as HTMLInputElement
+    expect(reloadedInput.value).toBe("Asia/Bangkok")
+    fireEvent.keyDown(reloadedInput, { key: "ArrowDown" })
+    fireEvent.change(reloadedInput, { target: { value: "Asia/Ho_C" } })
+    expect(await screen.findByRole("option", { name: "Asia/Ho_Chi_Minh" })).not.toBeNull()
+    expect(reloadedInput.value).toBe("Asia/Ho_C")
+  })
+
+  it("lists no legacy Chromium timezone names (A-14)", async () => {
+    vi.stubGlobal("fetch", defaultFetch())
+
+    renderPage()
+    const input = (await screen.findByLabelText("IANA timezone")) as HTMLInputElement
+    fireEvent.change(input, { target: { value: "" } })
+    fireEvent.keyDown(input, { key: "ArrowDown" })
+    const names = screen.getAllByRole("option").map((option) => option.textContent)
+
+    for (const legacy of Object.keys(LEGACY_TIMEZONES)) {
+      expect(names).not.toContain(legacy)
+    }
+    for (const current of new Set(Object.values(LEGACY_TIMEZONES))) {
+      expect(names.filter((name) => name === current)).toHaveLength(1)
+    }
   })
 
   it("shows VALIDATION_FAILED at the timezone field", async () => {

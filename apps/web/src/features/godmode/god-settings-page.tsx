@@ -35,6 +35,28 @@ import {
   useUpdateInstanceSettings,
 } from "./hooks/use-instance-settings"
 
+// Chromium lists legacy IANA names that the API's zoneinfo rejects; map them to current names.
+const LEGACY_TIMEZONE_NAMES: Record<string, string> = {
+  "Africa/Asmera": "Africa/Asmara",
+  "America/Buenos_Aires": "America/Argentina/Buenos_Aires",
+  "America/Catamarca": "America/Argentina/Catamarca",
+  "America/Cordoba": "America/Argentina/Cordoba",
+  "America/Godthab": "America/Nuuk",
+  "America/Indianapolis": "America/Indiana/Indianapolis",
+  "America/Jujuy": "America/Argentina/Jujuy",
+  "America/Louisville": "America/Kentucky/Louisville",
+  "America/Mendoza": "America/Argentina/Mendoza",
+  "Asia/Calcutta": "Asia/Kolkata",
+  "Asia/Katmandu": "Asia/Kathmandu",
+  "Asia/Rangoon": "Asia/Yangon",
+  "Asia/Saigon": "Asia/Ho_Chi_Minh",
+  "Atlantic/Faeroe": "Atlantic/Faroe",
+  "Europe/Kiev": "Europe/Kyiv",
+  "Pacific/Enderbury": "Pacific/Kanton",
+  "Pacific/Ponape": "Pacific/Pohnpei",
+  "Pacific/Truk": "Pacific/Chuuk",
+}
+
 export function GodSettingsPage() {
   const { t } = useTranslation()
   const settings = useInstanceSettings()
@@ -54,7 +76,13 @@ export function GodSettingsPage() {
 
   // The API validates with zoneinfo, whose list can differ from the browser's.
   const timezoneOptions = useMemo(() => {
-    const zones = Intl.supportedValuesOf("timeZone")
+    const zones = Array.from(
+      new Set(
+        Intl.supportedValuesOf("timeZone").map(
+          (zone) => LEGACY_TIMEZONE_NAMES[zone] ?? zone,
+        ),
+      ),
+    ).sort()
     if (savedTimezone && !zones.includes(savedTimezone)) {
       return [savedTimezone, ...zones]
     }
