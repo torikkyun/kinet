@@ -1,9 +1,9 @@
-import asyncio
 import base64
 import binascii
 import codecs
 import contextlib
 import csv
+import functools
 import io
 import json
 from collections.abc import AsyncIterator
@@ -11,6 +11,7 @@ from datetime import datetime
 from typing import Any, Mapping, Protocol
 from uuid import UUID
 
+import anyio
 from sqlalchemy import and_, case, cast, false, func, or_, select, tuple_
 from sqlalchemy.orm import Session
 from sqlalchemy.types import String
@@ -693,8 +694,10 @@ async def _csv_later_pages(
         # A slot is held for the read only: a slow client between batches keeps
         # neither a connection nor a pool slot (the pool has 15).
         async with _connection_slot():
-            body, after = await asyncio.to_thread(
-                _csv_page_in_new_session, actor, filters, workspace_id, after
+            body, after = await anyio.to_thread.run_sync(
+                functools.partial(
+                    _csv_page_in_new_session, actor, filters, workspace_id, after
+                )
             )
         if body:
             yield body

@@ -414,6 +414,78 @@ def test_a_later_batch_error_breaks_the_real_http_connection(
     assert not raw.endswith(b"0\r\n\r\n")
 
 
+def test_a_client_disconnect_holds_the_slot_until_the_batch_thread_finishes(
+    client, db_session, monkeypatch
+):
+    monkeypatch.setattr(audit_service, "CSV_BATCH_SIZE", 1)
+    god, workspace, _ = _world(client, db_session)
+    for index in range(3):
+        _audit(
+            db_session,
+            actor_id=god.id,
+            workspace_id=workspace["id"],
+            request_id=f"cancel-{index}",
+            occurred_at=FUTURE + timedelta(seconds=index),
+        )
+    token = _session_for(db_session, god)
+    query = urlencode({"occurred_from": FUTURE.isoformat()})
+    path = f"/api/v1/workspaces/{workspace['slug']}/audit-logs.csv?{query}"
+
+    batch_started = threading.Event()
+    release_batch = threading.Event()
+    slot_entered = threading.Event()
+    slot_released = threading.Event()
+    original_slot = audit_service._connection_slot
+
+    @contextlib.asynccontextmanager
+    async def tracked_slot():
+        try:
+            async with original_slot():
+                slot_entered.set()
+                yield
+        finally:
+            slot_released.set()
+
+    def blocking_page(*_args):
+        batch_started.set()
+        if not release_batch.wait(timeout=10):
+            raise TimeoutError("test did not release the batch thread")
+        return b"later-batch", None
+
+    monkeypatch.setattr(audit_service, "_connection_slot", tracked_slot)
+    monkeypatch.setattr(audit_service, "_csv_page_in_new_session", blocking_page)
+
+    try:
+        with _serving_on_a_free_port() as port:
+            connection = socket.create_connection(("127.0.0.1", port), timeout=10)
+            try:
+                connection.settimeout(10)
+                connection.sendall(
+                    (
+                        f"GET {path} HTTP/1.1\r\n"
+                        f"Host: 127.0.0.1:{port}\r\n"
+                        f"Cookie: kinet_session={token}\r\n"
+                        "Connection: close\r\n"
+                        "\r\n"
+                    ).encode("ascii")
+                )
+                received = bytearray()
+                while b"cancel-2" not in received:
+                    chunk = connection.recv(65536)
+                    assert chunk, "connection closed before the first batch arrived"
+                    received.extend(chunk)
+                assert batch_started.wait(timeout=10)
+                assert slot_entered.is_set()
+            finally:
+                connection.close()
+
+            assert not slot_released.wait(timeout=1.0)
+            release_batch.set()
+            assert slot_released.wait(timeout=10)
+    finally:
+        release_batch.set()
+
+
 def test_streaming_holds_no_connection_between_batches(client, db_session, monkeypatch):
     monkeypatch.setattr(audit_service, "CSV_BATCH_SIZE", 2)
     god, workspace, _ = _world(client, db_session)
