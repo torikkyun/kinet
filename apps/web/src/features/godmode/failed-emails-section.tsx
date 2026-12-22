@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { Loader2Icon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -153,11 +154,18 @@ function RetryButton({
       size="sm"
       disabled={pending}
       aria-label={t("godEmail.failedEmails.retryFor", { recipient })}
+      aria-busy={pending || undefined}
       onClick={() => onRetry(item)}
     >
-      {pending
-        ? t("godEmail.failedEmails.retrying")
-        : t("godEmail.failedEmails.retry")}
+      {pending ? (
+        <Loader2Icon
+          data-icon="inline-start"
+          className="animate-spin"
+          aria-hidden="true"
+        />
+      ) : (
+        t("godEmail.failedEmails.retry")
+      )}
     </Button>
   )
 }

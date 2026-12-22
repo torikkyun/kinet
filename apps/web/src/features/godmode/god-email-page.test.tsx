@@ -794,6 +794,11 @@ describe("GodEmailPage failed emails section", () => {
       expect(retryRequests).toHaveLength(1)
     })
     expect(firstButton.disabled).toBe(true)
+    expect(firstButton.textContent?.trim()).toBe("")
+    expect(firstButton.querySelector("svg")?.getAttribute("class")).toContain(
+      "animate-spin",
+    )
+    expect(firstButton.getAttribute("aria-busy")).toBe("true")
     expect(secondButton.disabled).toBe(false)
     expect(retryRequests).toEqual([
       {
