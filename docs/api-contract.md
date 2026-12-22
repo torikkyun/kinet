@@ -138,6 +138,24 @@ Audit cấp workspace chỉ yêu cầu `audit_log:read` trên role workspace.
 - Danh sách member, project member, role, audit, audit actor, user, template... theo quy ước cursor ở
   trên.
 
+## Archive
+
+Archive áp dụng cho workspace (godmode) và project (`project:delete`); unarchive cùng quyền với
+archive. Archive đặt `archived_at`/`updated_at`, unarchive xóa `archived_at` và đặt `updated_at`;
+mỗi thao tác đổi ghi đúng một audit `archive` hoặc `unarchive` với `changes.archived_at` dạng ISO.
+
+| Tình huống | Kết quả |
+| --- | --- |
+| Archive workspace đang hoạt động | `200`, đặt `archived_at`/`updated_at`; một audit `archive` |
+| Archive workspace đã archive | `409 ARCHIVED`, không ghi gì |
+| Archive project đã archive, hoặc workspace của nó đã archive | `409 ARCHIVED`, không ghi gì |
+| Unarchive workspace hoặc project đang archive | `200`, `archived_at = null`, đặt `updated_at`; một audit `unarchive` |
+| Unarchive thứ không archive | `200`, trạng thái hiện tại, không audit, không đổi `updated_at` |
+| Unarchive project trong workspace đã archive | `200`; `can.update` của project vẫn `false` |
+
+Archive workspace không đổi `archived_at` của các project bên trong. Archived là chỉ đọc: mọi
+mutation bên trong trả `409 ARCHIVED`, trừ unarchive và thu hồi membership.
+
 ## Role và grant
 
 - `field_groups: []` nghĩa là **mọi nhóm field**. Gửi đủ 6 nhóm (`content`, `state`, `schedule`,

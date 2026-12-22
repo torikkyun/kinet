@@ -2,7 +2,7 @@
 
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -300,7 +300,9 @@ def test_an_archived_project_blocks_writes_but_not_unarchive(client, db_session)
 
     assert blocked.status_code == 409
     assert blocked.json()["error"]["code"] == "ARCHIVED"
-    assert unarchive.status_code == 501
+    assert unarchive.status_code == 200
+    assert unarchive.json()["archived_at"] is None
+    assert unarchive.json()["can"]["update"] is True
 
 
 def test_revoking_a_membership_takes_effect_on_the_next_request(client, db_session):
@@ -331,6 +333,335 @@ def test_revoking_a_membership_skips_the_archive_step(client, db_session):
     response = client.delete(f"/api/v1/workspaces/acme/members/{world.viewer.id}")
 
     assert response.status_code == 204
+
+
+def test_archive_workspace_sets_state_audits_once_and_leaves_projects(
+    client, db_session
+):
+    world = _world(db_session)
+    old = utcnow() - timedelta(days=2)
+    world.workspace.updated_at = old
+    db_session.add(world.workspace)
+    db_session.commit()
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    response = client.post("/api/v1/workspaces/acme/archive")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["archived_at"] is not None
+    assert datetime.fromisoformat(body["updated_at"]) > old
+    rows = _request_audit_rows(response.headers["x-request-id"])
+    assert len(rows) == 1
+    row = rows[0]
+    assert row.resource_type == "workspace"
+    assert row.resource_id == str(world.workspace.id)
+    assert row.workspace_id == world.workspace.id
+    assert row.project_id is None
+    assert row.action == "archive"
+    assert row.actor_id == god.id
+    archived_at = row.changes["archived_at"]["after"]
+    assert row.changes == {"archived_at": {"before": None, "after": archived_at}}
+    assert datetime.fromisoformat(archived_at) == datetime.fromisoformat(
+        body["archived_at"]
+    )
+    with SessionLocal() as session:
+        workspace = session.get(Workspace, world.workspace.id)
+        project = session.get(Project, world.project.id)
+        assert workspace.archived_at == datetime.fromisoformat(archived_at)
+        assert workspace.updated_at > old
+        assert project.archived_at is None
+
+
+def test_archive_workspace_twice_is_conflict_and_writes_nothing(client, db_session):
+    world = _world(db_session)
+    old = utcnow() - timedelta(days=2)
+    world.workspace.archived_at = old
+    world.workspace.updated_at = old
+    db_session.add(world.workspace)
+    db_session.commit()
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    response = client.post("/api/v1/workspaces/acme/archive")
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "ARCHIVED"
+    assert _request_audit_rows(response.headers["x-request-id"]) == []
+    with SessionLocal() as session:
+        workspace = session.get(Workspace, world.workspace.id)
+        assert workspace.archived_at == old
+        assert workspace.updated_at == old
+
+
+@pytest.mark.parametrize("archived_parent", ["project", "workspace"])
+def test_archive_project_in_archived_state_is_conflict_and_writes_nothing(
+    client, db_session, archived_parent
+):
+    world = _world(db_session)
+    old = utcnow() - timedelta(days=2)
+    project_archived_at = old if archived_parent == "project" else None
+    project_updated_at = (
+        old if archived_parent == "project" else world.project.updated_at
+    )
+    if archived_parent == "project":
+        world.project.archived_at = old
+        world.project.updated_at = old
+        db_session.add(world.project)
+    else:
+        world.workspace.archived_at = old
+        db_session.add(world.workspace)
+    db_session.commit()
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    response = client.post("/api/v1/workspaces/acme/projects/KIN/archive")
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "ARCHIVED"
+    assert _request_audit_rows(response.headers["x-request-id"]) == []
+    with SessionLocal() as session:
+        project = session.get(Project, world.project.id)
+        assert project.archived_at == project_archived_at
+        assert project.updated_at == project_updated_at
+
+
+@pytest.mark.parametrize("resource", ["workspace", "project"])
+def test_unarchive_sets_state_and_audits_once(client, db_session, resource):
+    world = _world(db_session)
+    old = utcnow() - timedelta(days=2)
+    if resource == "workspace":
+        world.workspace.archived_at = old
+        world.workspace.updated_at = old
+        db_session.add(world.workspace)
+        path = "/api/v1/workspaces/acme"
+        resource_id = world.workspace.id
+        project_id = None
+    else:
+        world.project.archived_at = old
+        world.project.updated_at = old
+        db_session.add(world.project)
+        path = "/api/v1/workspaces/acme/projects/KIN"
+        resource_id = world.project.id
+        project_id = world.project.id
+    db_session.commit()
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    response = client.post(f"{path}/unarchive")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["archived_at"] is None
+    assert datetime.fromisoformat(body["updated_at"]) > old
+    rows = _request_audit_rows(response.headers["x-request-id"])
+    assert len(rows) == 1
+    row = rows[0]
+    assert row.resource_type == resource
+    assert row.resource_id == str(resource_id)
+    assert row.workspace_id == world.workspace.id
+    assert row.project_id == project_id
+    assert row.action == "unarchive"
+    assert row.actor_id == god.id
+    assert set(row.changes) == {"archived_at"}
+    assert row.changes["archived_at"]["after"] is None
+    assert datetime.fromisoformat(row.changes["archived_at"]["before"]) == old
+    with SessionLocal() as session:
+        model = Workspace if resource == "workspace" else Project
+        stored = session.get(model, resource_id)
+        assert stored.archived_at is None
+        assert stored.updated_at > old
+
+
+@pytest.mark.parametrize("resource", ["workspace", "project"])
+def test_unarchive_of_non_archived_resource_is_noop(client, db_session, resource):
+    world = _world(db_session)
+    old = utcnow() - timedelta(days=2)
+    if resource == "workspace":
+        world.workspace.updated_at = old
+        db_session.add(world.workspace)
+        path = "/api/v1/workspaces/acme"
+        model = Workspace
+        resource_id = world.workspace.id
+    else:
+        world.project.updated_at = old
+        db_session.add(world.project)
+        path = "/api/v1/workspaces/acme/projects/KIN"
+        model = Project
+        resource_id = world.project.id
+    db_session.commit()
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    response = client.post(f"{path}/unarchive")
+
+    assert response.status_code == 200
+    assert response.json()["archived_at"] is None
+    assert datetime.fromisoformat(response.json()["updated_at"]) == old
+    assert _request_audit_rows(response.headers["x-request-id"]) == []
+    with SessionLocal() as session:
+        stored = session.get(model, resource_id)
+        assert stored.archived_at is None
+        assert stored.updated_at == old
+
+
+def test_unarchive_project_in_archived_workspace_keeps_project_read_only(
+    client, db_session
+):
+    world = _world(db_session)
+    world.workspace.archived_at = utcnow()
+    world.project.archived_at = utcnow()
+    db_session.add_all([world.workspace, world.project])
+    db_session.commit()
+    _login(client, db_session, world.owner)
+
+    response = client.post("/api/v1/workspaces/acme/projects/KIN/unarchive")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["archived_at"] is None
+    assert body["can"]["update"] is False
+    rows = _request_audit_rows(response.headers["x-request-id"])
+    assert len(rows) == 1
+    assert rows[0].action == "unarchive"
+    assert rows[0].workspace_id == world.workspace.id
+    assert rows[0].project_id == world.project.id
+    with SessionLocal() as session:
+        assert session.get(Workspace, world.workspace.id).archived_at is not None
+        assert session.get(Project, world.project.id).archived_at is None
+    still_blocked = client.patch(
+        "/api/v1/workspaces/acme/projects/KIN", json={"name": "Blocked"}
+    )
+    assert still_blocked.status_code == 409
+    assert still_blocked.json()["error"]["code"] == "ARCHIVED"
+
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+    assert client.post("/api/v1/workspaces/acme/unarchive").status_code == 200
+    _login(client, db_session, world.owner)
+    edited = client.patch(
+        "/api/v1/workspaces/acme/projects/KIN", json={"name": "Allowed"}
+    )
+    assert edited.status_code == 200
+    assert edited.json()["can"]["update"] is True
+
+
+@pytest.mark.parametrize("action", ["archive", "unarchive"])
+def test_project_archive_requires_project_delete_and_project_read(
+    client, db_session, action
+):
+    world = _world(db_session)
+    if action == "unarchive":
+        world.project.archived_at = utcnow()
+        db_session.add(world.project)
+        db_session.commit()
+
+    _login(client, db_session, world.viewer)
+    forbidden = client.post(f"/api/v1/workspaces/acme/projects/KIN/{action}")
+    assert forbidden.status_code == 403
+    assert forbidden.json()["error"]["code"] == "FORBIDDEN"
+
+    client.headers.pop("Cookie")
+    _login(client, db_session, world.outsider)
+    hidden = client.post(f"/api/v1/workspaces/acme/projects/KIN/{action}")
+    missing = client.post(f"/api/v1/workspaces/acme/projects/NOPE/{action}")
+    assert hidden.status_code == 404
+    assert _body_without_request_id(hidden) == _body_without_request_id(missing)
+
+
+@pytest.mark.parametrize("action", ["archive", "unarchive"])
+def test_non_godmode_archive_workspace_is_404(client, db_session, action):
+    world = _world(db_session)
+    if action == "unarchive":
+        world.workspace.archived_at = utcnow()
+        db_session.add(world.workspace)
+        db_session.commit()
+    _login(client, db_session, world.owner)
+
+    response = client.post(f"/api/v1/workspaces/acme/{action}")
+    missing = client.post(f"/api/v1/workspaces/ghost/{action}")
+
+    assert response.status_code == 404
+    assert _body_without_request_id(response) == _body_without_request_id(missing)
+    with SessionLocal() as session:
+        workspace = session.get(Workspace, world.workspace.id)
+        assert (workspace.archived_at is not None) is (action == "unarchive")
+
+
+def test_archive_hides_workspace_and_project_from_default_lists(client, db_session):
+    _world(db_session)
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    assert (
+        client.post("/api/v1/workspaces/acme/projects/KIN/archive").status_code == 200
+    )
+    assert client.get("/api/v1/workspaces/acme/projects").json()["items"] == []
+    archived_projects = client.get(
+        "/api/v1/workspaces/acme/projects", params={"include_archived": True}
+    )
+    assert [item["key"] for item in archived_projects.json()["items"]] == ["KIN"]
+    assert archived_projects.json()["items"][0]["can"]["update"] is False
+    assert (
+        client.post("/api/v1/workspaces/acme/projects/KIN/unarchive").status_code == 200
+    )
+    assert [
+        item["key"]
+        for item in client.get("/api/v1/workspaces/acme/projects").json()["items"]
+    ] == ["KIN"]
+
+    assert client.post("/api/v1/workspaces/acme/archive").status_code == 200
+    slugs = [item["slug"] for item in client.get("/api/v1/workspaces").json()["items"]]
+    assert "acme" not in slugs
+    archived_slugs = [
+        item["slug"]
+        for item in client.get(
+            "/api/v1/workspaces", params={"include_archived": True}
+        ).json()["items"]
+    ]
+    assert "acme" in archived_slugs
+
+
+def test_archived_resources_reject_edits_but_member_revocation_stays(
+    client, db_session
+):
+    world = _world(db_session)
+    god = _user(db_session, is_godmode=True)
+    _login(client, db_session, god)
+
+    assert client.post("/api/v1/workspaces/acme/archive").status_code == 200
+    workspace_edit = client.patch("/api/v1/workspaces/acme", json={"name": "Renamed"})
+    project_edit = client.patch(
+        "/api/v1/workspaces/acme/projects/KIN", json={"name": "Renamed"}
+    )
+    assert workspace_edit.status_code == 409
+    assert workspace_edit.json()["error"]["code"] == "ARCHIVED"
+    assert project_edit.status_code == 409
+    assert project_edit.json()["error"]["code"] == "ARCHIVED"
+    revoked = client.delete(f"/api/v1/workspaces/acme/members/{world.viewer.id}")
+    assert revoked.status_code == 204
+    assert client.post("/api/v1/workspaces/acme/unarchive").status_code == 200
+    edited = client.patch("/api/v1/workspaces/acme", json={"name": "Renamed"})
+    assert edited.status_code == 200
+
+    assert (
+        client.post("/api/v1/workspaces/acme/projects/KIN/archive").status_code == 200
+    )
+    blocked = client.patch(
+        "/api/v1/workspaces/acme/projects/KIN", json={"name": "Renamed"}
+    )
+    assert blocked.status_code == 409
+    assert blocked.json()["error"]["code"] == "ARCHIVED"
+    revoked_other = client.delete(f"/api/v1/workspaces/acme/members/{world.member.id}")
+    assert revoked_other.status_code == 204
+    assert (
+        client.post("/api/v1/workspaces/acme/projects/KIN/unarchive").status_code == 200
+    )
+    edited_project = client.patch(
+        "/api/v1/workspaces/acme/projects/KIN", json={"name": "Renamed"}
+    )
+    assert edited_project.status_code == 200
 
 
 def test_project_create_uses_the_workspace_role_not_a_project_override(
@@ -1007,6 +1338,88 @@ def test_concurrent_duplicate_role_names_are_conflicts(db_session):
     assert conflict["error"]["code"] == "ROLE_NAME_TAKEN"
 
 
+def _parallel_project_archive(token: str, workspace_slug: str, project_key: str):
+    barrier = threading.Barrier(2)
+
+    def request():
+        with TestClient(
+            app, headers={"Origin": _ORIGIN}, base_url=_BASE_URL
+        ) as local_client:
+            local_client.headers["Cookie"] = f"{SESSION_COOKIE}={token}"
+            barrier.wait(timeout=10)
+            response = local_client.post(
+                f"/api/v1/workspaces/{workspace_slug}/projects/{project_key}/archive"
+            )
+            return (
+                response.status_code,
+                response.json(),
+                response.headers["x-request-id"],
+            )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        return list(executor.map(lambda _: request(), range(2)))
+
+
+def test_concurrent_project_archive_gives_one_winner_and_one_audit(db_session):
+    world = _world(db_session)
+    god = _user(db_session, is_godmode=True)
+    token = _token_for(db_session, god)
+
+    results = _parallel_project_archive(token, world.workspace.slug, world.project.key)
+
+    assert sorted(status for status, _, _ in results) == [200, 409]
+    conflict = next(body for status, body, _ in results if status == 409)
+    assert conflict["error"]["code"] == "ARCHIVED"
+    for status, _, request_id in results:
+        rows = _request_audit_rows(request_id)
+        if status == 200:
+            assert len(rows) == 1
+            assert rows[0].action == "archive"
+        else:
+            assert rows == []
+    with SessionLocal() as session:
+        assert session.get(Project, world.project.id).archived_at is not None
+        archive_rows = session.scalars(
+            select(AuditLog).where(
+                AuditLog.resource_type == "project",
+                AuditLog.resource_id == str(world.project.id),
+                AuditLog.action == "archive",
+            )
+        ).all()
+        assert len(archive_rows) == 1
+
+
+@pytest.mark.parametrize("resource", ["workspace", "project"])
+def test_archive_rechecks_archive_state_after_workspace_lock(
+    client, db_session, resource
+):
+    world = _world(db_session)
+    god = _user(db_session, is_godmode=True)
+    token = _token_for(db_session, god)
+    _login(client, db_session, _user(db_session, is_godmode=True))
+
+    def first(local):
+        local.headers["Cookie"] = f"{SESSION_COOKIE}={token}"
+        if resource == "workspace":
+            return local.post("/api/v1/workspaces/acme/archive")
+        return local.post("/api/v1/workspaces/acme/projects/KIN/archive")
+
+    def archive():
+        with SessionLocal() as session:
+            if resource == "workspace":
+                target = session.get(Workspace, world.workspace.id)
+            else:
+                target = session.get(Project, world.project.id)
+            target.archived_at = utcnow()
+            session.commit()
+
+    pending, _ = _interleave_before_workspace_lock(first, archive)
+
+    assert pending.status_code == 409
+    assert pending.json()["error"]["code"] == "ARCHIVED"
+    assert _request_audit_rows(pending.headers["x-request-id"]) == []
+
+
 @pytest.mark.parametrize("label, call", ROLE_WRITE_REQUESTS)
 def test_role_gates_block_godmode_in_an_archived_workspace(
     client, db_session, label, call
@@ -1038,7 +1451,7 @@ def test_role_gates_are_404_for_a_missing_workspace(client, db_session, label, c
 
 def _gate(response, allowed: bool) -> None:
     if allowed:
-        assert response.status_code == 501, response.json()
+        assert response.status_code == 200, response.json()
     else:
         assert response.status_code in (403, 404, 409), response.json()
 
@@ -1073,6 +1486,7 @@ def _expected_access_status(
 def _set_archive_state(
     session, workspace, project, *, workspace_archived: bool, project_archived: bool
 ) -> None:
+    session.expire_all()
     workspace.archived_at = utcnow() if workspace_archived else None
     project.archived_at = utcnow() if project_archived else None
     session.add_all([workspace, project])
@@ -1455,6 +1869,13 @@ def test_project_can_matches_the_project_route_gates(client, db_session):
                         f"/api/v1/workspaces/acme/projects/KIN/{archive_route}"
                     ),
                     can.archive,
+                )
+                _set_archive_state(
+                    db_session,
+                    world.workspace,
+                    world.project,
+                    workspace_archived=workspace_archived,
+                    project_archived=project_archived,
                 )
                 members_response = client.get(
                     "/api/v1/workspaces/acme/projects/KIN/members"

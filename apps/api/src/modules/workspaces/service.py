@@ -280,6 +280,79 @@ def update_workspace(
     return _workspace_read(session, actor, workspace)
 
 
+def _set_archive_state(
+    session: Session,
+    resource_type: str,
+    resource: Workspace | Project,
+    *,
+    archived: bool,
+    workspace_id: UUID,
+    project_id: UUID | None = None,
+) -> None:
+    if archived and resource.archived_at is not None:
+        raise AppError(ErrorCode.ARCHIVED)
+    if not archived and resource.archived_at is None:
+        return
+    before = {"archived_at": _audit_value(resource.archived_at)}
+    now = utcnow()
+    resource.archived_at = now if archived else None
+    resource.updated_at = now
+    audit.record(
+        session,
+        resource_type,
+        resource.id,
+        "archive" if archived else "unarchive",
+        before,
+        {"archived_at": _audit_value(resource.archived_at)},
+        workspace_id=workspace_id,
+        project_id=project_id,
+    )
+
+
+def archive_workspace(
+    session: Session, actor: CurrentUser, workspace_slug: str
+) -> WorkspaceRead:
+    candidate = _workspace_by_slug(session, workspace_slug)
+    workspace, grants = access.lock_workspace_access(session, candidate.id, actor)
+    _require_permission(
+        grants,
+        actor,
+        resource="workspace",
+        action="archive",
+        read_resource="workspace",
+    )
+    _set_archive_state(
+        session,
+        "workspace",
+        workspace,
+        archived=True,
+        workspace_id=workspace.id,
+    )
+    return _workspace_read(session, actor, workspace)
+
+
+def unarchive_workspace(
+    session: Session, actor: CurrentUser, workspace_slug: str
+) -> WorkspaceRead:
+    candidate = _workspace_by_slug(session, workspace_slug)
+    workspace, grants = access.lock_workspace_access(session, candidate.id, actor)
+    _require_permission(
+        grants,
+        actor,
+        resource="workspace",
+        action="archive",
+        read_resource="workspace",
+    )
+    _set_archive_state(
+        session,
+        "workspace",
+        workspace,
+        archived=False,
+        workspace_id=workspace.id,
+    )
+    return _workspace_read(session, actor, workspace)
+
+
 def list_projects(
     session: Session,
     actor: CurrentUser,
@@ -443,6 +516,76 @@ def update_project(
             workspace_id=workspace.id,
             project_id=project.id,
         )
+    return _project_read(session, actor, workspace, project)
+
+
+def archive_project(
+    session: Session,
+    actor: CurrentUser,
+    workspace_slug: str,
+    project_key: str,
+) -> ProjectRead:
+    candidate = _workspace_by_slug(session, workspace_slug)
+    workspace, _ = access.lock_workspace_access(session, candidate.id, actor)
+    project = _visible_project(session, actor, workspace, project_key)
+    grants = (
+        ()
+        if actor.is_godmode
+        else access.project_grants(session, actor.id, [project.id]).get(project.id)
+    )
+    if grants is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+    _require_permission(
+        grants,
+        actor,
+        resource="project",
+        action="delete",
+        read_resource="project",
+    )
+    if workspace.archived_at is not None:
+        raise AppError(ErrorCode.ARCHIVED)
+    _set_archive_state(
+        session,
+        "project",
+        project,
+        archived=True,
+        workspace_id=workspace.id,
+        project_id=project.id,
+    )
+    return _project_read(session, actor, workspace, project)
+
+
+def unarchive_project(
+    session: Session,
+    actor: CurrentUser,
+    workspace_slug: str,
+    project_key: str,
+) -> ProjectRead:
+    candidate = _workspace_by_slug(session, workspace_slug)
+    workspace, _ = access.lock_workspace_access(session, candidate.id, actor)
+    project = _visible_project(session, actor, workspace, project_key)
+    grants = (
+        ()
+        if actor.is_godmode
+        else access.project_grants(session, actor.id, [project.id]).get(project.id)
+    )
+    if grants is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+    _require_permission(
+        grants,
+        actor,
+        resource="project",
+        action="delete",
+        read_resource="project",
+    )
+    _set_archive_state(
+        session,
+        "project",
+        project,
+        archived=False,
+        workspace_id=workspace.id,
+        project_id=project.id,
+    )
     return _project_read(session, actor, workspace, project)
 
 

@@ -3,7 +3,6 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 
 from src.core.db import SessionDep
-from src.core.errors import AppError, ErrorCode
 from src.core.pagination import CursorDep
 from src.modules.access.deps import (
     Authenticated,
@@ -94,8 +93,10 @@ def update_workspace(
     response_model=WorkspaceRead,
     dependencies=[Depends(Godmode)],
 )
-def archive_workspace(workspace_slug: str) -> WorkspaceRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def archive_workspace(
+    workspace_slug: str, actor: CurrentUserDep, session: SessionDep
+) -> WorkspaceRead:
+    return service.archive_workspace(session, actor, workspace_slug)
 
 
 @router.post(
@@ -103,8 +104,10 @@ def archive_workspace(workspace_slug: str) -> WorkspaceRead:
     response_model=WorkspaceRead,
     dependencies=[Depends(Godmode)],
 )
-def unarchive_workspace(workspace_slug: str) -> WorkspaceRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def unarchive_workspace(
+    workspace_slug: str, actor: CurrentUserDep, session: SessionDep
+) -> WorkspaceRead:
+    return service.unarchive_workspace(session, actor, workspace_slug)
 
 
 @router.get(
@@ -177,8 +180,13 @@ def update_project(
     response_model=ProjectRead,
     dependencies=[Depends(Can("project", "delete"))],
 )
-def archive_project(workspace_slug: str, project_key: str) -> ProjectRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def archive_project(
+    workspace_slug: str,
+    project_key: str,
+    actor: CurrentUserDep,
+    session: SessionDep,
+) -> ProjectRead:
+    return service.archive_project(session, actor, workspace_slug, project_key)
 
 
 @router.post(
@@ -186,8 +194,13 @@ def archive_project(workspace_slug: str, project_key: str) -> ProjectRead:
     response_model=ProjectRead,
     dependencies=[Depends(Can("project", "delete", allow_archived=True))],
 )
-def unarchive_project(workspace_slug: str, project_key: str) -> ProjectRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def unarchive_project(
+    workspace_slug: str,
+    project_key: str,
+    actor: CurrentUserDep,
+    session: SessionDep,
+) -> ProjectRead:
+    return service.unarchive_project(session, actor, workspace_slug, project_key)
 
 
 @router.get(
