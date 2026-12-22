@@ -154,7 +154,13 @@
     "workspaceUnarchivedToast": "Đã bỏ lưu trữ workspace {{name}}.",
     "projectArchivedToast": "Đã lưu trữ project {{name}}.",
     "projectUnarchivedToast": "Đã bỏ lưu trữ project {{name}}.",
-    "projectUnarchiveWorkspaceArchived": "Workspace đang lưu trữ nên project vẫn chỉ đọc cho tới khi workspace được bỏ lưu trữ."
+    "projectUnarchiveWorkspaceArchived": "Workspace đang lưu trữ nên project vẫn chỉ đọc cho tới khi workspace được bỏ lưu trữ.",
+    "showArchived": "Hiện cả mục đã lưu trữ",
+    "archivedBadge": "Đã lưu trữ",
+    "hiddenProjectsTitle": "Project đã lưu trữ đang bị ẩn",
+    "hiddenProjectsDescription": "Bật Hiện cả mục đã lưu trữ để xem các project đã lưu trữ.",
+    "hiddenWorkspacesTitle": "Workspace đã lưu trữ đang bị ẩn",
+    "hiddenWorkspacesDescription": "Bật Hiện cả mục đã lưu trữ để xem các workspace đã lưu trữ."
   },
   "workspaceNav": {
     "project": "Project",

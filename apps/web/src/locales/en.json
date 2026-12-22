@@ -154,7 +154,13 @@
     "workspaceUnarchivedToast": "Workspace {{name}} unarchived.",
     "projectArchivedToast": "Project {{name}} archived.",
     "projectUnarchivedToast": "Project {{name}} unarchived.",
-    "projectUnarchiveWorkspaceArchived": "The workspace is archived, so this project stays read-only until the workspace is unarchived."
+    "projectUnarchiveWorkspaceArchived": "The workspace is archived, so this project stays read-only until the workspace is unarchived.",
+    "showArchived": "Show archived",
+    "archivedBadge": "Archived",
+    "hiddenProjectsTitle": "Archived projects are hidden",
+    "hiddenProjectsDescription": "Turn on Show archived to see archived projects.",
+    "hiddenWorkspacesTitle": "Archived workspaces are hidden",
+    "hiddenWorkspacesDescription": "Turn on Show archived to see archived workspaces."
   },
   "workspaceNav": {
     "project": "Projects",

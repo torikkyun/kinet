@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -123,7 +123,7 @@ describe("GodWorkspacesPage", () => {
       name: "Existing workspace",
     })
     expect(existingWorkspaceLink.getAttribute("href")).toBe("/w/existing")
-    expect(screen.getByRole("link", { name: "Archived workspace" })).not.toBeNull()
+    expect(screen.queryByRole("link", { name: "Archived workspace" })).toBeNull()
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/v1/workspaces?limit=200&include_archived=true",
       expect.any(Object),
@@ -153,6 +153,72 @@ describe("GodWorkspacesPage", () => {
         "Đà Lạt Operations",
       )
     })
+  })
+
+  it("hides archived workspaces by default and shows them with status badges when toggled", async () => {
+    const items = [
+      workspace("existing", "Existing workspace"),
+      workspace("archived", "Archived workspace", NOW),
+    ]
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ items, next_cursor: null }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    renderPage()
+    await screen.findByRole("link", { name: "Existing workspace" })
+    expect(screen.queryByRole("link", { name: "Archived workspace" })).toBeNull()
+    const toggle = screen.getByRole("switch", { name: i18n.t("archive.showArchived") })
+    expect(toggle.getAttribute("aria-checked")).toBe("false")
+
+    fireEvent.click(toggle)
+
+    const archivedLink = await screen.findByRole("link", { name: "Archived workspace" })
+    expect(archivedLink).not.toBeNull()
+    expect(toggle.getAttribute("aria-checked")).toBe("true")
+    const archivedRow = archivedLink.closest("tr")
+    expect(archivedRow).not.toBeNull()
+    expect(within(archivedRow!).getByText(i18n.t("godWorkspaces.archived"))).not.toBeNull()
+
+    fireEvent.click(screen.getByRole("switch", { name: i18n.t("archive.showArchived") }))
+    await waitFor(() => {
+      expect(screen.queryByRole("link", { name: "Archived workspace" })).toBeNull()
+    })
+  })
+
+  it("explains hidden archived workspaces instead of inviting a first workspace", async () => {
+    const items = [workspace("archived", "Archived workspace", NOW)]
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({ items, next_cursor: null })),
+    )
+
+    renderPage()
+    await screen.findByText(i18n.t("archive.hiddenWorkspacesTitle"))
+    expect(screen.getByText(i18n.t("archive.hiddenWorkspacesDescription"))).not.toBeNull()
+    expect(screen.queryByText(i18n.t("godWorkspaces.emptyTitle"))).toBeNull()
+    expect(
+      screen.getAllByRole("button", { name: i18n.t("godWorkspaces.create") }),
+    ).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole("switch", { name: i18n.t("archive.showArchived") }))
+
+    expect(await screen.findByRole("link", { name: "Archived workspace" })).not.toBeNull()
+    expect(screen.queryByText(i18n.t("archive.hiddenWorkspacesTitle"))).toBeNull()
+  })
+
+  it("invites creating the first workspace when none exist", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({ items: [], next_cursor: null })),
+    )
+
+    renderPage()
+    await screen.findByText(i18n.t("godWorkspaces.emptyTitle"))
+    expect(screen.queryByText(i18n.t("archive.hiddenWorkspacesTitle"))).toBeNull()
+    expect(
+      screen.getAllByRole("button", { name: i18n.t("godWorkspaces.create") }),
+    ).toHaveLength(2)
   })
 
   it("shows SLUG_TAKEN beside the slug field", async () => {
