@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { ArchiveIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
 import {
   Field as SdkField,
   FieldError as SdkFieldError,
@@ -27,8 +28,14 @@ import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
-import { useProject, useUpdateProject } from "@/hooks/use-projects"
+import {
+  useArchiveProject,
+  useProject,
+  useUnarchiveProject,
+  useUpdateProject,
+} from "@/hooks/use-projects"
 
+import { ArchiveCard } from "./components/archive-card"
 import { projectFormValues, projectUpdateFromForm, type ProjectFormValues } from "./project-form"
 import { ProjectMembers } from "./project-members"
 
@@ -43,6 +50,8 @@ export function ProjectSettingsPage({
   const { workspace } = useCurrentWorkspace()
   const projectQuery = useProject(workspaceSlug, projectKey, !!workspace)
   const updateProject = useUpdateProject(workspaceSlug, projectKey)
+  const archiveProject = useArchiveProject(workspaceSlug, projectKey)
+  const unarchiveProject = useUnarchiveProject(workspaceSlug, projectKey)
   const project = projectQuery.data
   const [values, setValues] = useState<ProjectFormValues | null>(() =>
     project ? projectFormValues(project) : null,
@@ -94,6 +103,8 @@ export function ProjectSettingsPage({
   const hasVisibleFieldErrors = invalidFields.some((field) => fieldErrors.has(field))
   const changes = projectUpdateFromForm(project, values)
   const hasChanges = Object.keys(changes).length > 0
+  const canArchive = project.can.archive
+  const archived = Boolean(project.archived_at)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -105,6 +116,35 @@ export function ProjectSettingsPage({
       setValues(projectFormValues(updatedProject))
     } catch {
       // The mutation error stays visible beside the field or in the form.
+    }
+  }
+
+  async function archive() {
+    archiveProject.reset()
+    try {
+      const updatedProject = await archiveProject.mutateAsync()
+      baselineProject.current = updatedProject
+      previousUpdatedAt.current = updatedProject.updated_at
+      setValues(projectFormValues(updatedProject))
+      updateProject.reset()
+      toast.success(t("archive.projectArchivedToast", { name: updatedProject.name }))
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  async function unarchive() {
+    unarchiveProject.reset()
+    try {
+      const updatedProject = await unarchiveProject.mutateAsync()
+      baselineProject.current = updatedProject
+      previousUpdatedAt.current = updatedProject.updated_at
+      setValues(projectFormValues(updatedProject))
+      updateProject.reset()
+      toast.success(t("archive.projectUnarchivedToast", { name: updatedProject.name }))
+    } catch {
+      // The mutation error stays visible in the archive card.
     }
   }
 
@@ -245,6 +285,28 @@ export function ProjectSettingsPage({
         <ProjectMembers
           workspaceSlug={workspaceSlug}
           project={project}
+        />
+      )}
+      {canArchive && (
+        <ArchiveCard
+          title={t("archive.projectCardTitle")}
+          description={t("archive.projectCardDescription")}
+          archived={archived}
+          archivePending={archiveProject.isPending}
+          unarchivePending={unarchiveProject.isPending}
+          archiveError={archiveProject.error}
+          unarchiveError={unarchiveProject.error}
+          onArchive={archive}
+          onUnarchive={unarchive}
+          onOpenArchive={() => archiveProject.reset()}
+          confirmTitle={t("archive.confirmProjectTitle", { name: project.name })}
+          confirmDescription={t("archive.confirmProjectDescription")}
+          hasUnsavedChanges={hasChanges}
+          note={
+            workspace.archived_at
+              ? t("archive.projectUnarchiveWorkspaceArchived")
+              : undefined
+          }
         />
       )}
     </div>
