@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
+import { ArchiveIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import {
   Field as SdkField,
@@ -12,6 +13,7 @@ import { DateInput } from "@/components/date-input"
 import { ErrorAlert } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
 import { PageHeader } from "@/components/page-header"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -108,6 +110,13 @@ export function ProjectSettingsPage({
 
   return (
     <div className="flex flex-col gap-6">
+      {project.archived_at && (
+        <Alert>
+          <ArchiveIcon />
+          <AlertTitle>{t("archive.projectNoticeTitle")}</AlertTitle>
+          <AlertDescription>{t("archive.projectNoticeDescription")}</AlertDescription>
+        </Alert>
+      )}
       <PageHeader
         title={project.name}
         description={t("projectSettings.description", { key: project.key })}

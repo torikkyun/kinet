@@ -119,3 +119,25 @@ describe("ProjectSettingsPage form refresh (L3)", () => {
     }
   })
 })
+
+describe("ProjectSettingsPage archive notice", () => {
+  beforeEach(() => {
+    i18n.changeLanguage("en")
+    changeProject({})
+  })
+
+  it("shows a read-only notice when the project is archived", () => {
+    changeProject({ archived_at: "2026-12-21T03:00:00Z" })
+    renderSettings()
+
+    const alert = screen.getByRole("alert")
+    expect(alert.textContent).toContain(i18n.t("archive.projectNoticeTitle"))
+    expect(alert.textContent).toContain(i18n.t("archive.projectNoticeDescription"))
+  })
+
+  it("shows no project notice for an active project", () => {
+    renderSettings()
+
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+})

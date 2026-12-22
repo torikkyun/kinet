@@ -131,6 +131,12 @@
     "passwordChangedDescription": "Your other sessions have been signed out.",
     "currentPasswordInvalid": "The current password is incorrect."
   },
+  "archive": {
+    "workspaceNoticeTitle": "Workspace archived",
+    "workspaceNoticeDescription": "This workspace is archived. You can only view its data; nothing can be changed.",
+    "projectNoticeTitle": "Project archived",
+    "projectNoticeDescription": "This project is archived. You can only view its data; nothing can be changed."
+  },
   "workspaceNav": {
     "project": "Projects",
     "members": "Members",

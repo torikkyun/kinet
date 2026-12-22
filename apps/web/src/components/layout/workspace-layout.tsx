@@ -1,8 +1,10 @@
 import { Outlet, useParams } from "@tanstack/react-router"
+import { ArchiveIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { ErrorAlert } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useWorkspaces } from "@/hooks/use-workspaces"
@@ -29,5 +31,16 @@ export function WorkspaceLayout() {
   const workspace = workspaces.data.items.find((item) => item.slug === workspaceSlug)
   if (!workspace) return <NotFound />
 
-  return <Outlet />
+  return (
+    <>
+      {workspace.archived_at && (
+        <Alert>
+          <ArchiveIcon />
+          <AlertTitle>{t("archive.workspaceNoticeTitle")}</AlertTitle>
+          <AlertDescription>{t("archive.workspaceNoticeDescription")}</AlertDescription>
+        </Alert>
+      )}
+      <Outlet />
+    </>
+  )
 }

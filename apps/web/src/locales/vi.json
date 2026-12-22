@@ -131,6 +131,12 @@
     "passwordChangedDescription": "Các phiên đăng nhập khác đã bị đăng xuất.",
     "currentPasswordInvalid": "Mật khẩu hiện tại không đúng."
   },
+  "archive": {
+    "workspaceNoticeTitle": "Workspace đã lưu trữ",
+    "workspaceNoticeDescription": "Workspace này đã được lưu trữ. Bạn chỉ có thể xem dữ liệu, không thể thay đổi.",
+    "projectNoticeTitle": "Project đã lưu trữ",
+    "projectNoticeDescription": "Project này đã được lưu trữ. Bạn chỉ có thể xem dữ liệu, không thể thay đổi."
+  },
   "workspaceNav": {
     "project": "Project",
     "members": "Member",
