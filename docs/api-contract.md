@@ -212,6 +212,26 @@ Bộ lọc dùng chung cho `GET .../audit-logs` và `.csv`:
   cursor. Route workspace chỉ trong workspace đó; route godmode nhận thêm `workspace` (bỏ trống là
   mọi workspace).
 
+### Export CSV
+
+`GET .../audit-logs.csv` stream cùng bộ lọc và cùng luật quyền với danh sách, không phân trang.
+
+- Cột, đúng thứ tự: `id, occurred_at, actor_type, actor_id, actor_name, workspace_id,
+  workspace_name, project_id, project_name, action, resource_type, resource_id, resource_name,
+  changes, request_id, ip, user_agent`.
+- `occurred_at` là ISO 8601 UTC; `changes` là JSON (`ensure_ascii=False`); giá trị null là ô rỗng.
+  `actor_name` của `system` là `System`. `resource_name` tra theo id cho `user`, membership,
+  `workspace`, `project`, `role`; `role_grant` tra theo role id (phần trước `:`); còn lại rỗng.
+- UTF-8 có BOM ở đầu file (Excel đọc đúng tiếng Việt), chỉ một BOM. Không có dòng nào thì file vẫn
+  có dòng tiêu đề.
+- Ô bắt đầu bằng `=`, `+`, `-`, `@`, tab, CR hoặc LF được thêm `'` phía trước để Excel không chạy
+  công thức (tên, user agent, request id do người dùng kiểm soát nên áp dụng cho mọi ô).
+- File đọc theo lô 500 dòng (keyset `occurred_at desc, id desc`), mỗi lô một kết nối ngắn: client tải
+  chậm không giữ kết nối. Quyền bị thu hồi giữa chừng thì các lô sau không còn dòng nào. Lỗi ở lô sau
+  (200 đã gửi) làm đứt kết nối: file tải về là file thiếu, không phải file đủ.
+- Header: `Content-Type: text/csv; charset=utf-8`; `Content-Disposition: attachment;
+  filename="audit-<slug>.csv"` (instance: `audit-instance.csv`); `Cache-Control: no-store`.
+
 Quy ước ghi `audit_log.resource_type` / `resource_id` (bản ghi không sửa được, nên mọi lát phải ghi
 cùng một dạng):
 
@@ -292,4 +312,4 @@ tên role sau khi role bị xóa.
 | GET | `/api/v1/workspaces/{workspace_slug}/audit-actors` | WorkspaceMember | Người thực hiện trong phạm vi workspace |
 | GET | `/api/v1/audit-actors` | Godmode | Người thực hiện mọi workspace; lọc `workspace` tùy chọn |
 
-Route chuẩn bị contract trả `501 NOT_IMPLEMENTED` cho tới khi service của lát tương ứng thay thân hàm.
+Route chuẩn bị contract trả `501 NOT_IMPLEMENTED` cho tới khi service của lát tương ứng thay thân hàm. Hiện mọi route đã có service, không còn route nào trả `501`; mã `NOT_IMPLEMENTED` vẫn giữ trong bảng lỗi.

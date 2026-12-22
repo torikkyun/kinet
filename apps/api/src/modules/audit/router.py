@@ -1,3 +1,4 @@
+from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Annotated
 from uuid import UUID
@@ -21,6 +22,17 @@ from src.modules.audit.schemas import (
 router = APIRouter(prefix="/api/v1", tags=["audit"])
 
 _CSV = {"content": {"text/csv": {}}}
+
+
+def _csv_response(body: AsyncIterator[bytes], filename: str) -> StreamingResponse:
+    return StreamingResponse(
+        body,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 def workspace_audit_filters(
@@ -109,9 +121,15 @@ def list_workspace_audit_logs(
     dependencies=[Depends(WorkspaceMember)],
 )
 def export_workspace_audit_logs(
-    workspace_slug: str, filters: WorkspaceFiltersDep
+    workspace_slug: str,
+    filters: WorkspaceFiltersDep,
+    actor: CurrentUserDep,
+    session: SessionDep,
 ) -> StreamingResponse:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+    return _csv_response(
+        service.workspace_audit_csv(session, actor, workspace_slug, filters),
+        f"audit-{workspace_slug}.csv",
+    )
 
 
 @router.get("/audit-logs", response_model=AuditLogList, dependencies=[Depends(Godmode)])
@@ -130,8 +148,14 @@ def list_instance_audit_logs(
     responses={200: _CSV},
     dependencies=[Depends(Godmode)],
 )
-def export_instance_audit_logs(filters: InstanceFiltersDep) -> StreamingResponse:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def export_instance_audit_logs(
+    filters: InstanceFiltersDep,
+    actor: CurrentUserDep,
+    session: SessionDep,
+) -> StreamingResponse:
+    return _csv_response(
+        service.instance_audit_csv(session, actor, filters), "audit-instance.csv"
+    )
 
 
 @router.get(
