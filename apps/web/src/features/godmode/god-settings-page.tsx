@@ -40,6 +40,7 @@ export function GodSettingsPage() {
   const settings = useInstanceSettings()
   const updateSettings = useUpdateInstanceSettings()
   const [timezone, setTimezone] = useState("")
+  const [knownTimezones, setKnownTimezones] = useState<string[]>([])
   const baseline = useRef<string | undefined>(undefined)
   const inFlight = useRef(false)
   const savedTimezone = settings.data?.timezone
@@ -52,14 +53,22 @@ export function GodSettingsPage() {
     baseline.current = savedTimezone
   }, [savedTimezone, timezone])
 
+  useEffect(() => {
+    if (savedTimezone === undefined) return
+    setKnownTimezones((current) =>
+      current.includes(savedTimezone) ? current : [...current, savedTimezone],
+    )
+  }, [savedTimezone])
+
   // The API validates with zoneinfo, whose list can differ from the browser's.
   const timezoneOptions = useMemo(() => {
     const zones = Intl.supportedValuesOf("timeZone")
-    if (savedTimezone && !zones.includes(savedTimezone)) {
-      return [savedTimezone, ...zones]
+    const missing = knownTimezones.filter((zone) => !zones.includes(zone))
+    if (missing.length > 0) {
+      return [...missing, ...zones]
     }
     return zones
-  }, [savedTimezone])
+  }, [knownTimezones])
 
   if (!settings.data) {
     if (settings.isError) {
