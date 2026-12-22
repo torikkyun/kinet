@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -483,6 +484,33 @@ describe("EmailTemplatesSection", () => {
 
     fireEvent.change(subject, { target: { value: "New subject" } })
     expect(save.disabled).toBe(false)
+  })
+
+  it("follows the UI language for the default template locale until the user picks one", async () => {
+    await i18n.changeLanguage("vi")
+    installFetch()
+
+    renderSection()
+    const subject = await waitForForm()
+    expect(subject.value).toBe("Mời bạn tham gia {{workspace_name}}")
+
+    await act(async () => {
+      await i18n.changeLanguage("en")
+    })
+    await waitFor(() => {
+      expect(
+        (screen.getByLabelText(
+          i18n.t("godEmail.templates.subject"),
+        ) as HTMLInputElement).value,
+      ).toBe("You are invited to {{workspace_name}}")
+    })
+
+    await chooseOption(localeSelect(), i18n.t("language.vi"))
+    expect(
+      (screen.getByLabelText(
+        i18n.t("godEmail.templates.subject"),
+      ) as HTMLInputElement).value,
+    ).toBe("Mời bạn tham gia {{workspace_name}}")
   })
 
   it("inserts variables at the cursor in both subject and body and moves the caret after them", async () => {

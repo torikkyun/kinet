@@ -122,9 +122,12 @@ export function EmailTemplatesSection() {
   const saveTemplate = useUpdateEmailTemplate()
   const previewTemplate = usePreviewEmailTemplate()
   const [templateKey, setTemplateKey] = useState<EmailTemplateKey>("invite")
-  const [templateLocale, setTemplateLocale] = useState<EmailTemplateLocale>(() =>
-    i18n.language === "en" ? "en" : "vi",
+  const [localeChoice, setLocaleChoice] = useState<EmailTemplateLocale | null>(
+    null,
   )
+  // Follow the UI language until the admin picks a template locale explicitly.
+  const templateLocale: EmailTemplateLocale =
+    localeChoice ?? (i18n.language === "en" ? "en" : "vi")
   const [draft, setDraft] = useState<TemplateDraft | null>(null)
   const [discardIntent, setDiscardIntent] = useState<DiscardIntent | null>(null)
   const [pendingCaret, setPendingCaret] = useState<{
@@ -246,7 +249,7 @@ export function EmailTemplatesSection() {
     nextLocale: EmailTemplateLocale,
   ) {
     setTemplateKey(nextKey)
-    setTemplateLocale(nextLocale)
+    setLocaleChoice(nextLocale)
     setDraft(null)
     saveTemplate.reset()
     previewTemplate.reset()
@@ -281,7 +284,7 @@ export function EmailTemplatesSection() {
     setDiscardIntent(null)
     if (intent?.type === "select") {
       setTemplateKey(intent.templateKey)
-      setTemplateLocale(intent.templateLocale)
+      setLocaleChoice(intent.templateLocale)
     } else if (blocker.status === "blocked") {
       blocker.proceed?.()
     }
