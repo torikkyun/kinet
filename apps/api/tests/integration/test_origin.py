@@ -25,6 +25,9 @@ def test_write_without_origin_is_forbidden():
     # The rejection still passes through RequestContext.
     assert response.headers["X-Request-Id"]
     assert response.headers["X-Request-Id"] == response.json()["error"]["request_id"]
+    assert response.headers.get_list("X-Request-Id") == [
+        response.json()["error"]["request_id"]
+    ]
 
 
 def test_write_with_a_foreign_origin_is_forbidden():

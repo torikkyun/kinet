@@ -1,14 +1,23 @@
 import base64
 import binascii
+import codecs
+import contextlib
+import csv
+import functools
+import io
+import json
+from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Any, Mapping, Protocol
 from uuid import UUID
 
+import anyio
 from sqlalchemy import and_, case, cast, false, func, or_, select, tuple_
 from sqlalchemy.orm import Session
 from sqlalchemy.types import String
 
 from src.core.context import get_request_context
+from src.core.db import SessionLocal, limit_connections
 from src.core.errors import AppError, ErrorCode
 from src.core.pagination import CursorParams
 from src.core.security import is_sensitive_field, strip_sensitive
@@ -516,3 +525,235 @@ def list_instance_audit_actors(
     workspace_slug: str | None,
 ) -> AuditActorList:
     return _list_actors(session, actor, pagination, None, workspace_slug)
+
+
+# Rows per query while streaming an export. Tests lower it to exercise the
+# multi-batch path, so it stays a module constant rather than a literal.
+CSV_BATCH_SIZE = 500
+
+CSV_COLUMNS = (
+    "id",
+    "occurred_at",
+    "actor_type",
+    "actor_id",
+    "actor_name",
+    "workspace_id",
+    "workspace_name",
+    "project_id",
+    "project_name",
+    "action",
+    "resource_type",
+    "resource_id",
+    "resource_name",
+    "changes",
+    "request_id",
+    "ip",
+    "user_agent",
+)
+
+# A cell starting with one of these would run as a formula in Excel/LibreOffice.
+_FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r", "\n")
+
+_connection_slot = contextlib.asynccontextmanager(limit_connections)
+
+
+def _csv_cell(value: Any) -> str:
+    """One cell: blank for null, and `'` before anything Excel would execute.
+
+    Names, user agents and request ids come from callers, so the guard lives
+    here and applies to every column.
+    """
+    if value is None:
+        text = ""
+    elif isinstance(value, str):
+        text = value
+    elif isinstance(value, datetime):
+        text = value.isoformat()
+    elif isinstance(value, dict | list):
+        text = json.dumps(value, ensure_ascii=False)
+    else:
+        text = str(value)
+    if text.startswith(_FORMULA_STARTS):
+        return "'" + text
+    return text
+
+
+def _name_of(names: dict[str, str], identifier: Any) -> str | None:
+    return names.get(str(identifier)) if identifier is not None else None
+
+
+def _resource_name(row: AuditLog, names: dict[str, str]) -> str | None:
+    if row.resource_id is None:
+        return None
+    if row.resource_type == "role_grant":
+        return names.get(row.resource_id.split(":", 1)[0])
+    if row.resource_type in (
+        "user",
+        "workspace_membership",
+        "project_membership",
+        "workspace",
+        "project",
+        "role",
+    ):
+        return names.get(row.resource_id)
+    return None
+
+
+def _csv_row(row: AuditLog, names: dict[str, str]) -> list[str]:
+    actor_name = (
+        "System" if row.actor_type == "system" else _name_of(names, row.actor_id)
+    )
+    return [
+        _csv_cell(row.id),
+        _csv_cell(row.occurred_at),
+        _csv_cell(row.actor_type),
+        _csv_cell(row.actor_id),
+        _csv_cell(actor_name),
+        _csv_cell(row.workspace_id),
+        _csv_cell(_name_of(names, row.workspace_id)),
+        _csv_cell(row.project_id),
+        _csv_cell(_name_of(names, row.project_id)),
+        _csv_cell(row.action),
+        _csv_cell(row.resource_type),
+        _csv_cell(row.resource_id),
+        _csv_cell(_resource_name(row, names)),
+        _csv_cell(row.changes),
+        _csv_cell(row.request_id),
+        _csv_cell(row.ip),
+        _csv_cell(row.user_agent),
+    ]
+
+
+def _csv_document(header: bool, rows: list[list[str]]) -> bytes:
+    # Excel needs the BOM to read UTF-8; only the first chunk carries it.
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    if header:
+        writer.writerow(CSV_COLUMNS)
+    writer.writerows(rows)
+    text = buffer.getvalue()
+    return codecs.BOM_UTF8 + text.encode() if header else text.encode()
+
+
+def _csv_rows(
+    session: Session,
+    actor: Actor,
+    filters: AuditFilters,
+    workspace_id: UUID | None,
+    after: tuple[datetime, UUID] | None,
+) -> tuple[list[AuditLog], dict[str, str], bool]:
+    """One keyset page; `_filtered_logs` runs again so a revoked grant drops out."""
+    statement = select(AuditLog).where(*_filtered_logs(actor, filters, workspace_id))
+    if after is not None:
+        statement = statement.where(
+            tuple_(AuditLog.occurred_at, AuditLog.id) < tuple_(*after)
+        )
+    fetched = list(
+        session.scalars(
+            statement.order_by(AuditLog.occurred_at.desc(), AuditLog.id.desc()).limit(
+                CSV_BATCH_SIZE + 1
+            )
+        )
+    )
+    page = fetched[:CSV_BATCH_SIZE]
+    return page, _names(session, page) if page else {}, len(fetched) > CSV_BATCH_SIZE
+
+
+def _csv_page(
+    session: Session,
+    actor: Actor,
+    filters: AuditFilters,
+    workspace_id: UUID | None,
+    after: tuple[datetime, UUID] | None,
+    *,
+    header: bool,
+) -> tuple[bytes, tuple[datetime, UUID] | None]:
+    page, names, has_more = _csv_rows(session, actor, filters, workspace_id, after)
+    body = _csv_document(header, [_csv_row(row, names) for row in page])
+    cursor = (page[-1].occurred_at, page[-1].id) if has_more else None
+    return body, cursor
+
+
+def _csv_page_in_new_session(
+    actor: Actor,
+    filters: AuditFilters,
+    workspace_id: UUID | None,
+    after: tuple[datetime, UUID],
+) -> tuple[bytes, tuple[datetime, UUID] | None]:
+    """Read one later CSV page after rechecking the caller in a fresh session.
+
+    A missing or non-active user, or a godmode change since the request began,
+    raises so a 200 stream is cut off rather than looking complete. The session
+    token is intentionally not rechecked: logout does not stop a running export.
+    """
+    with SessionLocal() as session:
+        user = session.get(AppUser, actor.id)
+        if (
+            user is None
+            or user.status != "active"
+            or user.is_godmode != actor.is_godmode
+        ):
+            raise RuntimeError("CSV caller access changed during the export")
+        return _csv_page(session, actor, filters, workspace_id, after, header=False)
+
+
+async def _csv_later_pages(
+    actor: Actor,
+    filters: AuditFilters,
+    workspace_id: UUID | None,
+    after: tuple[datetime, UUID] | None,
+) -> AsyncIterator[bytes]:
+    while after is not None:
+        # A slot is held for the read only: a slow client between batches keeps
+        # neither a connection nor a pool slot (the pool has 15).
+        async with _connection_slot():
+            body, after = await anyio.to_thread.run_sync(
+                functools.partial(
+                    _csv_page_in_new_session, actor, filters, workspace_id, after
+                )
+            )
+        if body:
+            yield body
+
+
+def _csv_stream(
+    first: bytes,
+    actor: Actor,
+    filters: AuditFilters,
+    workspace_id: UUID | None,
+    after: tuple[datetime, UUID] | None,
+) -> AsyncIterator[bytes]:
+    async def body() -> AsyncIterator[bytes]:
+        yield first
+        async for chunk in _csv_later_pages(actor, filters, workspace_id, after):
+            yield chunk
+
+    return body()
+
+
+def _start_csv(
+    session: Session,
+    actor: Actor,
+    filters: AuditFilters,
+    workspace_id: UUID | None,
+) -> AsyncIterator[bytes]:
+    # The first page uses the request session so a 404 or a database error is
+    # still a JSON response with the right status.
+    first, after = _csv_page(session, actor, filters, workspace_id, None, header=True)
+    return _csv_stream(first, actor, filters, workspace_id, after)
+
+
+def workspace_audit_csv(
+    session: Session,
+    actor: Actor,
+    workspace_slug: str,
+    filters: AuditFilters,
+) -> AsyncIterator[bytes]:
+    workspace = _visible_workspace(session, actor, workspace_slug)
+    return _start_csv(session, actor, filters, workspace.id)
+
+
+def instance_audit_csv(
+    session: Session, actor: Actor, filters: AuditFilters
+) -> AsyncIterator[bytes]:
+    return _start_csv(session, actor, filters, None)

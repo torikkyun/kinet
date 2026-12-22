@@ -27,10 +27,6 @@ _EXCLUDED_ROUTES = {
         "GET",
         "/api/v1/workspaces/{workspace_slug}/assignable-roles",
     ): "WorkspaceMember is the route contract; callers without member grants receive an empty assignable-role list.",
-    (
-        "GET",
-        "/api/v1/workspaces/{workspace_slug}/audit-logs.csv",
-    ): "CSV is explicitly deferred and remains a membership-gated 501 stub in slice 6.",
 }
 
 
@@ -240,10 +236,7 @@ def test_all_workspace_project_user_and_role_routes_hide_unreadable_resources(
             client.cookies.set("kinet_session", token)
             actual = _call(client, route, method, real_values, world["role"].id)
             if excluded_route and principal_name != "outsider":
-                if route.path.endswith("/audit-logs.csv"):
-                    assert actual.status_code == 501
-                    assert actual.json()["error"]["code"] == "NOT_IMPLEMENTED"
-                elif route.path.endswith("/projects"):
+                if route.path.endswith("/projects"):
                     item_keys = {item["key"] for item in actual.json()["items"]}
                     expected_keys = (
                         set()

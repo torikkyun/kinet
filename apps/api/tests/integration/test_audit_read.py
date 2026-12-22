@@ -607,15 +607,3 @@ def test_workspace_audit_without_any_visible_scope_is_404_even_when_empty(
     assert foreign.status_code == missing.status_code == 404
     assert foreign.json()["error"]["code"] == missing.json()["error"]["code"]
     assert foreign.json()["error"]["params"] == missing.json()["error"]["params"]
-
-
-def test_csv_routes_remain_unimplemented(client, db_session):
-    _, workspace, _ = _world(client, db_session)
-
-    instance = client.get("/api/v1/audit-logs.csv")
-    workspace_response = client.get(
-        f"/api/v1/workspaces/{workspace['slug']}/audit-logs.csv"
-    )
-    assert instance.status_code == workspace_response.status_code == 501
-    assert instance.json()["error"]["code"] == "NOT_IMPLEMENTED"
-    assert workspace_response.json()["error"]["code"] == "NOT_IMPLEMENTED"

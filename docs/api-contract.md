@@ -138,6 +138,24 @@ Audit cấp workspace chỉ yêu cầu `audit_log:read` trên role workspace.
 - Danh sách member, project member, role, audit, audit actor, user, template... theo quy ước cursor ở
   trên.
 
+## Archive
+
+Archive áp dụng cho workspace (godmode) và project (`project:delete`); unarchive cùng quyền với
+archive. Archive đặt `archived_at`/`updated_at`, unarchive xóa `archived_at` và đặt `updated_at`;
+mỗi thao tác đổi ghi đúng một audit `archive` hoặc `unarchive` với `changes.archived_at` dạng ISO.
+
+| Tình huống | Kết quả |
+| --- | --- |
+| Archive workspace đang hoạt động | `200`, đặt `archived_at`/`updated_at`; một audit `archive` |
+| Archive workspace đã archive | `409 ARCHIVED`, không ghi gì |
+| Archive project đã archive, hoặc workspace của nó đã archive | `409 ARCHIVED`, không ghi gì |
+| Unarchive workspace hoặc project đang archive | `200`, `archived_at = null`, đặt `updated_at`; một audit `unarchive` |
+| Unarchive thứ không archive | `200`, trạng thái hiện tại, không audit, không đổi `updated_at` |
+| Unarchive project trong workspace đã archive | `200`; `can.update` của project vẫn `false` |
+
+Archive workspace không đổi `archived_at` của các project bên trong. Archived là chỉ đọc: mọi
+mutation bên trong trả `409 ARCHIVED`, trừ unarchive và thu hồi membership.
+
 ## Role và grant
 
 - `field_groups: []` nghĩa là **mọi nhóm field**. Gửi đủ 6 nhóm (`content`, `state`, `schedule`,
@@ -193,6 +211,28 @@ Bộ lọc dùng chung cho `GET .../audit-logs` và `.csv`:
   người đã bị thu hồi và `system`: `actor_type`, `actor_id` (null với `system`), `name`; phân trang
   cursor. Route workspace chỉ trong workspace đó; route godmode nhận thêm `workspace` (bỏ trống là
   mọi workspace).
+
+### Export CSV
+
+`GET .../audit-logs.csv` stream cùng bộ lọc và cùng luật quyền với danh sách, không phân trang.
+
+- Cột, đúng thứ tự: `id, occurred_at, actor_type, actor_id, actor_name, workspace_id,
+  workspace_name, project_id, project_name, action, resource_type, resource_id, resource_name,
+  changes, request_id, ip, user_agent`.
+- `occurred_at` là ISO 8601 UTC; `changes` là JSON (`ensure_ascii=False`); giá trị null là ô rỗng.
+  `actor_name` của `system` là `System`. `resource_name` tra theo id cho `user`, membership,
+  `workspace`, `project`, `role`; `role_grant` tra theo role id (phần trước `:`); còn lại rỗng.
+- UTF-8 có BOM ở đầu file (Excel đọc đúng tiếng Việt), chỉ một BOM. Không có dòng nào thì file vẫn
+  có dòng tiêu đề.
+- Ô bắt đầu bằng `=`, `+`, `-`, `@`, tab, CR hoặc LF được thêm `'` phía trước để Excel không chạy
+  công thức (tên, user agent, request id do người dùng kiểm soát nên áp dụng cho mọi ô).
+- File đọc theo lô 500 dòng (keyset `occurred_at desc, id desc`), mỗi lô một kết nối ngắn: client tải
+  chậm không giữ kết nối. Mỗi lô kiểm lại người gọi: user bị vô hiệu hóa/xóa hoặc `is_godmode` thay
+  đổi giữa chừng thì lô sau raise và kết nối bị đứt; đăng xuất không cắt lần tải đang chạy (token
+  session không kiểm lại). Role/grant bị thu hồi giữa chừng thì các lô sau không còn dòng nào. Lỗi ở
+  lô sau (200 đã gửi) làm đứt kết nối: file tải về là file thiếu, không phải file đủ.
+- Header: `Content-Type: text/csv; charset=utf-8`; `Content-Disposition: attachment;
+  filename="audit-<slug>.csv"` (instance: `audit-instance.csv`); `Cache-Control: no-store`.
 
 Quy ước ghi `audit_log.resource_type` / `resource_id` (bản ghi không sửa được, nên mọi lát phải ghi
 cùng một dạng):
@@ -274,4 +314,4 @@ tên role sau khi role bị xóa.
 | GET | `/api/v1/workspaces/{workspace_slug}/audit-actors` | WorkspaceMember | Người thực hiện trong phạm vi workspace |
 | GET | `/api/v1/audit-actors` | Godmode | Người thực hiện mọi workspace; lọc `workspace` tùy chọn |
 
-Route chuẩn bị contract trả `501 NOT_IMPLEMENTED` cho tới khi service của lát tương ứng thay thân hàm.
+Route chuẩn bị contract trả `501 NOT_IMPLEMENTED` cho tới khi service của lát tương ứng thay thân hàm. Hiện mọi route đã có service, không còn route nào trả `501`; mã `NOT_IMPLEMENTED` vẫn giữ trong bảng lỗi.

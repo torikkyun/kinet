@@ -41,7 +41,7 @@ def test_can_stub_denies_without_a_session_first(client):
     assert response.json()["error"]["code"] == "UNAUTHENTICATED"
 
 
-def test_csv_stub_is_reachable(client):
+def test_csv_export_requires_a_session(client):
     response = client.get("/api/v1/workspaces/acme/audit-logs.csv")
 
     assert response.status_code == 401

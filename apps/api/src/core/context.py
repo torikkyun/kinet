@@ -3,9 +3,8 @@ from contextvars import ContextVar, Token
 from dataclasses import dataclass
 from uuid import UUID, uuid7
 
-from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
-from starlette.types import ASGIApp
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 REQUEST_ID_HEADER = "X-Request-Id"
 SUPPORTED_LOCALES = ("vi", "en")
@@ -93,13 +92,22 @@ def _locale_from_request(request: Request) -> str:
     return DEFAULT_LOCALE
 
 
-class RequestContextMiddleware(BaseHTTPMiddleware):
-    """Build a RequestContext per request and echo/normalize X-Request-Id."""
+class RequestContextMiddleware:
+    """Build a RequestContext per request and echo/normalize X-Request-Id.
+
+    Raw ASGI rather than BaseHTTPMiddleware: the latter turns an app error
+    after a 200 into a normal end-of-stream, making a truncated CSV look full.
+    """
 
     def __init__(self, app: ASGIApp) -> None:
-        super().__init__(app)
+        self.app = app
 
-    async def dispatch(self, request: Request, call_next):
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        request = Request(scope)
         request_id = (
             clean_request_id(request.headers.get(REQUEST_ID_HEADER)) or new_request_id()
         )
@@ -113,10 +121,25 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         # The state copy survives for exception handlers; the contextvar copy is
         # what service code reads while the request is being handled.
         request.state.request_id = request_id
+
+        header_name = REQUEST_ID_HEADER.lower().encode("latin-1")
+        header_value = request_id.encode("latin-1")
+
+        async def send_with_request_id(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                message = {
+                    **message,
+                    "headers": [
+                        (name, value)
+                        for name, value in message.get("headers", [])
+                        if name.lower() != header_name
+                    ]
+                    + [(header_name, header_value)],
+                }
+            await send(message)
+
         token = set_request_context(context)
         try:
-            response = await call_next(request)
+            await self.app(scope, receive, send_with_request_id)
         finally:
             reset_request_context(token)
-        response.headers[REQUEST_ID_HEADER] = request_id
-        return response
