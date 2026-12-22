@@ -1,14 +1,21 @@
 import asyncio
 import codecs
+import contextlib
 import csv
 import io
 import json
+import socket
+import threading
+import time
 from datetime import UTC, datetime, timedelta
+from urllib.parse import urlencode
 from uuid import UUID
 
 import pytest
+import uvicorn
 
 from src.core.db import SessionLocal, engine
+from src.main import create_app
 from src.modules.access.deps import CurrentUser
 from src.modules.audit import service as audit_service
 from src.modules.audit.models import AuditLog
@@ -28,6 +35,64 @@ from tests.integration.test_audit_read import (
 # After every row the API writes while setting up a test, so a filter starting
 # here selects only the rows the test plants.
 FUTURE = datetime(2030, 1, 1, tzinfo=UTC)
+
+
+@contextlib.contextmanager
+def _serving_on_a_free_port():
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.bind(("127.0.0.1", 0))
+    sock.listen(16)
+    port = sock.getsockname()[1]
+    server = uvicorn.Server(
+        uvicorn.Config(
+            create_app(),
+            host="127.0.0.1",
+            port=port,
+            log_level="critical",
+            access_log=False,
+            lifespan="off",
+        )
+    )
+    thread = threading.Thread(
+        target=server.run, kwargs={"sockets": [sock]}, daemon=True
+    )
+    thread.start()
+    try:
+        deadline = time.monotonic() + 10
+        while not server.started:
+            if not thread.is_alive():
+                raise RuntimeError("uvicorn stopped before accepting connections")
+            if time.monotonic() >= deadline:
+                raise TimeoutError("uvicorn did not start within 10 seconds")
+            time.sleep(0.02)
+        yield port
+    finally:
+        server.should_exit = True
+        thread.join(timeout=10)
+        if thread.is_alive():
+            server.force_exit = True
+            thread.join(timeout=5)
+        sock.close()
+
+
+def _raw_get(port: int, path: str, token: str) -> bytes:
+    request = (
+        f"GET {path} HTTP/1.1\r\n"
+        f"Host: 127.0.0.1:{port}\r\n"
+        f"Cookie: kinet_session={token}\r\n"
+        "Connection: close\r\n"
+        "\r\n"
+    ).encode("ascii")
+    received = bytearray()
+    with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+        connection.settimeout(10)
+        connection.sendall(request)
+        while True:
+            chunk = connection.recv(65536)
+            if not chunk:
+                break
+            received.extend(chunk)
+    return bytes(received)
 
 
 def _append(
@@ -290,6 +355,63 @@ def test_a_later_batch_error_breaks_the_response(client, db_session, monkeypatch
     monkeypatch.setattr(audit_service, "_csv_page_in_new_session", fail)
     with pytest.raises(RuntimeError):
         client.get(f"/api/v1/workspaces/{workspace['slug']}/audit-logs.csv")
+
+
+def test_a_complete_csv_export_ends_with_the_chunk_terminator(
+    client, db_session, monkeypatch
+):
+    monkeypatch.setattr(audit_service, "CSV_BATCH_SIZE", 1)
+    god, workspace, _ = _world(client, db_session)
+    for index in range(3):
+        _audit(
+            db_session,
+            actor_id=god.id,
+            workspace_id=workspace["id"],
+            request_id=f"wire-ok-{index}",
+            occurred_at=FUTURE + timedelta(seconds=index),
+        )
+    token = _session_for(db_session, god)
+    query = urlencode({"occurred_from": FUTURE.isoformat()})
+    path = f"/api/v1/workspaces/{workspace['slug']}/audit-logs.csv?{query}"
+
+    with _serving_on_a_free_port() as port:
+        raw = _raw_get(port, path, token)
+
+    assert raw.startswith(b"HTTP/1.1 200")
+    assert b"transfer-encoding: chunked" in raw.lower()
+    for index in range(3):
+        assert f"wire-ok-{index}".encode() in raw
+    assert raw.endswith(b"0\r\n\r\n")
+
+
+def test_a_later_batch_error_breaks_the_real_http_connection(
+    client, db_session, monkeypatch
+):
+    monkeypatch.setattr(audit_service, "CSV_BATCH_SIZE", 1)
+    god, workspace, _ = _world(client, db_session)
+    for index in range(3):
+        _audit(
+            db_session,
+            actor_id=god.id,
+            workspace_id=workspace["id"],
+            request_id=f"wire-fail-{index}",
+            occurred_at=FUTURE + timedelta(seconds=index),
+        )
+    token = _session_for(db_session, god)
+    query = urlencode({"occurred_from": FUTURE.isoformat()})
+    path = f"/api/v1/workspaces/{workspace['slug']}/audit-logs.csv?{query}"
+
+    def fail(*_args):
+        raise RuntimeError("later batch failed")
+
+    monkeypatch.setattr(audit_service, "_csv_page_in_new_session", fail)
+    with _serving_on_a_free_port() as port:
+        raw = _raw_get(port, path, token)
+
+    assert raw.startswith(b"HTTP/1.1 200")
+    assert b"transfer-encoding: chunked" in raw.lower()
+    assert b"wire-fail-2" in raw
+    assert not raw.endswith(b"0\r\n\r\n")
 
 
 def test_streaming_holds_no_connection_between_batches(client, db_session, monkeypatch):

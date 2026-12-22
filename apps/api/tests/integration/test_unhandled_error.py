@@ -30,6 +30,7 @@ def test_unhandled_500_keeps_cors_headers_and_request_id_in_log(caplog):
             "http://localhost:3101"
         )
         request_id = response.headers["X-Request-Id"]
+        assert response.headers.get_list("X-Request-Id") == [request_id]
         assert response.json()["error"]["request_id"] == request_id
         assert response.json()["error"]["code"] == "INTERNAL_ERROR"
         assert "secret internal detail" not in response.text
