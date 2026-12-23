@@ -172,7 +172,7 @@
   "workspaceSettings": {
     "title": "Workspace settings",
     "description": "Update the workspace name. The slug cannot be changed.",
-    "readOnlyDescription": "You can only view these settings.",
+    "readOnlyDescription": "You can't edit these details.",
     "general": "General",
     "generalDescription": "The workspace name can change after creation.",
     "name": "Workspace name",
@@ -468,7 +468,7 @@
   "projectSettings": {
     "title": "Project settings",
     "description": "Project key: {{key}}",
-    "readOnlyDescription": "Project key: {{key}}. You can only view these settings.",
+    "readOnlyDescription": "Project key: {{key}}. You can't edit these details.",
     "general": "General",
     "generalDescription": "The project key cannot be changed after creation.",
     "descriptionLabel": "Description",

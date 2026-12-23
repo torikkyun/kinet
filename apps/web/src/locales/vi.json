@@ -172,7 +172,7 @@
   "workspaceSettings": {
     "title": "Cài đặt workspace",
     "description": "Cập nhật tên workspace. Slug không thể thay đổi.",
-    "readOnlyDescription": "Bạn chỉ xem được cài đặt này.",
+    "readOnlyDescription": "Bạn không sửa được thông tin này.",
     "general": "Thông tin chung",
     "generalDescription": "Tên workspace có thể thay đổi sau khi tạo.",
     "name": "Tên workspace",
@@ -468,7 +468,7 @@
   "projectSettings": {
     "title": "Cài đặt project",
     "description": "Key project: {{key}}",
-    "readOnlyDescription": "Key project: {{key}}. Bạn chỉ xem được cài đặt này.",
+    "readOnlyDescription": "Key project: {{key}}. Bạn không sửa được thông tin này.",
     "general": "Thông tin chung",
     "generalDescription": "Không thể đổi key project sau khi tạo.",
     "descriptionLabel": "Mô tả",
