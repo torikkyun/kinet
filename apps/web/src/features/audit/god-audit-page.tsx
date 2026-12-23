@@ -154,6 +154,7 @@ export function GodAuditPage() {
       scopeKey={`godmode:${search.scope ?? "all"}`}
       description={t("audit.godDescription")}
       projects={projects}
+      projectsLoading={Boolean(workspaceSlug) && projectsQuery.isLoading}
       workspaces={workspaces}
       source={source}
       search={search}

@@ -268,6 +268,10 @@ describe("AuditLogView filtering", () => {
       const dialog = await screen.findByRole("dialog")
       const diffValue = await within(dialog).findByText(longValue)
       expect(diffValue.className).toContain("line-clamp-4")
+      expect(diffValue.parentElement?.className).toContain("flex-col")
+      expect(within(dialog).getByRole("button", { name: "Show more" }).parentElement).toBe(
+        diffValue.parentElement,
+      )
       fireEvent.click(within(dialog).getByRole("button", { name: "Show more" }))
       expect(diffValue.className).not.toContain("line-clamp-4")
 
@@ -281,6 +285,138 @@ describe("AuditLogView filtering", () => {
         Reflect.deleteProperty(navigator, "clipboard")
       }
     }
+  })
+
+  it("formats ISO timestamp fields ending in _at and keeps other values as text", async () => {
+    const source: AuditDataSource = {
+      listLogs: async () => ({
+        items: [{
+          ...record,
+          request_id: "timestamp-request",
+          resource_type: "workspace",
+          action: "update",
+          changes: {
+            archived_at: { before: null, after: "2026-12-21T03:00:00Z" },
+            expires_at: { before: null, after: "not a date" },
+            name: { before: "Acme", after: "2026-12-21T03:00:00Z" },
+          },
+        }],
+        names: {},
+        next_cursor: null,
+      }),
+      listActors: async () => [],
+      exportLogs: async () => new Blob(),
+    }
+    const formatted = new Intl.DateTimeFormat(i18n.language, {
+      dateStyle: "medium",
+      timeStyle: "medium",
+    }).format(new Date("2026-12-21T03:00:00Z"))
+
+    render(<AuditHarness source={source} />, { wrapper: createWrapper })
+    fireEvent.click((await screen.findAllByRole("button", { name: /View details/ }))[0])
+
+    const dialog = await screen.findByRole("dialog")
+    expect(await within(dialog).findByText(formatted)).not.toBeNull()
+    expect(within(dialog).getByText("not a date")).not.toBeNull()
+    expect(within(dialog).getByText("2026-12-21T03:00:00Z")).not.toBeNull()
+  })
+
+  it("keeps each separator dot inside the mobile item before it", async () => {
+    const source: AuditDataSource = {
+      listLogs: async () => ({ items: [record], names: {}, next_cursor: null }),
+      listActors: async () => [],
+      exportLogs: async () => new Blob(),
+    }
+
+    render(<AuditHarness source={source} />, { wrapper: createWrapper })
+    const row = (await waitFor(() => {
+      const found = document.querySelector("li[data-audit-row]")
+      if (!found) throw new Error("no audit row yet")
+      return found
+    })) as HTMLElement
+    const dots = [...row.querySelectorAll("span[aria-hidden]")].filter(
+      (dot) => dot.textContent === "·",
+    )
+
+    expect(dots).toHaveLength(2)
+    for (const dot of dots) {
+      expect(dot.parentElement?.className).not.toContain("flex-wrap")
+    }
+  })
+
+  it("shows the project filter while a workspace's projects load and keeps it disabled", async () => {
+    const source: AuditDataSource = {
+      listLogs: async () => ({ items: [], names: {}, next_cursor: null }),
+      listActors: async () => [],
+      exportLogs: async () => new Blob(),
+    }
+    const { container } = render(
+      <AuditLogView
+        scopeKey="godmode:workspace:acme"
+        description=""
+        projects={[]}
+        projectsLoading
+        source={source}
+        search={{ scope: "workspace:acme" }}
+        updateSearch={() => {}}
+        clearFilters={() => {}}
+        scopeFilter={<div>Scope filter</div>}
+        exportScope="acme"
+      />,
+      { wrapper: createWrapper },
+    )
+
+    const project = await screen.findByRole("combobox", { name: "Project" })
+    expect(project.hasAttribute("disabled")).toBe(true)
+    expect(container.querySelector('[class*="xl:grid-cols-6"]')).not.toBeNull()
+  })
+
+  it("keeps the project filter disabled but visible when a workspace has no projects", async () => {
+    const source: AuditDataSource = {
+      listLogs: async () => ({ items: [], names: {}, next_cursor: null }),
+      listActors: async () => [],
+      exportLogs: async () => new Blob(),
+    }
+    render(
+      <AuditLogView
+        scopeKey="godmode:workspace:acme"
+        description=""
+        projects={[]}
+        source={source}
+        search={{ scope: "workspace:acme" }}
+        updateSearch={() => {}}
+        clearFilters={() => {}}
+        scopeFilter={<div>Scope filter</div>}
+        exportScope="acme"
+      />,
+      { wrapper: createWrapper },
+    )
+
+    expect((await screen.findByRole("combobox", { name: "Project" })).hasAttribute("disabled")).toBe(true)
+  })
+
+  it("hides the project filter for the all and instance scopes", () => {
+    const source: AuditDataSource = {
+      listLogs: async () => ({ items: [], names: {}, next_cursor: null }),
+      listActors: async () => [],
+      exportLogs: async () => new Blob(),
+    }
+    render(
+      <AuditLogView
+        scopeKey="godmode:all"
+        description=""
+        projects={[{ id: "p1", key: "WEB", name: "Web" }]}
+        source={source}
+        search={{}}
+        updateSearch={() => {}}
+        clearFilters={() => {}}
+        scopeFilter={<div>Scope filter</div>}
+        exportScope="instance"
+      />,
+      { wrapper: createWrapper },
+    )
+
+    expect(screen.queryByRole("combobox", { name: "Project" })).toBeNull()
   })
 
   it("shows an end-of-list status when there is no next cursor", async () => {
