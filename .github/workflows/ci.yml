@@ -182,9 +182,9 @@ jobs:
           echo "ok: no role-name comparisons"
 
   deploy-smoke:
-    name: deploy / prod stack from scratch + Caddy health
+    name: deploy / prod stack from scratch + Caddy health + Playwright flow
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       KINET_PROD_DOMAIN: localhost
       KINET_PROD_POSTGRES_DB: kinet
@@ -199,7 +199,7 @@ jobs:
       - name: Build from scratch and check health through Caddy
         run: |
           set -eu
-          compose="docker compose -f docker/compose.prod.yml"
+          compose="docker compose -f docker/compose.prod.yml -f docker/compose.e2e.yml"
           $compose down -v --remove-orphans || true
           start=$(date +%s)
           $compose up -d --build
@@ -230,13 +230,46 @@ jobs:
             exit 1
           fi
 
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.26.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - name: Install web dependencies
+        working-directory: apps/web
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium for Playwright
+        working-directory: apps/web
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Playwright flow on the prod stack
+        working-directory: apps/web
+        run: pnpm e2e
+
+      - name: Upload Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Diagnose failures
         if: failure()
         run: |
-          docker compose -f docker/compose.prod.yml ps -a
+          docker compose -f docker/compose.prod.yml -f docker/compose.e2e.yml ps -a
           docker ps -a
-          docker compose -f docker/compose.prod.yml logs --tail 200
+          docker compose -f docker/compose.prod.yml -f docker/compose.e2e.yml logs --tail 200
 
       - name: Tear down
         if: always()
-        run: docker compose -f docker/compose.prod.yml down -v --remove-orphans
+        run: docker compose -f docker/compose.prod.yml -f docker/compose.e2e.yml down -v --remove-orphans

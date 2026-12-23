@@ -1,0 +1,14 @@
+# Overlay for the Playwright run on the prod stack (apps/web/e2e):
+#   docker compose -f docker/compose.prod.yml -f docker/compose.e2e.yml up -d --build --wait
+# Only adds a local mail catcher. The worker reaches it at mailpit:1025 on the
+# stack network; the test reads messages from the loopback port 8026.
+
+services:
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:8026:8025"
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    restart: unless-stopped

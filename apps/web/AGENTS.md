@@ -11,11 +11,23 @@ make web-lint         # oxlint
 make web-typecheck    # tsc --noEmit
 make web-build        # vite build
 make web-test         # vitest
-make e2e              # playwright trên compose test
 make contract         # sinh src/api/schema.gen.ts từ OpenAPI
+pnpm e2e              # Playwright trên stack prod, xem mục E2E
 ```
 
 Thêm component shadcn: `pnpm exec shadcn add <tên>` trong `apps/web`.
+
+## E2E
+
+`apps/web/e2e/*.e2e.ts` chạy trên stack prod kèm Mailpit (`docker/compose.e2e.yml`). Dựng từ DB trống, đặt các biến `KINET_PROD_*` như job `deploy-smoke` trong `.github/workflows/ci.yml`, rồi chạy `pnpm e2e`:
+
+```bash
+docker compose -p kinet-e2e -f docker/compose.prod.yml -f docker/compose.e2e.yml up -d --build --wait
+pnpm e2e
+docker compose -p kinet-e2e -f docker/compose.prod.yml -f docker/compose.e2e.yml down -v
+```
+
+Luồng ghi dữ liệu nên mỗi lần chạy cần DB trống: `down -v` trước khi `up`.
 
 ## Stack
 
