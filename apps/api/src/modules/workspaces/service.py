@@ -994,14 +994,9 @@ def resend_member_invite(
         raise AppError(ErrorCode.CONFLICT)
     if not smtp_is_configured(session):
         raise AppError(ErrorCode.SMTP_NOT_CONFIGURED)
-    # The user row is only KEY SHARE locked, which does not serialise two resends;
-    # this row lock makes the second request wait and then see the first send's id.
-    invitation = session.scalars(
-        select(Invitation)
-        .where(Invitation.user_id == user_id, Invitation.workspace_id == workspace.id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    ).one_or_none()
+    # The user row lock above serialises resends, so a waiting request reads the
+    # id minted by the one before it.
+    invitation = session.get(Invitation, (user_id, workspace.id))
     if (
         invitation is not None
         and int(utcnow().timestamp() * 1000) - invitation.id.time < RESEND_COOLDOWN_MS
