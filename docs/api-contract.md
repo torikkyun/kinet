@@ -107,7 +107,8 @@ Ví dụ workspace: `{"read": true, "update": false, "archive": false, "create_p
 | 422 | `VALIDATION_FAILED` | Input sai; `params.errors: [{"loc": [...], "type": "..."}]` |
 | 422 | `GRANT_INVALID` | Grant không có trong catalog (resource, action, scope, fieldGroups) |
 | 422 | `TEMPLATE_VARIABLE_UNKNOWN` | Template dùng biến không có trong danh sách cho phép |
-| 429 | `LOGIN_THROTTLED` | Vượt ngưỡng đăng nhập sai |
+| 429 | `LOGIN_THROTTLED` | Vượt ngưỡng đăng nhập sai, hoặc đổi password sai quá ngưỡng (dùng chung bộ đếm với login) |
+| 429 | `RESEND_TOO_SOON` | Gửi lại lời mời khi lần gửi trước chưa tới 60 giây |
 | 501 | `NOT_IMPLEMENTED` | Route stub của contract chưa có service |
 | 502 | `SMTP_SEND_FAILED` | SMTP provider báo lỗi khi gửi thử |
 | 500 | `INTERNAL_ERROR` | Lỗi không lường trước |
@@ -295,7 +296,7 @@ tên role sau khi role bị xóa.
 | POST | `/api/v1/workspaces/{workspace_slug}/members` | member:create | `201`, mời hoặc thêm ngay |
 | PATCH | `/api/v1/workspaces/{workspace_slug}/members/{user_id}` | member:update | Bắt buộc gửi `role_id` (null được) để bỏ role |
 | DELETE | `/api/v1/workspaces/{workspace_slug}/members/{user_id}` | member:delete | Thu hồi membership, `204` |
-| POST | `/api/v1/workspaces/{workspace_slug}/members/{user_id}/resend-invite` | member:create | `202`, token mới |
+| POST | `/api/v1/workspaces/{workspace_slug}/members/{user_id}/resend-invite` | member:create | `202`, token mới; `429 RESEND_TOO_SOON` nếu lần gửi trước của lời mời chưa tới 60 giây (kiểm sau mọi cổng quyền, không ghi gì) |
 | GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/members` | member:read | Override hoặc role hiệu lực có project:read; `role_id`/`role_name` là role hiệu lực, kèm `is_override` |
 | PUT | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/members/{user_id}` | member:update | Role bắt buộc; người ngoài danh sách mà người gọi không có member:read ở workspace → `404` |
 | DELETE | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/members/{user_id}` | member:delete | Gỡ override, `204` |

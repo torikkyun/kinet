@@ -50,6 +50,10 @@ from src.modules.workspaces.schemas import (
     WorkspaceUpdate,
 )
 
+# Minimum gap between two sends of one invitation. The send time is the uuid7
+# `Invitation.id`, which every send mints again, so no extra column is needed.
+RESEND_COOLDOWN_MS = 60_000
+
 
 def _cursor_id(cursor: str) -> UUID:
     try:
@@ -990,7 +994,19 @@ def resend_member_invite(
         raise AppError(ErrorCode.CONFLICT)
     if not smtp_is_configured(session):
         raise AppError(ErrorCode.SMTP_NOT_CONFIGURED)
-    invitation = session.get(Invitation, (user_id, workspace.id))
+    # The user row is only KEY SHARE locked, which does not serialise two resends;
+    # this row lock makes the second request wait and then see the first send's id.
+    invitation = session.scalars(
+        select(Invitation)
+        .where(Invitation.user_id == user_id, Invitation.workspace_id == workspace.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).one_or_none()
+    if (
+        invitation is not None
+        and int(utcnow().timestamp() * 1000) - invitation.id.time < RESEND_COOLDOWN_MS
+    ):
+        raise AppError(ErrorCode.RESEND_TOO_SOON)
     if invitation is None:
         actor_user = session.get(AppUser, actor.id)
         assert actor_user is not None
