@@ -116,6 +116,7 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
       if (!(error instanceof ApiError && error.code === "ARCHIVED")) return false
       // Someone else archived it first: drop the draft the user agreed to discard, then resync.
       previousUpdatedAt.current = undefined
+      updateWorkspace.reset()
       setName(baselineName.current ?? "")
       toast.error(apiErrorMessage(error, t))
       return true

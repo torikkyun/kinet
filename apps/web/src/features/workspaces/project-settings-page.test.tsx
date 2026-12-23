@@ -477,6 +477,34 @@ describe("ProjectSettingsPage archive card", () => {
     expect(toast.success).not.toHaveBeenCalled()
   })
 
+  it("clears the failed save's field error when archive then returns ARCHIVED", async () => {
+    changeProject({ can: { ...initialProject.can, archive: true } })
+    // Like react-query, reset() clears the mutation's error.
+    state.update.reset.mockImplementation(() => {
+      state.update.isError = false
+      state.update.error = null
+    })
+    const view = renderSettings()
+    fireEvent.change(screen.getByLabelText(i18n.t("projects.name")), { target: { value: "Draft" } })
+    state.update.isError = true
+    state.update.error = new ApiError(422, "VALIDATION_FAILED", {
+      errors: [{ loc: ["body", "name"], type: "value_error" }],
+    })
+    view.rerender(<ProjectSettingsPage workspaceSlug="acme" projectKey="WEB" />)
+    expect(screen.getByLabelText(i18n.t("projects.name")).getAttribute("aria-invalid")).toBe("true")
+
+    state.archive.mutateAsync.mockRejectedValue(new ApiError(409, "ARCHIVED"))
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("archive.archive") }))
+    const dialog = await screen.findByRole("alertdialog")
+    fireEvent.click(within(dialog).getByRole("button", { name: i18n.t("archive.archive") }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(i18n.t("errors.ARCHIVED")))
+    expect(state.update.reset).toHaveBeenCalled()
+    view.rerender(<ProjectSettingsPage workspaceSlug="acme" projectKey="WEB" />)
+    expect(screen.getByLabelText(i18n.t("projects.name")).getAttribute("aria-invalid")).toBeNull()
+    expect(screen.queryByText(i18n.t("errors.VALIDATION_FAILED"))).toBeNull()
+  })
+
   it("shows an unarchive error in the archive card", async () => {
     state.project = archivedProject()
     const error = new ApiError(409, "FORBIDDEN")

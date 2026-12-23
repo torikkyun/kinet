@@ -134,6 +134,7 @@ export function ProjectSettingsPage({
       if (!(error instanceof ApiError && error.code === "ARCHIVED")) return false
       // Someone else archived it first: drop the draft the user agreed to discard, then resync.
       previousUpdatedAt.current = undefined
+      updateProject.reset()
       if (baselineProject.current) setValues(projectFormValues(baselineProject.current))
       toast.error(apiErrorMessage(error, t))
       return true
