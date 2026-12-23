@@ -274,8 +274,8 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [inviting, setInviting] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
-  const titleRef = useRef<HTMLHeadingElement>(null)
-  const focusAfterRevoke = useRef(false)
+  // A counter, not a flag: the list refresh can land before onRevoked, so the effect must still run.
+  const [revokes, setRevokes] = useState(0)
 
   const projects = projectsQuery.data?.items ?? []
   const memberList = members.data?.items ?? []
@@ -297,12 +297,11 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
 
   // Revoking removes the row and closes the sheet, which would otherwise leave focus on body.
   useEffect(() => {
-    if (selectedMember || !focusAfterRevoke.current) return
-    focusAfterRevoke.current = false
+    if (!revokes) return
     // One frame later, so the sheet's return-focus step has already run.
-    const frame = requestAnimationFrame(() => (searchRef.current ?? titleRef.current)?.focus())
+    const frame = requestAnimationFrame(() => searchRef.current?.focus())
     return () => cancelAnimationFrame(frame)
-  }, [selectedMember])
+  }, [revokes])
 
   async function resendInvite(userId: string) {
     resend.reset()
@@ -344,7 +343,6 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
       <PageHeader
         title={t("members.title")}
         description={t("members.description")}
-        titleRef={titleRef}
       >
         {workspace.can.create_member && (
           <Button onClick={() => setInviting(true)}>
@@ -503,9 +501,7 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
           resendError={resend.error}
           resendErrorUserId={resend.variables}
           onResend={(userId) => void resendInvite(userId)}
-          onRevoked={() => {
-            focusAfterRevoke.current = true
-          }}
+          onRevoked={() => setRevokes((n) => n + 1)}
           onClose={() => {
             setSelectedId(null)
           }}

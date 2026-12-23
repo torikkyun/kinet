@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
   members: [] as unknown[],
+  sheet: null as null | { onClose: () => void; onRevoked: () => void },
   workspace: {
     archived_at: null as string | null,
     can: { create_member: false, delete_member: false, read_members: true, update_member: false },
@@ -48,17 +49,20 @@ vi.mock("@/features/members/hooks/use-members", () => ({
 }))
 
 vi.mock("@/features/members/components/member-detail-sheet", () => ({
-  MemberDetailSheet: ({ onClose, onRevoked }: { onClose: () => void; onRevoked: () => void }) => (
-    <button
-      type="button"
-      onClick={() => {
-        onRevoked()
-        onClose()
-      }}
-    >
-      Finish revoke
-    </button>
-  ),
+  MemberDetailSheet: ({ onClose, onRevoked }: { onClose: () => void; onRevoked: () => void }) => {
+    mocks.sheet = { onClose, onRevoked }
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          onRevoked()
+          onClose()
+        }}
+      >
+        Finish revoke
+      </button>
+    )
+  },
 }))
 
 vi.mock("@/features/members/components/member-invite-dialog", () => ({
@@ -140,6 +144,29 @@ describe("MembersPage focus after revoke (S8)", () => {
         screen.getByRole("textbox", { name: i18n.t("members.search") }),
       ),
     )
+  })
+
+  it("keeps focus on the search when the list refresh lands before the revoke callback", async () => {
+    const { rerender } = render(<MembersPage workspaceSlug="acme" />)
+    const search = screen.getByRole("textbox", { name: i18n.t("members.search") })
+
+    fireEvent.click(screen.getAllByText("Member A")[0])
+    // The list refresh lands first, so the sheet is gone before onRevoked runs.
+    mocks.members = members.filter((member) => member.user_id !== "member-a")
+    rerender(<MembersPage workspaceSlug="acme" />)
+    act(() => {
+      mocks.sheet?.onRevoked()
+      mocks.sheet?.onClose()
+    })
+
+    await waitFor(() => expect(document.activeElement).toBe(search))
+
+    // Closing a later detail must not send focus back to the search.
+    act(() => search.blur())
+    fireEvent.click(screen.getAllByText("Member B")[0])
+    act(() => mocks.sheet?.onClose())
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(document.activeElement).not.toBe(search)
   })
 })
 
