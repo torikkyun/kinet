@@ -1,4 +1,4 @@
-import { api } from "@/api/client"
+import { api, apiBlob } from "@/api/client"
 import { loadAllPages } from "@/api/cursor"
 import type { components, operations } from "@/api/schema.gen"
 
@@ -13,16 +13,20 @@ type InstanceAuditQuery = NonNullable<
 
 export type AuditLogFilters = Omit<InstanceAuditQuery, "cursor" | "limit">
 
+// Export CSV không gửi limit và cursor: truyền null cho cả hai.
 export function auditQuery(
   filters: AuditLogFilters,
   cursor: string | null,
+  limit: number | null = 50,
 ): string {
-  const params = new URLSearchParams({ limit: "50" })
+  const params = new URLSearchParams()
+  if (limit) params.set("limit", String(limit))
   if (cursor) params.set("cursor", cursor)
   for (const [key, value] of Object.entries(filters)) {
     if (value) params.set(key, String(value))
   }
-  return `?${params.toString()}`
+  const query = params.toString()
+  return query ? `?${query}` : ""
 }
 
 function workspaceAuditPath(workspaceSlug: string, suffix: string): string {
@@ -44,6 +48,24 @@ export function listInstanceAuditLogs(
   cursor: string | null,
 ): Promise<AuditLogList> {
   return api<AuditLogList>(`/audit-logs${auditQuery(filters, cursor)}`)
+}
+
+export function exportWorkspaceAuditLogs(
+  workspaceSlug: string,
+  filters: AuditLogFilters,
+  signal: AbortSignal,
+): Promise<Blob> {
+  return apiBlob(
+    `${workspaceAuditPath(workspaceSlug, "audit-logs.csv")}${auditQuery(filters, null, null)}`,
+    { signal },
+  )
+}
+
+export function exportInstanceAuditLogs(
+  filters: AuditLogFilters,
+  signal: AbortSignal,
+): Promise<Blob> {
+  return apiBlob(`/audit-logs.csv${auditQuery(filters, null, null)}`, { signal })
 }
 
 export async function listWorkspaceAuditActors(

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { ApiError, UNAUTHORIZED_EVENT, WORKSPACE_ACCESS_ERROR_EVENT, api } from "@/api/client"
+import { ApiError, UNAUTHORIZED_EVENT, WORKSPACE_ACCESS_ERROR_EVENT, api, apiBlob } from "@/api/client"
 
 function jsonResponse(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
@@ -201,5 +201,82 @@ describe("api client", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })))
 
     await expect(api("/nothing")).resolves.toBeUndefined()
+  })
+})
+
+describe("api blob", () => {
+  beforeEach(() => {
+    vi.stubEnv("VITE_API_URL", "https://api.test")
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+    window.removeEventListener(UNAUTHORIZED_EVENT, listener)
+    window.removeEventListener(WORKSPACE_ACCESS_ERROR_EVENT, listener)
+    listener.mockReset()
+  })
+
+  const listener = vi.fn()
+
+  it("giữ nguyên byte của server, kể cả BOM", async () => {
+    const bytes = new Uint8Array([0xef, 0xbb, 0xbf, 0x69, 0x64, 0x0a])
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(bytes, { headers: { "content-type": "text/csv; charset=utf-8" } }))
+    )
+
+    const blob = await apiBlob("/audit-logs.csv")
+
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(bytes)
+  })
+
+  it("gửi cookie và không gắn content-type JSON", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("x"))
+    vi.stubGlobal("fetch", fetchMock)
+
+    await apiBlob("/workspaces/acme/audit-logs.csv?actor_type=user")
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe("https://api.test/api/v1/workspaces/acme/audit-logs.csv?actor_type=user")
+    expect(init.credentials).toBe("include")
+    expect(new Headers(init.headers).get("content-type")).toBeNull()
+  })
+
+  it("parse lỗi JSON trước khi gửi thành ApiError và phát sự kiện 401", async () => {
+    window.addEventListener(UNAUTHORIZED_EVENT, listener)
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(jsonResponse(401, { error: { code: "UNAUTHENTICATED" } }))
+    )
+
+    await expect(apiBlob("/audit-logs.csv")).rejects.toMatchObject({
+      status: 401,
+      code: "UNAUTHENTICATED",
+    })
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
+  it("ném ApiError 404 và phát sự kiện làm mới workspace", async () => {
+    window.addEventListener(WORKSPACE_ACCESS_ERROR_EVENT, listener)
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(jsonResponse(404, { error: { code: "NOT_FOUND" } }))
+    )
+
+    await expect(apiBlob("/workspaces/acme/audit-logs.csv")).rejects.toBeInstanceOf(ApiError)
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
+  it("ném lỗi khi body đứt giữa chừng, không trả blob thiếu", async () => {
+    const broken = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("id,occurred_at\n"))
+        controller.error(new TypeError("network error"))
+      },
+    })
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(broken, { status: 200 })))
+
+    await expect(apiBlob("/audit-logs.csv")).rejects.toThrow()
   })
 })
