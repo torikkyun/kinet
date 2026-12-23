@@ -255,6 +255,8 @@ test("M1 flow on the prod stack", async ({ page, browser }) => {
     await expect(clientPage).toHaveURL(/\/login$/)
 
     await clientPage.getByRole("button", { name: "Quên mật khẩu?", exact: true }).click()
+    // Both pages have an Email field: wait, or the login one gets filled instead.
+    await expect(clientPage.getByRole("button", { name: "Gửi liên kết", exact: true })).toBeVisible()
     await clientPage.getByLabel("Email", { exact: true }).fill(CLIENT.email)
     await clientPage.getByRole("button", { name: "Gửi liên kết", exact: true }).click()
     await expect(clientPage.getByText("Đã gửi yêu cầu", { exact: true })).toBeVisible()
