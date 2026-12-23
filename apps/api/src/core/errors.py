@@ -215,6 +215,8 @@ class UnhandledErrorMiddleware:
             if response_started:
                 raise
             response = await unhandled_exception_handler(request, exc)
+            # This response is built outside RequestContextMiddleware, which would add it.
+            response.headers.setdefault("Cache-Control", "no-store")
             await response(scope, receive, send)
 
 
