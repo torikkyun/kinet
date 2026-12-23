@@ -309,10 +309,10 @@ def _is_godmode(user_id: uuid.UUID) -> bool:
         return session.get(AppUser, user_id).is_godmode
 
 
-def _pause_at_audit(
+def _pause_at_record(
     monkeypatch, action: str
 ) -> tuple[threading.Event, threading.Event]:
-    """Hold the first `action` write at its audit step, with its locks still held."""
+    """Hold the first `action` write where it records its change, with its locks still held."""
     paused = threading.Event()
     release = threading.Event()
     real_record = service.audit.record
@@ -343,7 +343,7 @@ def _run_update(outcomes: dict, name: str, caller, target, patch: UserPatch) -> 
 def test_a_godmode_regrant_waits_for_a_concurrent_revoke(monkeypatch):
     admin = _make_user("admin-regrant@example.com", is_godmode=True)
     target = _make_user("target-regrant@example.com", is_godmode=True)
-    paused, release = _pause_at_audit(monkeypatch, "godmode_revoke")
+    paused, release = _pause_at_record(monkeypatch, "godmode_revoke")
     outcomes: dict[str, str] = {}
 
     revoker = threading.Thread(
@@ -370,7 +370,7 @@ def test_a_godmode_grant_queued_behind_a_revoke_does_not_apply(monkeypatch):
     admin = _make_user("admin-queued@example.com", is_godmode=True)
     granter = _make_user("granter-queued@example.com", is_godmode=True)
     newcomer = _make_user("newcomer-queued@example.com")
-    paused, release = _pause_at_audit(monkeypatch, "godmode_revoke")
+    paused, release = _pause_at_record(monkeypatch, "godmode_revoke")
     outcomes: dict[str, str] = {}
 
     revoker = threading.Thread(

@@ -140,7 +140,7 @@ def test_successful_request_commits_one_audit_row():
 
 
 def test_user_agent_is_capped_and_empty_is_stored_as_none():
-    path = "/_test/audit-user-agent"
+    path = "/_test/user-agent"
 
     def handler(session: SessionDep):
         record(session, "test_resource", "r1", "create", None, {"name": "x"})
