@@ -183,7 +183,7 @@ function AuditDiffValue({
 
   return (
     <div className="flex min-w-0 flex-col items-start">
-      <span className={cn("break-words whitespace-pre-wrap", expandable && !expanded && "line-clamp-4")}>
+      <span className={cn("max-w-full break-words whitespace-pre-wrap", expandable && !expanded && "line-clamp-4")}>
         {value}
       </span>
       {expandable && (
