@@ -128,7 +128,7 @@ export function AppSidebar() {
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 )}
-                {workspace.can.update && (
+                {(workspace.can.update || workspace.can.archive) && (
                   <SidebarMenuItem>
                     <SidebarMenuButton
                       render={
