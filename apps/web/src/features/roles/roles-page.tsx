@@ -777,7 +777,6 @@ function RolesContent({
 }
 
 export function RolesPage({ workspaceSlug }: { workspaceSlug: string }) {
-  const { t } = useTranslation()
   const { workspace, workspaces } = useCurrentWorkspace()
   const canReadRoles =
     workspace?.slug === workspaceSlug && workspace.can.read_roles
