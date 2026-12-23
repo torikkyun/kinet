@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
-import { Link, useNavigate } from "@tanstack/react-router"
+import { useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import { ApiError } from "@/api/client"
@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password"
-import { AuthCard } from "@/features/auth/components/auth-card"
+import { AuthCard, BackToLoginButton } from "@/features/auth/components/auth-card"
 import { ErrorAlert } from "@/components/error-alert"
 import { useActivate } from "@/features/auth/hooks/use-auth-actions"
 import { useHashToken } from "@/features/auth/token"
@@ -30,7 +30,7 @@ export function ActivatePage() {
   const [formError, setFormError] = useState<string | null>(null)
   const confirmRef = useRef<HTMLInputElement>(null)
 
-  // R5: link mới trong cùng tab phải bỏ lỗi/thành công của link cũ.
+  // Link mới trong cùng tab phải bỏ lỗi/thành công của link cũ.
   useEffect(() => {
     activate.reset()
   }, [token, activate.reset])
@@ -40,11 +40,7 @@ export function ActivatePage() {
       <AuthCard
         title={t("auth.invalidLinkTitle")}
         description={t("activate.invalidHint")}
-        footer={
-          <Button variant="link" size="sm" nativeButton={false} render={<Link to="/login" />}>
-            {t("auth.backToLogin")}
-          </Button>
-        }
+        footer={<BackToLoginButton />}
       />
     )
   }

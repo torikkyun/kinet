@@ -11,7 +11,7 @@ export function useLogin() {
     mutationFn: ({ email, password }: { email: string; password: string }) =>
       login(email, password),
     onSuccess: (me) => {
-      // C1: xóa cache của phiên trước trước khi ghi người đăng nhập mới.
+      // Xóa cache của phiên trước trước khi ghi người đăng nhập mới.
       queryClient.clear()
       queryClient.setQueryData(queryKeys.me, me)
     },
@@ -47,7 +47,7 @@ export function useActivate() {
     mutationFn: ({ token, name, password }: { token: string; name: string; password: string }) =>
       activate(token, name, password),
     onSuccess: (me) => {
-      // C1: kích hoạt cũng đăng nhập luôn, không được giữ cache của phiên trước.
+      // Kích hoạt cũng đăng nhập luôn, không được giữ cache của phiên trước.
       queryClient.clear()
       queryClient.setQueryData(queryKeys.me, me)
     },

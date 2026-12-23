@@ -26,8 +26,7 @@ export function ProfileForm({ me }: { me: Me }) {
   const [name, setName] = useState(me.name)
   const [locale, setLocale] = useState<Language | null>(null)
   const fieldErrors = getApiFieldErrors(updateProfile.error)
-  const hasFieldError = (field: string) => fieldErrors.has(field)
-  const hasVisibleFieldErrors = hasFieldError("name") || hasFieldError("locale")
+  const hasVisibleFieldErrors = fieldErrors.has("name") || fieldErrors.has("locale")
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -49,7 +48,7 @@ export function ProfileForm({ me }: { me: Me }) {
       <CardContent>
         <form onSubmit={handleSubmit}>
           <FieldGroup>
-            <Field data-invalid={hasFieldError("name") || undefined}>
+            <Field data-invalid={fieldErrors.has("name") || undefined}>
               <FieldLabel htmlFor="account-name">{t("account.name")}</FieldLabel>
               <Input
                 id="account-name"
@@ -61,11 +60,11 @@ export function ProfileForm({ me }: { me: Me }) {
                   setName(event.target.value)
                   updateProfile.reset()
                 }}
-                aria-invalid={hasFieldError("name") || undefined}
-                aria-describedby={hasFieldError("name") ? "account-name-error" : undefined}
+                aria-invalid={fieldErrors.has("name") || undefined}
+                aria-describedby={fieldErrors.has("name") ? "account-name-error" : undefined}
                 required
               />
-              {hasFieldError("name") && (
+              {fieldErrors.has("name") && (
                 <FieldError id="account-name-error">{t("errors.VALIDATION_FAILED")}</FieldError>
               )}
             </Field>
@@ -73,7 +72,7 @@ export function ProfileForm({ me }: { me: Me }) {
               <FieldLabel htmlFor="account-email">{t("account.email")}</FieldLabel>
               <Input id="account-email" type="email" value={me.email} disabled readOnly />
             </Field>
-            <Field data-invalid={hasFieldError("locale") || undefined}>
+            <Field data-invalid={fieldErrors.has("locale") || undefined}>
               <FieldLabel htmlFor="account-locale">{t("account.locale")}</FieldLabel>
               <LocaleSelect
                 id="account-locale"
@@ -82,10 +81,10 @@ export function ProfileForm({ me }: { me: Me }) {
                   setLocale(next)
                   updateProfile.reset()
                 }}
-                ariaInvalid={hasFieldError("locale")}
-                ariaDescribedBy={hasFieldError("locale") ? "account-locale-error" : undefined}
+                ariaInvalid={fieldErrors.has("locale")}
+                ariaDescribedBy={fieldErrors.has("locale") ? "account-locale-error" : undefined}
               />
-              {hasFieldError("locale") && (
+              {fieldErrors.has("locale") && (
                 <FieldError id="account-locale-error">{t("errors.VALIDATION_FAILED")}</FieldError>
               )}
             </Field>

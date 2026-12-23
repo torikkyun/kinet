@@ -874,10 +874,6 @@
     "title": "Chưa có workspace",
     "description": "Bạn chưa thuộc workspace nào. Nhờ quản trị viên mời bạn vào một workspace."
   },
-  "comingSoon": {
-    "title": "Sắp có",
-    "description": "Trang này sẽ có ở mốc tiếp theo."
-  },
   "notFound": {
     "title": "Không tìm thấy trang này",
     "description": "Trang không tồn tại hoặc bạn không xem được.",

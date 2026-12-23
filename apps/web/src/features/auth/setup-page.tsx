@@ -18,6 +18,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { LocaleSelect } from "@/components/locale-select"
 import { useSetupStatus } from "@/hooks/use-setup-status"
+import { focusSubmitAfterRender } from "@/lib/focus"
 import { getStoredLanguage, setLanguage, type Language } from "@/lib/i18n"
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password"
 import { AuthCard } from "@/features/auth/components/auth-card"
@@ -44,7 +45,7 @@ export function SetupPage() {
 
   useEffect(() => {
     if (createSetup.error instanceof ApiError && createSetup.error.code === "SETUP_CLOSED") {
-      // S9: cache cũ nói instance còn mở sẽ đẩy ngược về /setup; đánh dấu đã đóng
+      // Cache cũ nói instance còn mở sẽ đẩy ngược về /setup; đánh dấu đã đóng
       // để effect phía trên chuyển sang /login.
       queryClient.setQueryData(queryKeys.setup, {
         closed: true,
@@ -70,14 +71,13 @@ export function SetupPage() {
 
   const requiresToken = setupStatus.data.requires_token
   const fieldErrors = getApiFieldErrors(createSetup.error)
-  const hasFieldError = (name: string) => fieldErrors.has(name)
   const hasVisibleFieldErrors = [
     "name",
     "email",
     "password",
     "locale",
     ...(requiresToken ? ["token"] : []),
-  ].some(hasFieldError)
+  ].some((field) => fieldErrors.has(field))
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -94,14 +94,11 @@ export function SetupPage() {
       })
       await navigate({ to: "/" })
     } catch (error) {
-      // R9: mã thiết lập sai thì focus ô mã, lỗi khác đưa focus về nút gửi.
+      // Mã thiết lập sai thì focus ô mã, lỗi khác đưa focus về nút gửi.
       if (error instanceof ApiError && error.code === "SETUP_TOKEN_INVALID") {
         tokenRef.current?.focus()
       } else {
-        // Nút còn disabled tới lần render kế tiếp nên chờ một frame mới focus được.
-        requestAnimationFrame(() =>
-          form.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus()
-        )
+        focusSubmitAfterRender(form)
       }
     }
   }
@@ -115,7 +112,7 @@ export function SetupPage() {
     <AuthCard title={t("setup.title")} description={t("setup.description")}>
       <form onSubmit={handleSubmit}>
         <FieldGroup>
-          <Field data-invalid={hasFieldError("name") || undefined}>
+          <Field data-invalid={fieldErrors.has("name") || undefined}>
             <FieldLabel htmlFor="name">{t("setup.name")}</FieldLabel>
             <Input
               id="name"
@@ -127,15 +124,15 @@ export function SetupPage() {
                 setName(event.target.value)
                 createSetup.reset()
               }}
-              aria-invalid={hasFieldError("name") || undefined}
-              aria-describedby={hasFieldError("name") ? "setup-name-error" : undefined}
+              aria-invalid={fieldErrors.has("name") || undefined}
+              aria-describedby={fieldErrors.has("name") ? "setup-name-error" : undefined}
               required
             />
-            {hasFieldError("name") && (
+            {fieldErrors.has("name") && (
               <FieldError id="setup-name-error">{t("errors.VALIDATION_FAILED")}</FieldError>
             )}
           </Field>
-          <Field data-invalid={hasFieldError("email") || undefined}>
+          <Field data-invalid={fieldErrors.has("email") || undefined}>
             <FieldLabel htmlFor="email">{t("setup.email")}</FieldLabel>
             <Input
               id="email"
@@ -147,15 +144,15 @@ export function SetupPage() {
                 setEmail(event.target.value)
                 createSetup.reset()
               }}
-              aria-invalid={hasFieldError("email") || undefined}
-              aria-describedby={hasFieldError("email") ? "setup-email-error" : undefined}
+              aria-invalid={fieldErrors.has("email") || undefined}
+              aria-describedby={fieldErrors.has("email") ? "setup-email-error" : undefined}
               required
             />
-            {hasFieldError("email") && (
+            {fieldErrors.has("email") && (
               <FieldError id="setup-email-error">{t("errors.VALIDATION_FAILED")}</FieldError>
             )}
           </Field>
-          <Field data-invalid={hasFieldError("password") || undefined}>
+          <Field data-invalid={fieldErrors.has("password") || undefined}>
             <FieldLabel htmlFor="password">{t("setup.password")}</FieldLabel>
             <PasswordInput
               id="password"
@@ -168,36 +165,36 @@ export function SetupPage() {
                 setPassword(value)
                 createSetup.reset()
               }}
-              aria-invalid={hasFieldError("password") || undefined}
+              aria-invalid={fieldErrors.has("password") || undefined}
               aria-describedby={
-                hasFieldError("password") ? "setup-password-hint setup-password-error" : "setup-password-hint"
+                fieldErrors.has("password") ? "setup-password-hint setup-password-error" : "setup-password-hint"
               }
               required
             />
             <FieldDescription id="setup-password-hint">{t("auth.passwordHint")}</FieldDescription>
-            {hasFieldError("password") && (
+            {fieldErrors.has("password") && (
               <FieldError id="setup-password-error">{t("errors.VALIDATION_FAILED")}</FieldError>
             )}
           </Field>
-          <Field data-invalid={hasFieldError("locale") || undefined}>
+          <Field data-invalid={fieldErrors.has("locale") || undefined}>
             <FieldLabel htmlFor="locale">{t("setup.locale")}</FieldLabel>
             <LocaleSelect
               id="locale"
               value={locale}
-              ariaInvalid={hasFieldError("locale")}
-              ariaDescribedBy={hasFieldError("locale") ? "setup-locale-error" : undefined}
+              ariaInvalid={fieldErrors.has("locale")}
+              ariaDescribedBy={fieldErrors.has("locale") ? "setup-locale-error" : undefined}
               onValueChange={(next) => {
                 setLocale(next)
                 setLanguage(next)
                 createSetup.reset()
               }}
             />
-            {hasFieldError("locale") && (
+            {fieldErrors.has("locale") && (
               <FieldError id="setup-locale-error">{t("errors.VALIDATION_FAILED")}</FieldError>
             )}
           </Field>
           {requiresToken && (
-            <Field data-invalid={hasFieldError("token") || undefined}>
+            <Field data-invalid={fieldErrors.has("token") || undefined}>
               <FieldLabel htmlFor="token">{t("setup.token")}</FieldLabel>
               <Input
                 id="token"
@@ -205,9 +202,9 @@ export function SetupPage() {
                 ref={tokenRef}
                 autoComplete="off"
                 value={token}
-                aria-invalid={hasFieldError("token") || undefined}
+                aria-invalid={fieldErrors.has("token") || undefined}
                 aria-describedby={
-                  hasFieldError("token") ? "setup-token-hint setup-token-error" : "setup-token-hint"
+                  fieldErrors.has("token") ? "setup-token-hint setup-token-error" : "setup-token-hint"
                 }
                 onChange={(event) => {
                   setToken(event.target.value)
@@ -216,7 +213,7 @@ export function SetupPage() {
                 required
               />
               <FieldDescription id="setup-token-hint">{t("setup.tokenHint")}</FieldDescription>
-              {hasFieldError("token") && (
+              {fieldErrors.has("token") && (
                 <FieldError id="setup-token-error">{t("errors.VALIDATION_FAILED")}</FieldError>
               )}
             </Field>
