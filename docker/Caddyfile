@@ -13,7 +13,17 @@
 {$DOMAIN:localhost} {
 	encode zstd gzip
 
+	# No page may be framed: a same-site page could trick a signed-in user into a click.
+	header {
+		Content-Security-Policy "frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+	}
+
 	handle /api/* {
+		# FastAPI reads and parses the whole body before it checks the session.
+		request_body {
+			max_size 512KB
+		}
 		reverse_proxy api:8000
 	}
 
