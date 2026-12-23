@@ -1,5 +1,6 @@
 import hashlib
 import threading
+import time
 import uuid
 from datetime import timedelta
 
@@ -477,3 +478,109 @@ def test_login_after_a_committed_disable_then_enable_is_a_new_login(
 
     assert response.status_code == 200
     assert len(_sessions()) == 1
+
+
+def _change_password(client, current: str, new: str = "new password here"):
+    return client.post(
+        "/api/v1/me/password",
+        json={"current_password": current, "new_password": new},
+    )
+
+
+def test_wrong_current_passwords_lock_the_password_change_like_login(client):
+    email = "change-throttle@example.com"
+    _create_user(email)
+    assert _login(client, email, PASSWORD).status_code == 200
+
+    for _ in range(5):
+        response = _change_password(client, WRONG_PASSWORD)
+        assert response.status_code == 401
+        assert response.json()["error"]["code"] == "INVALID_CREDENTIALS"
+    assert _throttle(email).failed_count == 5
+
+    locked = _change_password(client, PASSWORD)
+    assert locked.status_code == 429
+    assert locked.json()["error"]["code"] == "LOGIN_THROTTLED"
+    assert _login(client, email, PASSWORD).status_code == 429
+    with SessionLocal() as session:
+        user = session.scalars(select(AppUser).where(AppUser.email == email)).one()
+        assert check_password(PASSWORD, user.password_hash)
+
+
+def test_a_correct_password_change_resets_the_shared_count(client):
+    email = "change-reset@example.com"
+    _create_user(email)
+    assert _login(client, email, PASSWORD).status_code == 200
+
+    for _ in range(4):
+        assert _change_password(client, WRONG_PASSWORD).status_code == 401
+    assert _throttle(email).failed_count == 4
+
+    assert _change_password(client, PASSWORD).status_code == 204
+    assert _throttle(email).failed_count == 0
+    assert _change_password(client, WRONG_PASSWORD).status_code == 401
+
+
+def test_login_and_password_change_failures_add_up(client):
+    email = "shared-count@example.com"
+    _create_user(email)
+    assert _login(client, email, PASSWORD).status_code == 200
+
+    assert _change_password(client, WRONG_PASSWORD).status_code == 401
+    assert _change_password(client, WRONG_PASSWORD).status_code == 401
+    assert _login(client, email).status_code == 401
+    assert _login(client, email).status_code == 401
+    assert _throttle(email).failed_count == 4
+
+    assert _login(client, email).status_code == 401
+    assert _change_password(client, PASSWORD).status_code == 429
+
+
+def test_a_password_change_and_a_login_for_one_user_do_not_deadlock(
+    client, monkeypatch
+):
+    email = "change-login-race@example.com"
+    _create_user(email)
+    assert _login(client, email, PASSWORD).status_code == 200
+    token = client.cookies.get("kinet_session")
+
+    # Pause the login after it holds the (email, IP) counter, before it takes
+    # the user row. A change that took the user row first would then wait on the
+    # counter while this login waits on the user row: a deadlock.
+    real_verify = service.verify_password
+    started = threading.Event()
+    release = threading.Event()
+    paused: list[bool] = []
+
+    def paused_verify(password: str, stored: str | None) -> bool:
+        # The first hash is the login's: the login thread starts before the change.
+        if not paused:
+            paused.append(True)
+            started.set()
+            release.wait(timeout=10)
+        return real_verify(password, stored)
+
+    monkeypatch.setattr(service, "verify_password", paused_verify)
+    outcomes: dict[str, int] = {}
+
+    def login_once():
+        with TestClient(app, headers=_ORIGIN) as other:
+            outcomes["login"] = _login(other, email, PASSWORD).status_code
+
+    def change_once():
+        with TestClient(app, headers=_ORIGIN) as other:
+            other.cookies.set("kinet_session", token)
+            outcomes["change"] = _change_password(other, PASSWORD).status_code
+
+    racer = threading.Thread(target=login_once)
+    racer.start()
+    assert started.wait(timeout=5)
+    changer = threading.Thread(target=change_once)
+    changer.start()
+    time.sleep(0.5)
+    release.set()
+    racer.join(timeout=15)
+    changer.join(timeout=15)
+
+    assert not racer.is_alive() and not changer.is_alive()
+    assert outcomes == {"login": 200, "change": 204}

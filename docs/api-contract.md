@@ -27,6 +27,8 @@ File này giữ quy ước, mã lỗi và luật nghiệp vụ mà OpenAPI khôn
   IP trên mọi email (`429 LOGIN_THROTTLED`). IP `unknown` không tính vào giới hạn theo IP; giới hạn
   theo email vẫn áp dụng. Request login khóa advisory theo IP trong transaction trước khi đếm và ghi
   nhận lỗi để các request đồng thời không vượt ngưỡng.
+- `POST /me/password` đếm password hiện tại sai trên cùng bộ đếm theo email và IP của login: sai đủ 5 lần
+  thì `429 LOGIN_THROTTLED` kể cả khi password đúng; đổi thành công thì đặt lại bộ đếm.
 - `POST /auth/forgot-password` luôn trả `204` và chỉ xếp một job `password_reset` với email chuẩn
   hóa; request không tra user. Worker gửi tối đa một email mỗi user trong 5 phút, chỉ user `active`
   mới nhận, và bỏ job quá một giờ tuổi.
@@ -267,7 +269,7 @@ tên role sau khi role bị xóa.
 | POST | `/api/v1/auth/logout` | Authenticated | `204` |
 | GET | `/api/v1/me` | Authenticated | Hồ sơ + `is_godmode` |
 | PATCH | `/api/v1/me` | Authenticated | Đổi tên, locale |
-| POST | `/api/v1/me/password` | Authenticated | `204`, hủy session khác |
+| POST | `/api/v1/me/password` | Authenticated | `204`, hủy session khác; password hiện tại sai đếm chung với login (`429 LOGIN_THROTTLED` khi vượt ngưỡng) |
 | GET | `/api/v1/users` | Godmode | Danh sách user |
 | PATCH | `/api/v1/users/{user_id}` | Godmode | Đúng một trong email, disabled, is_godmode |
 | GET | `/api/v1/instance/settings` | Godmode | Timezone |
