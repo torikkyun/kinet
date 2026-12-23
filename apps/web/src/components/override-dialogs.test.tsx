@@ -1,7 +1,9 @@
 import { cleanup, render, screen } from "@testing-library/react";
+import { ApiError } from "@/api/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const hooks = vi.hoisted(() => ({
+  updateError: null as unknown,
   assignableRoles: () => ({
     data: { items: [{ id: "role-id", name: "Contributor" }] },
     isError: false,
@@ -17,8 +19,8 @@ const hooks = vi.hoisted(() => ({
     mutateAsync: vi.fn(),
   }),
   updateMember: () => ({
-    error: null,
-    isError: false,
+    error: hooks.updateError,
+    isError: hooks.updateError !== null,
     isPending: false,
     mutateAsync: vi.fn(),
     reset: vi.fn(),
@@ -78,6 +80,28 @@ const member: MemberProjectRead &
 describe("shared override dialogs (S6)", () => {
   beforeEach(() => {
     i18n.changeLanguage("vi")
+    hooks.updateError = null
+  });
+
+  it("links the role select to its validation error", () => {
+    hooks.updateError = new ApiError(422, "VALIDATION_FAILED", {
+      errors: [{ loc: ["body", "role_id"], type: "value_error" }],
+    });
+    render(
+      <OverrideDialog
+        workspaceSlug="acme"
+        project={project}
+        member={member}
+        onClose={() => {}}
+      />,
+    );
+
+    const select = document.getElementById("project-member-override-role");
+    const describedBy = select?.getAttribute("aria-describedby");
+    expect(describedBy).toBe("project-member-override-role-error");
+    expect(document.getElementById(describedBy ?? "")?.textContent).toBe(
+      i18n.t("errors.VALIDATION_FAILED"),
+    );
   });
 
   it("renders the shared role override form", () => {

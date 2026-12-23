@@ -151,6 +151,11 @@ export function OverrideDialog({
                     options.length === 0
                   }
                   ariaInvalid={fieldErrors.has("role_id")}
+                  ariaDescribedBy={
+                    fieldErrors.has("role_id")
+                      ? "project-member-override-role-error"
+                      : undefined
+                  }
                 />
               )}
               <FieldDescription role="status">
@@ -166,7 +171,9 @@ export function OverrideDialog({
                   ` ${t("members.afterOverride", { role: selectedRole.name })}`}
               </FieldDescription>
               {fieldErrors.has("role_id") && (
-                <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                <FieldError id="project-member-override-role-error">
+                  {t("errors.VALIDATION_FAILED")}
+                </FieldError>
               )}
               {!roles.isLoading && !roles.isError && options.length === 0 && (
                 <FieldDescription>
