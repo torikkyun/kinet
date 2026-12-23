@@ -18,6 +18,15 @@
 # success leaves exactly the dump's objects, and any error rolls the whole
 # schema back. --no-owner keeps objects owned by the restoring role
 # (kinet_owner); ACLs for kinet_app and the audit triggers are in the dump.
+#
+# Sessions and unused links in a dump may have been revoked after it was taken,
+# so the same transaction ends every session and cancels every open invitation
+# and password reset. Everyone signs in again; resend open invitations. Accounts
+# disabled and godmode revoked after the dump are active again. Redo those with
+# psql before step 3, because the web app needs the api service:
+#   UPDATE app_user SET status = 'disabled' WHERE email = '...';
+#   UPDATE app_user SET is_godmode = false WHERE email = '...';
+# Passwords changed after the dump are the old ones again.
 set -eu
 
 if [ "$#" -ne 1 ]; then
@@ -46,5 +55,19 @@ echo "restore: restoring $dump into $db"
     echo "CREATE SCHEMA public;"
     echo "GRANT USAGE ON SCHEMA public TO PUBLIC;"
     cat "$sql"
+    # Older dumps may lack these tables: 0002 adds the first two, 0003 the last.
+    cat <<'SQL'
+DO $$
+BEGIN
+    IF to_regclass('public.user_session') IS NOT NULL THEN
+        DELETE FROM public.user_session;
+        UPDATE public.password_reset_token SET used_at = now() WHERE used_at IS NULL;
+    END IF;
+    IF to_regclass('public.invitation') IS NOT NULL THEN
+        UPDATE public.invitation SET used_at = now() WHERE used_at IS NULL;
+    END IF;
+END
+$$;
+SQL
 } | psql --single-transaction -v ON_ERROR_STOP=1 --dbname="$db"
 echo "restore: done"

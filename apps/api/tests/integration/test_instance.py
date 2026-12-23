@@ -5,7 +5,7 @@ from unittest.mock import MagicMock, Mock
 from uuid import uuid7
 
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from src.core.config import settings
 from src.core.db import SessionLocal
@@ -161,15 +161,20 @@ def test_settings_timezone_smtp_password_and_audit(client, caplog):
         assert decrypt_secret(smtp.password_enc) == secret
 
     retained = client.put(
-        "/api/v1/instance/smtp", json={**_SMTP, "host": "retained.example"}
+        "/api/v1/instance/smtp",
+        json={**_SMTP, "host": "retained.example", "password": secret},
     )
     assert retained.status_code == 200
     assert retained.json()["has_password"] is True
-    blank_retained = client.put("/api/v1/instance/smtp", json={**_SMTP, "password": ""})
+    blank_retained = client.put(
+        "/api/v1/instance/smtp",
+        json={**_SMTP, "host": "retained.example", "password": ""},
+    )
     assert blank_retained.status_code == 200
     assert blank_retained.json()["has_password"] is True
     rotated = client.put(
-        "/api/v1/instance/smtp", json={**_SMTP, "password": "rotated-secret"}
+        "/api/v1/instance/smtp",
+        json={**_SMTP, "host": "retained.example", "password": "rotated-secret"},
     )
     assert rotated.status_code == 200
     assert rotated.json()["has_password"] is True
@@ -179,7 +184,8 @@ def test_settings_timezone_smtp_password_and_audit(client, caplog):
             select(AuditLog).where(AuditLog.resource_type == "smtp_settings")
         ).all()
         serialized = json.dumps([row.changes for row in rows])
-        assert len(rows) == 4
+        # create, host change, password rotation; the blank-password PUT writes nothing.
+        assert len(rows) == 3
         assert any(not row.changes for row in rows)
     assert secret not in serialized
     assert "rotated-secret" not in serialized
@@ -188,6 +194,70 @@ def test_settings_timezone_smtp_password_and_audit(client, caplog):
     cleared = client.put("/api/v1/instance/smtp", json={**_SMTP, "password": None})
     assert cleared.status_code == 200
     assert cleared.json()["has_password"] is False
+
+
+def test_moving_smtp_or_dropping_tls_requires_the_password_again(client):
+    _setup_godmode(client)
+    stored = "stored-smtp-secret"
+    client.put(
+        "/api/v1/instance/smtp", json={**_SMTP, "use_tls": True, "password": stored}
+    )
+    with SessionLocal() as session:
+        audits_before = session.scalar(
+            select(func.count())
+            .select_from(AuditLog)
+            .where(AuditLog.resource_type == "smtp_settings")
+        )
+
+    moves = [
+        {**_SMTP, "use_tls": True, "host": "other.example"},
+        {**_SMTP, "use_tls": True, "port": 2525},
+        {**_SMTP, "use_tls": False},
+    ]
+    for body in moves:
+        response = client.put("/api/v1/instance/smtp", json=body)
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "VALIDATION_FAILED"
+        assert response.json()["error"]["params"] == {
+            "errors": [{"loc": ["body", "password"], "type": "password_required"}]
+        }
+    blank = client.put(
+        "/api/v1/instance/smtp",
+        json={**_SMTP, "use_tls": True, "host": "other.example", "password": ""},
+    )
+    assert blank.status_code == 422
+
+    cleared = client.put(
+        "/api/v1/instance/smtp",
+        json={**_SMTP, "use_tls": True, "host": "other.example", "password": None},
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["has_password"] is False
+
+    with SessionLocal() as session:
+        audits_after = session.scalar(
+            select(func.count())
+            .select_from(AuditLog)
+            .where(AuditLog.resource_type == "smtp_settings")
+        )
+    assert audits_after == audits_before + 1
+
+
+def test_setting_and_clearing_the_smtp_password_is_audited_without_the_secret(client):
+    _setup_godmode(client)
+    client.put("/api/v1/instance/smtp", json=_SMTP)
+    secret = "audited-smtp-secret"
+
+    client.put("/api/v1/instance/smtp", json={**_SMTP, "password": secret})
+
+    with SessionLocal() as session:
+        rows = session.scalars(
+            select(AuditLog)
+            .where(AuditLog.resource_type == "smtp_settings")
+            .order_by(AuditLog.occurred_at)
+        ).all()
+    assert rows[-1].changes == {"has_password": {"before": False, "after": True}}
+    assert secret not in json.dumps([row.changes for row in rows])
 
 
 def test_smtp_test_sends_to_mailpit_and_reports_connection_failure(

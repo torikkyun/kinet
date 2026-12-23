@@ -321,6 +321,37 @@ describe("AuditLogView filtering", () => {
     expect(within(dialog).getByText("2026-12-21T03:00:00Z")).not.toBeNull()
   })
 
+  it("shows user-typed prototype names as text and resolves only _id fields", async () => {
+    const roleId = "00000000-0000-4000-8000-000000000009"
+    const source: AuditDataSource = {
+      listLogs: async () => ({
+        items: [{
+          ...record,
+          request_id: "prototype-request",
+          resource_type: "project",
+          action: "update",
+          changes: {
+            description: { before: null, after: "constructor" },
+            name: { before: null, after: "__proto__" },
+            role_id: { before: null, after: roleId },
+          },
+        }],
+        names: { [roleId]: "Editors" },
+        next_cursor: null,
+      }),
+      listActors: async () => [],
+      exportLogs: async () => new Blob(),
+    }
+
+    render(<AuditHarness source={source} />, { wrapper: createWrapper })
+    fireEvent.click((await screen.findAllByRole("button", { name: /View details/ }))[0])
+
+    const dialog = await screen.findByRole("dialog")
+    expect(await within(dialog).findByText("constructor")).not.toBeNull()
+    expect(within(dialog).getByText("__proto__")).not.toBeNull()
+    expect(within(dialog).getByText("Editors")).not.toBeNull()
+  })
+
   it("keeps each separator dot inside the mobile item before it", async () => {
     const source: AuditDataSource = {
       listLogs: async () => ({ items: [record], names: {}, next_cursor: null }),

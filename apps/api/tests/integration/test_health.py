@@ -16,16 +16,12 @@ def test_health_is_503_when_database_is_down(client, monkeypatch):
     assert response.headers["X-Request-Id"]
 
 
-def test_request_id_is_echoed_when_valid(client):
-    response = client.get("/api/v1/health", headers={"X-Request-Id": "client-req-123"})
+def test_request_id_from_client_is_ignored(client):
+    first = client.get("/api/v1/health", headers={"X-Request-Id": "client-req-123"})
+    second = client.get("/api/v1/health", headers={"X-Request-Id": "client-req-123"})
 
-    assert response.headers["X-Request-Id"] == "client-req-123"
-
-
-def test_request_id_is_regenerated_when_invalid(client):
-    response = client.get(
-        "/api/v1/health", headers={"X-Request-Id": "not a valid request id"}
-    )
-
-    assert response.headers["X-Request-Id"] != "not a valid request id"
-    assert response.headers["X-Request-Id"]
+    assert first.headers["X-Request-Id"]
+    assert second.headers["X-Request-Id"]
+    assert first.headers["X-Request-Id"] != "client-req-123"
+    assert second.headers["X-Request-Id"] != "client-req-123"
+    assert first.headers["X-Request-Id"] != second.headers["X-Request-Id"]

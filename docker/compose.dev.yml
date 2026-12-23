@@ -26,7 +26,8 @@ services:
   dbx:
     image: t8y2/dbx:latest
     ports:
-      - "4224:4224"
+      # Loopback only: dev has weak credentials and an open mailbox.
+      - "127.0.0.1:4224:4224"
     volumes:
       - dbx-data:/app/data
     restart: unless-stopped
@@ -44,7 +45,7 @@ services:
       # loopback is trusted; prod sets this to Caddy's address.
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       postgres-dev:
         condition: service_healthy
@@ -69,8 +70,8 @@ services:
   mailpit:
     image: axllent/mailpit:latest
     ports:
-      - "8025:8025"
-      - "1025:1025"
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
     environment:
       MP_SMTP_AUTH_ACCEPT_ANY: "1"
       MP_SMTP_AUTH_ALLOW_INSECURE: "1"
@@ -83,7 +84,7 @@ services:
       VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
       CHOKIDAR_USEPOLLING: "true"
     ports:
-      - "3101:3101"
+      - "127.0.0.1:3101:3101"
     depends_on:
       - api-dev
     volumes:

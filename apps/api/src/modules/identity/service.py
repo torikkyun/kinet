@@ -28,6 +28,8 @@ from src.modules.identity.models import (
     UserSession,
 )
 from src.modules.identity.rules import (
+    FORGOT_PASSWORD_MAX_REQUESTS,
+    FORGOT_PASSWORD_THROTTLE_KEY,
     SESSION_TTL,
     THROTTLE_LOCK,
     THROTTLE_MAX_FAILURES,
@@ -217,6 +219,7 @@ def _open_throttle(session: Session, email: str, now: datetime) -> LoginThrottle
         ip_failures = session.scalar(
             select(func.coalesce(func.sum(LoginThrottle.failed_count), 0)).where(
                 LoginThrottle.ip == ip,
+                LoginThrottle.email != FORGOT_PASSWORD_THROTTLE_KEY,
                 LoginThrottle.window_started_at > now - THROTTLE_WINDOW,
             )
         )
@@ -279,6 +282,17 @@ def login(session: Session, payload: LoginRequest) -> LoginResult:
 
 def request_password_reset(session: Session, payload: ForgotPasswordRequest) -> None:
     """Queue the same normalized-email job regardless of account existence."""
+    # Checked before the job is queued and without reading the user, so the
+    # answer cannot reveal whether the email exists.
+    ip = _request_ip()
+    if ip != UNKNOWN_IP:
+        now = utcnow()
+        counter = _lock_throttle(session, FORGOT_PASSWORD_THROTTLE_KEY, now)
+        if now - counter.window_started_at >= THROTTLE_WINDOW:
+            _reset_throttle(counter, now)
+        if counter.failed_count >= FORGOT_PASSWORD_MAX_REQUESTS:
+            raise AppError(ErrorCode.TOO_MANY_REQUESTS)
+        counter.failed_count += 1
     email = normalize_email(payload.email)
     outbox.enqueue(session, "password_reset", {"email": email})
 
@@ -474,6 +488,7 @@ def change_password(
     if current_token:
         others = others.where(UserSession.token_hash != hash_token(current_token))
     session.execute(others)
+    _cancel_pending_tokens(session, user.id, now)
     audit.record(session, "user", user.id, "password_change", None, None)
     return None
 
@@ -497,21 +512,19 @@ def _cancel_pending_tokens(session: Session, user_id: UUID, now: datetime) -> No
     )
 
 
-def _lock_godmode_rows(session: Session) -> list[AppUser]:
-    return list(
-        session.scalars(
-            select(AppUser)
-            .where(AppUser.is_godmode.is_(True))
-            .order_by(AppUser.id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        ).all()
-    )
-
-
 def _require_another_active_godmode(session: Session, target: AppUser) -> None:
-    godmodes = _lock_godmode_rows(session)
-    if not any(user.id != target.id and user.status == "active" for user in godmodes):
+    # The godmode lock already serialises these changes. Locking the other
+    # godmode rows here deadlocks with invites, which hold their inviter's row.
+    other = session.scalar(
+        select(AppUser.id)
+        .where(
+            AppUser.id != target.id,
+            AppUser.is_godmode.is_(True),
+            AppUser.status == "active",
+        )
+        .limit(1)
+    )
+    if other is None:
         raise AppError(ErrorCode.LAST_GODMODE)
 
 
@@ -541,7 +554,6 @@ def _set_disabled(
         )
         return user_read(target)
 
-    _take_godmode_lock(session)
     target = _lock_user(session, target_row.id)
     if target.status == "disabled":
         return user_read(target)
@@ -562,8 +574,6 @@ def _set_godmode(
     if value is False and target_row.id == caller_id:
         raise AppError(ErrorCode.SELF_MODIFY_FORBIDDEN)
 
-    if value is False:
-        _take_godmode_lock(session)
     target = _lock_user(session, target_row.id)
     # N4: the no-op comparison has to run on the locked row. Compared before the
     # lock, two concurrent grants both passed it and each wrote an audit row
@@ -611,6 +621,16 @@ def _change_email(session: Session, target: AppUser, email: str) -> UserRead:
 def update_user(
     session: Session, caller_id: UUID, target_id: UUID, payload: UserPatch
 ) -> UserRead:
+    # Taken before the caller is re-read so a revoke that is still uncommitted
+    # blocks this request instead of letting a revoked caller act on stale state.
+    _take_godmode_lock(session)
+    caller_status, caller_is_godmode = session.execute(
+        select(AppUser.status, AppUser.is_godmode).where(AppUser.id == caller_id)
+    ).one()
+    if caller_status != "active":
+        raise AppError(ErrorCode.UNAUTHENTICATED)
+    if not caller_is_godmode:
+        raise AppError(ErrorCode.NOT_FOUND)
     target = session.get(AppUser, target_id)
     if target is None:
         raise AppError(ErrorCode.NOT_FOUND)

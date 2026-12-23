@@ -36,7 +36,11 @@ RoleName = Annotated[
     StringConstraints(strip_whitespace=True, min_length=1, max_length=80),
     AfterValidator(reject_control_characters),
 ]
-RoleDescription = Annotated[str, AfterValidator(_reject_description_controls)]
+RoleDescription = Annotated[
+    str,
+    StringConstraints(max_length=10_000),
+    AfterValidator(_reject_description_controls),
+]
 
 
 class WorkspaceCan(BaseModel):

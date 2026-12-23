@@ -58,6 +58,9 @@ SENSITIVE_MARKERS = (
 
 def is_sensitive_field(name: str) -> bool:
     normalized = str(name).strip().lower()
+    # A boolean flag that says whether a password is stored; it is not the secret.
+    if normalized == "has_password":
+        return False
     return normalized in SENSITIVE_FIELDS or any(
         marker in normalized for marker in SENSITIVE_MARKERS
     )

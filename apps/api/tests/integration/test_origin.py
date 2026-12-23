@@ -107,9 +107,9 @@ def test_a_lookalike_origin_with_the_allowed_prefix_is_forbidden():
     assert response.json()["error"]["code"] == "ORIGIN_FORBIDDEN"
 
 
-def test_the_rejection_keeps_the_client_request_id():
+def test_the_rejection_carries_a_server_request_id():
     response = _post({"X-Request-Id": "origin-rejection-1"})
 
     assert response.status_code == 403
-    assert response.headers["X-Request-Id"] == "origin-rejection-1"
-    assert response.json()["error"]["request_id"] == "origin-rejection-1"
+    assert response.headers["X-Request-Id"] != "origin-rejection-1"
+    assert response.json()["error"]["request_id"] == response.headers["X-Request-Id"]

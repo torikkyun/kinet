@@ -482,6 +482,7 @@ export function EmailTemplatesSection() {
                       id="email-template-body"
                       name="body"
                       ref={bodyRef}
+                      maxLength={50000}
                       value={current.body}
                       aria-invalid={fieldErrors.has("body") || undefined}
                       aria-describedby={fieldErrors.has("body") ? "email-template-body-error" : undefined}

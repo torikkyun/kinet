@@ -170,6 +170,21 @@ describe("audit diff", () => {
     )).toBe("00000000…0102")
   })
 
+  it("does not resolve user-typed text through inherited object keys", () => {
+    const names = { "00000000-0000-4000-8000-000000000102": "Deleted role" }
+    expect(displayAuditValue("constructor", names, "(empty)", "description")).toBe("constructor")
+    expect(displayAuditValue("__proto__", names, "(empty)", "description")).toBe("__proto__")
+    expect(displayAuditValue("constructor", names, "(empty)", "role_id")).toBe("constructor")
+    expect(displayAuditValue("__proto__", names, "(empty)", "role_id")).toBe("__proto__")
+  })
+
+  it("resolves names only for _id fields", () => {
+    const names = { "00000000-0000-4000-8000-000000000102": "Deleted role" }
+    const roleId = "00000000-0000-4000-8000-000000000102"
+    expect(displayAuditValue(roleId, names, "(empty)", "role_id")).toBe("Deleted role")
+    expect(displayAuditValue(roleId, names, "(empty)", "description")).toBe(roleId)
+  })
+
   it("uses the API role grant ID and omits technical resource/action fields", () => {
     const roleId = "00000000-0000-4000-8000-000000000102"
     const record = {

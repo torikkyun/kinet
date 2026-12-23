@@ -7,6 +7,7 @@ import functools
 import io
 import json
 import logging
+import re
 from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Any, Mapping, Protocol
@@ -563,6 +564,8 @@ CSV_COLUMNS = (
 
 # A cell starting with one of these would run as a formula in Excel/LibreOffice.
 _FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r", "\n")
+# Excel with a `;` list separator starts a new cell here, so the guard must too.
+_FORMULA_AFTER_SEPARATOR = re.compile(r'([;\t\r\n][ "]*)([=+\-@])')
 
 _connection_slot = contextlib.asynccontextmanager(limit_connections)
 
@@ -583,6 +586,7 @@ def _csv_cell(value: Any) -> str:
         text = json.dumps(value, ensure_ascii=False)
     else:
         text = str(value)
+    text = _FORMULA_AFTER_SEPARATOR.sub(r"\1'\2", text)
     if text.startswith(_FORMULA_STARTS):
         return "'" + text
     return text

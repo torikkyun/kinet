@@ -168,7 +168,7 @@ function auditDiffValue(
   if (field === "status" && typeof value === "string") {
     return t(`audit.userStatuses.${value}`, { defaultValue: value })
   }
-  return displayAuditValue(value, names, t("audit.emptyValue"))
+  return displayAuditValue(value, names, t("audit.emptyValue"), field)
 }
 
 function AuditDiffValue({

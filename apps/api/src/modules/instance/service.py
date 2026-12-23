@@ -98,6 +98,23 @@ def update_smtp_settings(
         select(SmtpSettings).where(SmtpSettings.id == 1).with_for_update()
     )
     created = row is None
+    if not created and row.password_enc is not None:
+        moves = (
+            payload.host != row.host
+            or payload.port != row.port
+            or (row.use_tls and not payload.use_tls)
+        )
+        clears = "password" in payload.model_fields_set and payload.password is None
+        # Do not send the stored password to a new server or a plain connection.
+        if moves and not payload.password and not clears:
+            raise AppError(
+                ErrorCode.VALIDATION_FAILED,
+                params={
+                    "errors": [
+                        {"loc": ["body", "password"], "type": "password_required"}
+                    ]
+                },
+            )
     if row is None:
         row = SmtpSettings(
             id=1,

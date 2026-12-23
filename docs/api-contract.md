@@ -14,8 +14,15 @@ File này giữ quy ước, mã lỗi và luật nghiệp vụ mà OpenAPI khôn
 - Mọi list phân trang cursor: `?cursor=&limit=` (mặc định 50, tối đa 200) →
   `{"items": [...], "next_cursor": "..." | null}`. Cursor là chuỗi đục, FE trả nguyên giá trị.
 - Mọi response, trừ preflight CORS, có header `X-Request-Id` và đúng một header
-  `Cache-Control: no-store` (trừ khi route tự đặt giá trị khác).
+  `Cache-Control: no-store` (trừ khi route tự đặt giá trị khác). Request id do server sinh cho mỗi
+  request; header `X-Request-Id` client gửi lên bị bỏ qua. Client đọc id từ response.
 - Tài nguyên trả kèm `can`: các boolean server tính, FE chỉ đọc, không suy quyền.
+- Ở prod, Caddy chặn body `/api` quá 512 KB bằng `413` trước khi tới API, nên response này không có JSON
+  lỗi và không có `X-Request-Id`.
+- Giới hạn đầu vào (vượt thì `422 VALIDATION_FAILED`, không ghi gì): mô tả project và role 10.000
+  ký tự; body template email 50.000; SMTP `username` 320, `password` 1.000; `overrides` của lời mời
+  200 phần tử. Tên người (`name`) không chứa ký tự điều khiển. Email tối đa 320 ký tự, không chứa
+  `, ; : < > ( ) [ ] \ "` ở hai bên `@`, và không chứa chuỗi `=?`.
 
 ## Auth
 
@@ -30,9 +37,12 @@ File này giữ quy ước, mã lỗi và luật nghiệp vụ mà OpenAPI khôn
   nhận lỗi để các request đồng thời không vượt ngưỡng.
 - `POST /me/password` đếm password hiện tại sai trên cùng bộ đếm theo email và IP của login: sai đủ 5 lần
   thì `429 LOGIN_THROTTLED` kể cả khi password đúng; đổi thành công thì đặt lại bộ đếm.
-- `POST /auth/forgot-password` luôn trả `204` và chỉ xếp một job `password_reset` với email chuẩn
-  hóa; request không tra user. Worker gửi tối đa một email mỗi user trong 5 phút, chỉ user `active`
-  mới nhận, và bỏ job quá một giờ tuổi.
+- `POST /auth/forgot-password` xếp một job `password_reset` với email chuẩn hóa và trả `204`; request
+  không tra user, nên câu trả lời không cho biết email có tồn tại hay không. Mỗi IP được tối đa 30
+  request trong 15 phút, vượt thì `429 TOO_MANY_REQUESTS` và không xếp job. IP `unknown` không bị
+  giới hạn. Bộ đếm này không tính vào giới hạn đăng nhập theo IP. Worker gửi tối đa một email mỗi
+  user trong 5 phút, chỉ user `active` mới nhận, và bỏ job quá một giờ tuổi. Worker xử lý job
+  `password_reset` sau mọi loại job khác.
 
 ## `can`
 
@@ -112,6 +122,7 @@ Ví dụ workspace: `{"read": true, "update": false, "archive": false, "create_p
 | 422 | `TEMPLATE_VARIABLE_UNKNOWN` | Template dùng biến không có trong danh sách cho phép |
 | 429 | `LOGIN_THROTTLED` | Vượt ngưỡng đăng nhập sai, hoặc đổi password sai quá ngưỡng (dùng chung bộ đếm với login) |
 | 429 | `RESEND_TOO_SOON` | Gửi lại lời mời khi lần gửi trước chưa tới 60 giây |
+| 429 | `TOO_MANY_REQUESTS` | Vượt 30 request `forgot-password` mỗi IP trong 15 phút |
 | 501 | `NOT_IMPLEMENTED` | Route stub của contract chưa có service |
 | 502 | `SMTP_SEND_FAILED` | SMTP provider báo lỗi khi gửi thử |
 | 500 | `INTERNAL_ERROR` | Lỗi không lường trước |
@@ -186,6 +197,9 @@ mutation bên trong trả `409 ARCHIVED`, trừ unarchive và thu hồi membersh
 - `GET /instance/smtp` trả `null` khi instance chưa cấu hình SMTP.
 - `PUT /instance/smtp`: `password` vắng mặt hoặc chuỗi rỗng giữ mật khẩu đã lưu;
   `password: null` xóa mật khẩu đã lưu. API không bao giờ trả mật khẩu, chỉ `has_password`.
+- Khi đang có mật khẩu lưu, đổi `host` hoặc `port`, hoặc tắt `use_tls`, thì phải gửi lại `password`
+  (chuỗi khác rỗng) hoặc `null` để xóa. Thiếu thì `422 VALIDATION_FAILED` với
+  `params.errors: [{"loc": ["body", "password"], "type": "password_required"}]` và không ghi gì.
 
 ## Audit
 
@@ -229,7 +243,9 @@ Bộ lọc dùng chung cho `GET .../audit-logs` và `.csv`:
 - UTF-8 có BOM ở đầu file (Excel đọc đúng tiếng Việt), chỉ một BOM. Không có dòng nào thì file vẫn
   có dòng tiêu đề.
 - Ô bắt đầu bằng `=`, `+`, `-`, `@`, tab, CR hoặc LF được thêm `'` phía trước để Excel không chạy
-  công thức (tên, user agent, request id do người dùng kiểm soát nên áp dụng cho mọi ô).
+  công thức. Excel tiếng Việt tách cột bằng `;`, nên `=`, `+`, `-`, `@` đứng sau `;`, tab, CR hoặc LF
+  (kể cả khi giữa có dấu cách hay `"`) cũng được thêm `'`. Áp dụng cho mọi ô, kể cả JSON trong
+  `changes`, vì tên và user agent do người dùng kiểm soát.
 - File đọc theo lô 500 dòng (keyset `occurred_at desc, id desc`), mỗi lô một kết nối ngắn: client tải
   chậm không giữ kết nối. Mỗi lô kiểm lại người gọi: user bị vô hiệu hóa/xóa hoặc `is_godmode` thay
   đổi giữa chừng thì lô sau raise và kết nối bị đứt; đăng xuất không cắt lần tải đang chạy (token
@@ -264,13 +280,13 @@ tên role sau khi role bị xóa.
 | GET | `/api/v1/setup` | Public | Instance đã đóng thiết lập chưa |
 | POST | `/api/v1/setup` | Public | Tạo godmode đầu tiên; `201`, đóng thiết lập |
 | POST | `/api/v1/auth/login` | Public | `200` + cookie session |
-| POST | `/api/v1/auth/forgot-password` | Public | Luôn `204` |
+| POST | `/api/v1/auth/forgot-password` | Public | `204`; `429 TOO_MANY_REQUESTS` khi vượt 30 request mỗi IP trong 15 phút |
 | POST | `/api/v1/auth/reset-password` | Public | `204` |
 | POST | `/api/v1/auth/activate` | Public | `200` + cookie session |
 | POST | `/api/v1/auth/logout` | Authenticated | `204` |
 | GET | `/api/v1/me` | Authenticated | Hồ sơ + `is_godmode` |
 | PATCH | `/api/v1/me` | Authenticated | Đổi tên, locale |
-| POST | `/api/v1/me/password` | Authenticated | `204`, hủy session khác; password hiện tại sai đếm chung với login (`429 LOGIN_THROTTLED` khi vượt ngưỡng) |
+| POST | `/api/v1/me/password` | Authenticated | `204`, hủy session khác và mọi link reset còn lại; password hiện tại sai đếm chung với login (`429 LOGIN_THROTTLED` khi vượt ngưỡng) |
 | GET | `/api/v1/users` | Godmode | Danh sách user |
 | PATCH | `/api/v1/users/{user_id}` | Godmode | Đúng một trong email, disabled, is_godmode |
 | GET | `/api/v1/instance/settings` | Godmode | Timezone |

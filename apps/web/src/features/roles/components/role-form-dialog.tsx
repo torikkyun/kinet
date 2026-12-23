@@ -157,6 +157,7 @@ export function RoleFormDialog({
                 </FieldLabel>
                 <Input
                   id="role-description"
+                  maxLength={10000}
                   value={description}
                   disabled={pending || submitting}
                   aria-invalid={descriptionError || undefined}

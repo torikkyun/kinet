@@ -1,4 +1,3 @@
-import re
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
 from uuid import UUID, uuid7
@@ -10,7 +9,7 @@ REQUEST_ID_HEADER = "X-Request-Id"
 SUPPORTED_LOCALES = ("vi", "en")
 DEFAULT_LOCALE = "vi"
 
-_REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+USER_AGENT_MAX_LENGTH = 512
 
 
 @dataclass(slots=True, frozen=True)
@@ -63,14 +62,9 @@ def new_request_id() -> str:
     return str(uuid7())
 
 
-def clean_request_id(value: str | None) -> str | None:
-    """Return the client request id when it is safe to echo, otherwise None."""
-    if value is None:
-        return None
-    candidate = value.strip()
-    if _REQUEST_ID_PATTERN.match(candidate):
-        return candidate
-    return None
+def _user_agent(request: Request) -> str | None:
+    value = request.headers.get("user-agent", "")[:USER_AGENT_MAX_LENGTH]
+    return value or None
 
 
 def _client_ip(request: Request) -> str | None:
@@ -93,7 +87,7 @@ def _locale_from_request(request: Request) -> str:
 
 
 class RequestContextMiddleware:
-    """Build a RequestContext per request and echo/normalize X-Request-Id.
+    """Build a RequestContext per request and echo the server-made X-Request-Id.
 
     Raw ASGI rather than BaseHTTPMiddleware: the latter turns an app error
     after a 200 into a normal end-of-stream, making a truncated CSV look full.
@@ -108,14 +102,13 @@ class RequestContextMiddleware:
             return
 
         request = Request(scope)
-        request_id = (
-            clean_request_id(request.headers.get(REQUEST_ID_HEADER)) or new_request_id()
-        )
+        # The client's X-Request-Id is ignored: the server alone issues ids.
+        request_id = new_request_id()
         context = RequestContext(
             request_id=request_id,
             actor=None,
             ip=_client_ip(request),
-            user_agent=request.headers.get("user-agent"),
+            user_agent=_user_agent(request),
             locale=_locale_from_request(request),
         )
         # The state copy survives for exception handlers; the contextvar copy is

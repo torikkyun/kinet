@@ -69,6 +69,8 @@ services:
       # COOKIE_SECURE is intentionally unset: the code default is true in prod.
       # Caddy is the only peer allowed to set X-Forwarded-* (see networks).
       FORWARDED_ALLOW_IPS: 172.28.0.10
+    # Idle use is about 150 MB. A spike restarts this container, not the host.
+    mem_limit: 1g
     depends_on:
       migrate:
         condition: service_completed_successfully
