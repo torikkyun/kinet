@@ -1069,9 +1069,11 @@ describe("RolesPage", () => {
       (screen.getByRole("textbox", { name: "Role name" }) as HTMLInputElement)
         .value,
     ).toBe("Owner")
+    const taken = screen.getByText("That role name is already used in this workspace.")
     expect(
-      screen.getByText("That role name is already used in this workspace."),
-    ).toBeTruthy()
+      screen.getByRole("textbox", { name: "Role name" }).getAttribute("aria-describedby"),
+    ).toBe("role-name-taken-error")
+    expect(document.getElementById("role-name-taken-error")).toBe(taken)
   })
 
   it("shows ROLE_IN_USE in the delete dialog without closing it", async () => {
@@ -1244,8 +1246,16 @@ describe("RolesPage", () => {
         .getAttribute("aria-invalid"),
     ).toBe("true")
     expect(
+      screen
+        .getByRole("textbox", { name: "Role name" })
+        .getAttribute("aria-describedby"),
+    ).toBe("role-name-validation-error")
+    expect(
       screen.getByText("The submitted data is invalid. Check the fields."),
     ).toBeTruthy()
+    expect(document.getElementById("role-name-validation-error")?.textContent).toBe(
+      "The submitted data is invalid. Check the fields.",
+    )
   })
 
   it("reports NOT_FOUND after a role target disappears", async () => {
