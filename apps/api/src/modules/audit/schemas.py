@@ -12,7 +12,7 @@ from src.core.schemas import ActorType
 class AuditResourceType(StrEnum):
     """resource_type values written to audit_log (docs/api-contract.md).
 
-    M2/M3 add their own names here when they start writing audit rows.
+    Add a name here when a module starts writing audit rows.
     """
 
     USER = "user"
@@ -68,7 +68,7 @@ class AuditActorList(BaseModel):
 
 @dataclass(frozen=True, slots=True)
 class AuditFilters:
-    """Filters shared by the workspace and instance audit screens (spec 3.5)."""
+    """Filters shared by the workspace and instance audit screens."""
 
     actor_id: UUID | None = None
     actor_type: ActorType | None = None
