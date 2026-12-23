@@ -60,8 +60,10 @@ export function MemberEmailStatus({
   const canResend = member.can.resend_invite
   const canResendNow = canResend && member.invite?.status !== "sending"
   const smtpNotConfigured = error instanceof ApiError && error.code === "SMTP_NOT_CONFIGURED"
+  // Resend cooldown is not fixed in email settings, so it gets no link.
+  const resendTooSoon = error instanceof ApiError && error.code === "RESEND_TOO_SOON"
   const showGodmodeEmailLink =
-    isGodmode && (member.invite?.status === "failed" || smtpNotConfigured)
+    isGodmode && !resendTooSoon && (member.invite?.status === "failed" || smtpNotConfigured)
 
   return (
     <div className="flex flex-col items-start gap-1">

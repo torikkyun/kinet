@@ -62,9 +62,12 @@ export function ProfileForm({ me }: { me: Me }) {
                   updateProfile.reset()
                 }}
                 aria-invalid={hasFieldError("name") || undefined}
+                aria-describedby={hasFieldError("name") ? "account-name-error" : undefined}
                 required
               />
-              {hasFieldError("name") && <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>}
+              {hasFieldError("name") && (
+                <FieldError id="account-name-error">{t("errors.VALIDATION_FAILED")}</FieldError>
+              )}
             </Field>
             <Field>
               <FieldLabel htmlFor="account-email">{t("account.email")}</FieldLabel>
@@ -80,8 +83,11 @@ export function ProfileForm({ me }: { me: Me }) {
                   updateProfile.reset()
                 }}
                 ariaInvalid={hasFieldError("locale")}
+                ariaDescribedBy={hasFieldError("locale") ? "account-locale-error" : undefined}
               />
-              {hasFieldError("locale") && <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>}
+              {hasFieldError("locale") && (
+                <FieldError id="account-locale-error">{t("errors.VALIDATION_FAILED")}</FieldError>
+              )}
             </Field>
             {updateProfile.isSuccess && (
               <Alert>

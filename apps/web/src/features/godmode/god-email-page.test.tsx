@@ -495,7 +495,12 @@ describe("GodEmailPage SMTP section", () => {
     expect(fromName.getAttribute("aria-invalid")).toBe("true")
     expect(fieldFor(fromName).getAttribute("data-invalid")).toBe("true")
     expect(within(fieldFor(fromName)).getByText(i18n.t("errors.VALIDATION_FAILED"))).not.toBeNull()
+    expect(fromName.getAttribute("aria-describedby")).toBe("smtp-from-name-error")
+    expect(document.getElementById("smtp-from-name-error")?.textContent).toBe(
+      i18n.t("errors.VALIDATION_FAILED"),
+    )
     expect(host.getAttribute("aria-invalid")).toBeNull()
+    expect(host.getAttribute("aria-describedby")).toBeNull()
     expect(fieldFor(host).getAttribute("data-invalid")).toBeNull()
     expect(screen.queryByText(i18n.t("auth.errorTitle"))).toBeNull()
   })

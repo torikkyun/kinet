@@ -211,7 +211,7 @@ describe("GodSettingsPage", () => {
     }
   })
 
-  it("shows VALIDATION_FAILED at the timezone field", async () => {
+  it("shows the rejected timezone message at the timezone field", async () => {
     vi.stubGlobal(
       "fetch",
       defaultFetch(() =>
@@ -235,14 +235,45 @@ describe("GodSettingsPage", () => {
     await chooseTimezone(input, "Bangkok", "Asia/Bangkok")
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
 
-    expect(await screen.findByText(i18n.t("errors.VALIDATION_FAILED"))).not.toBeNull()
+    const message = await screen.findByText(i18n.t("instanceSettings.timezoneInvalid"))
     expect(input.getAttribute("aria-invalid")).toBe("true")
+    expect(input.getAttribute("aria-describedby")).toBe("instance-timezone-error")
+    expect(document.getElementById("instance-timezone-error")).toBe(message)
     expect(
       input.closest('[data-slot="field"]')?.getAttribute("data-invalid"),
     ).toBe("true")
     expect(screen.queryByText(i18n.t("auth.errorTitle"))).toBeNull()
     expect(patchBodies).toEqual([{ timezone: "Asia/Bangkok" }])
     expect((screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it("sends other validation failures to the shared error alert", async () => {
+    vi.stubGlobal(
+      "fetch",
+      defaultFetch(() =>
+        jsonResponse(
+          {
+            error: {
+              code: "VALIDATION_FAILED",
+              params: {
+                errors: [{ loc: ["body", "name"], type: "value_error" }],
+              },
+              request_id: "00000000-0000-4000-8000-000000000097",
+            },
+          },
+          422,
+        ),
+      ),
+    )
+
+    renderPage()
+    const input = (await screen.findByLabelText("IANA timezone")) as HTMLInputElement
+    await chooseTimezone(input, "Bangkok", "Asia/Bangkok")
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
+
+    expect(await screen.findByText(i18n.t("auth.errorTitle"))).not.toBeNull()
+    expect(screen.queryByText(i18n.t("instanceSettings.timezoneInvalid"))).toBeNull()
+    expect(input.getAttribute("aria-invalid")).toBeNull()
   })
 
   it("shows other API failures with the shared error alert", async () => {

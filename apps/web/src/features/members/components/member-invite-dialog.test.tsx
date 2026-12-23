@@ -90,6 +90,33 @@ describe("MemberInviteDialog override validation", () => {
     expect(await screen.findByText(i18n.t("errors.VALIDATION_FAILED"))).toBeTruthy()
   })
 
+  it("links the invalid email and name inputs to their visible errors", async () => {
+    inviteMock.loc = ["body", "email"]
+    render(
+      <MemberInviteDialog
+        workspaceSlug="acme"
+        workspaceName="Acme"
+        projects={[]}
+        roles={[]}
+        rolesLoading={false}
+        rolesError={null}
+        onRetryRoles={() => {}}
+        onClose={() => {}}
+      />,
+    )
+
+    const email = screen.getByLabelText("Email")
+    fireEvent.change(email, { target: { value: "member@example.com" } })
+    fireEvent.submit(email.closest("form")!)
+
+    await screen.findByText(i18n.t("errors.VALIDATION_FAILED"))
+    expect(email.getAttribute("aria-describedby")).toBe("member-invite-email-error")
+    expect(document.getElementById("member-invite-email-error")?.textContent).toBe(
+      i18n.t("errors.VALIDATION_FAILED"),
+    )
+    expect(screen.getByLabelText(i18n.t("members.name")).getAttribute("aria-describedby")).toBeNull()
+  })
+
   it("shows the translated email language label", () => {
     render(
       <MemberInviteDialog

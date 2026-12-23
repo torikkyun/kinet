@@ -105,6 +105,7 @@ function CreateWorkspaceForm({
                 maxLength={120}
                 pattern=".*\S.*"
                 aria-invalid={nameInvalid || undefined}
+                aria-describedby={nameInvalid ? "workspace-name-error" : undefined}
                 onChange={(event) => {
                   const nextName = event.target.value
                   setName(nextName)
@@ -113,7 +114,9 @@ function CreateWorkspaceForm({
                 }}
                 required
               />
-              {nameInvalid && <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>}
+              {nameInvalid && (
+                <FieldError id="workspace-name-error">{t("errors.VALIDATION_FAILED")}</FieldError>
+              )}
             </Field>
             <Field data-invalid={slugInvalid || undefined}>
               <FieldLabel htmlFor="workspace-slug">{t("godWorkspaces.slug")}</FieldLabel>
@@ -126,6 +129,7 @@ function CreateWorkspaceForm({
                 pattern="[a-z0-9\-]{2,40}"
                 autoCapitalize="none"
                 aria-invalid={slugInvalid || undefined}
+                aria-describedby={slugInvalid ? "workspace-slug-error" : undefined}
                 onChange={(event) => {
                   setSlug(event.target.value)
                   setManualSlug(true)
@@ -135,7 +139,7 @@ function CreateWorkspaceForm({
               />
               <FieldDescription>{t("godWorkspaces.slugDescription")}</FieldDescription>
               {slugInvalid && (
-                <FieldError>
+                <FieldError id="workspace-slug-error">
                   {slugTaken ? t("errors.SLUG_TAKEN") : t("errors.VALIDATION_FAILED")}
                 </FieldError>
               )}

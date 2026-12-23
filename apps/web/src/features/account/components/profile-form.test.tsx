@@ -58,4 +58,25 @@ describe("ProfileForm field validation", () => {
     expect(locale.getAttribute("aria-invalid")).toBe("true")
     expect(locale.closest("[data-invalid]")).not.toBeNull()
   })
+
+  it("points the invalid name input at its visible error text", () => {
+    render(<ProfileForm me={user} />)
+
+    const name = screen.getByLabelText(i18n.t("account.name"))
+    const describedBy = name.getAttribute("aria-describedby") ?? ""
+    expect(describedBy).not.toBe("")
+    expect(document.getElementById(describedBy)?.textContent).toBe(i18n.t("errors.VALIDATION_FAILED"))
+  })
+
+  it("points the invalid locale trigger at its visible error text", () => {
+    profileState.error = new ApiError(422, "VALIDATION_FAILED", {
+      errors: [{ loc: ["body", "locale"], type: "enum" }]
+    })
+
+    render(<ProfileForm me={user} />)
+
+    const locale = screen.getByRole("combobox", { name: /Ngôn ngữ/ })
+    const describedBy = locale.getAttribute("aria-describedby") ?? ""
+    expect(document.getElementById(describedBy)?.textContent).toBe(i18n.t("errors.VALIDATION_FAILED"))
+  })
 })

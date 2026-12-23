@@ -265,10 +265,58 @@ describe("GodUsersPage", () => {
 
     if (scenario.fieldError) {
       expect(await screen.findByText(i18n.t(`errors.${scenario.code}`))).not.toBeNull()
-      expect(screen.getByLabelText("Email").getAttribute("aria-invalid")).toBe("true")
+      const email = screen.getByLabelText("Email")
+      expect(email.getAttribute("aria-invalid")).toBe("true")
+      expect(email.getAttribute("aria-describedby")).toBe("god-user-email-error")
+      expect(document.getElementById("god-user-email-error")?.textContent).toBe(
+        i18n.t(`errors.${scenario.code}`),
+      )
     } else {
       expect(await screen.findByText(i18n.t(`errors.${scenario.code}`))).not.toBeNull()
     }
+  })
+
+  it("reloads the user list after a NOT_FOUND save and keeps the error in the dialog", async () => {
+    let listed = [user()]
+    let listCalls = 0
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url === "/api/v1/me") {
+        return jsonResponse({
+          id: SELF_ID,
+          email: "admin@example.test",
+          name: "Godmode Admin",
+          locale: "en",
+          kind: "human",
+          status: "active",
+          is_godmode: true,
+        })
+      }
+      if (url === "/api/v1/users?limit=50") {
+        listCalls += 1
+        return jsonResponse({ items: listed, next_cursor: null })
+      }
+      if (url === `/api/v1/users/${TARGET_ID}` && init?.method === "PATCH") {
+        listed = []
+        return jsonResponse({ error: { code: "NOT_FOUND", params: null } }, 404)
+      }
+      throw new Error(`Unexpected request: ${init?.method ?? "GET"} ${url}`)
+    })
+    vi.stubGlobal("fetch", fetchMock)
+
+    renderPage()
+    await screen.findByRole("row", { name: /Sam User/ })
+    await selectUserAction("Sam User", "Disable")
+    fireEvent.click(screen.getByRole("button", { name: /^Disable$/ }))
+
+    expect(await screen.findByText(i18n.t("errors.NOT_FOUND"))).not.toBeNull()
+    await waitFor(() => {
+      expect(listCalls).toBe(2)
+    })
+    await waitFor(() => {
+      expect(screen.queryByRole("row", { name: /Sam User/ })).toBeNull()
+    })
+    expect(screen.getByText(i18n.t("errors.NOT_FOUND"))).not.toBeNull()
   })
 
   it("explains how to re-invite an enabled account returned to invited status", async () => {

@@ -172,6 +172,7 @@
   "workspaceSettings": {
     "title": "Workspace settings",
     "description": "Update the workspace name. The slug cannot be changed.",
+    "readOnlyDescription": "You can't edit these details.",
     "general": "General",
     "generalDescription": "The workspace name can change after creation.",
     "name": "Workspace name",
@@ -257,7 +258,8 @@
     "empty": "No matching timezones.",
     "save": "Save changes",
     "saving": "Saving…",
-    "saved": "Timezone saved."
+    "saved": "Timezone saved.",
+    "timezoneInvalid": "The server does not accept this time zone. Choose another one."
   },
   "projects": {
     "title": "Projects",
@@ -466,6 +468,7 @@
   "projectSettings": {
     "title": "Project settings",
     "description": "Project key: {{key}}",
+    "readOnlyDescription": "Project key: {{key}}. You can't edit these details.",
     "general": "General",
     "generalDescription": "The project key cannot be changed after creation.",
     "descriptionLabel": "Description",

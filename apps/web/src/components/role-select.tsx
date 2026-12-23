@@ -20,6 +20,7 @@ export function RoleSelect({
   nullLabel,
   disabled,
   ariaInvalid,
+  ariaDescribedBy,
 }: {
   id: string
   roles: AssignableRole[]
@@ -30,6 +31,7 @@ export function RoleSelect({
   nullLabel?: string
   disabled?: boolean
   ariaInvalid?: boolean
+  ariaDescribedBy?: string
 }) {
   const items = roles.map((role) => ({ value: role.id, label: role.name }))
   const currentRoleMissing =
@@ -56,6 +58,7 @@ export function RoleSelect({
         id={id}
         className="w-full"
         aria-invalid={ariaInvalid || undefined}
+        aria-describedby={ariaDescribedBy}
       >
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
