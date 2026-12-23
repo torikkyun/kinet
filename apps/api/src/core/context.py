@@ -14,7 +14,7 @@ USER_AGENT_MAX_LENGTH = 512
 
 @dataclass(slots=True, frozen=True)
 class Actor:
-    """Who is acting. Phase 0 always sees `system`; M1 fills it from the session."""
+    """Who is acting. The default `system` covers work with no user session behind it."""
 
     actor_type: str = "system"
     actor_id: UUID | None = None
@@ -44,7 +44,7 @@ def set_request_context(context: RequestContext) -> Token:
     Code that runs in FastAPI's threadpool (sync dependencies and handlers) must
     not call this: it receives a *copy* of the contextvars state, so a token set
     there never reaches the service. Resolve the actor by mutating
-    `get_request_context()` in place instead (K2).
+    `get_request_context()` in place instead.
     """
     return _current.set(context)
 
@@ -106,7 +106,6 @@ class RequestContextMiddleware:
         request_id = new_request_id()
         context = RequestContext(
             request_id=request_id,
-            actor=None,
             ip=_client_ip(request),
             user_agent=_user_agent(request),
             locale=_locale_from_request(request),

@@ -1,10 +1,10 @@
 import json
 import logging
-from datetime import UTC, datetime
 from typing import Any
 
 from src.core.context import current_request_id
 from src.core.security import is_sensitive_field, redact_sensitive
+from src.core.time import utcnow
 
 _RESERVED_ATTRS = frozenset(
     {
@@ -51,7 +51,7 @@ class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         record.args = _redact_args(record.args)
         payload: dict[str, Any] = {
-            "timestamp": datetime.now(UTC).isoformat(),
+            "timestamp": utcnow().isoformat(),
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),

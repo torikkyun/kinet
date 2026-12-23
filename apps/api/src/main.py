@@ -14,7 +14,7 @@ from src.modules.instance.router import router as instance_router
 from src.modules.workspaces.router import router as workspaces_router
 
 # FastAPI documents its own HTTPValidationError shape, but every error goes
-# through core/errors.py. Keep the generated contract honest (L5).
+# through core/errors.py. Keep the generated contract honest.
 _VALIDATION_ERROR_SCHEMA = {
     "type": "object",
     "required": ["error"],
@@ -66,9 +66,9 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     # The database pool limit lives in core/db.py: get_session holds one slot
-    # while its session is checked out, after FastAPI has read the request body
-    # (S1). A middleware here would take the slot before the body arrives and
-    # let slow clients starve every request.
+    # while its session is checked out, after FastAPI has read the request body.
+    # A middleware here would take the slot before the body arrives and let
+    # slow clients starve every request.
     register_exception_handlers(app)
     app.include_router(health_router)
     app.include_router(access_router)

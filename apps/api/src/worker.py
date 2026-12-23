@@ -1,6 +1,6 @@
 import logging
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -45,10 +45,10 @@ def process_once(
     """Claim and run up to `batch_size` due jobs, one transaction per job.
 
     Delivery is at-least-once: a job may run again if the worker dies between
-    the handler side effect and the commit. Every handler must be idempotent
-    (M1 email handlers included).
+    the handler side effect and the commit. Every handler must be idempotent,
+    email handlers included.
     """
-    moment = now if now is not None else datetime.now(UTC)
+    moment = now if now is not None else utcnow()
     processed = 0
     for _ in range(batch_size):
         job = session.scalars(

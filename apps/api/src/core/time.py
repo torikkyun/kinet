@@ -13,7 +13,7 @@ def parse_timezone(tz: str | ZoneInfo) -> ZoneInfo:
 
 def today(tz: str | ZoneInfo, *, now: datetime | None = None) -> date:
     """The current date in the instance timezone."""
-    moment = now if now is not None else datetime.now(UTC)
+    moment = now if now is not None else utcnow()
     return moment.astimezone(parse_timezone(tz)).date()
 
 
