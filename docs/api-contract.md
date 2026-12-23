@@ -13,8 +13,8 @@ File này giữ quy ước, mã lỗi và luật nghiệp vụ mà OpenAPI khôn
 - `PATCH` chỉ đổi field được gửi; field vắng mặt giữ nguyên, `null` là xóa giá trị.
 - Mọi list phân trang cursor: `?cursor=&limit=` (mặc định 50, tối đa 200) →
   `{"items": [...], "next_cursor": "..." | null}`. Cursor là chuỗi đục, FE trả nguyên giá trị.
-- Mọi response có header `X-Request-Id`.
-- Mọi response có đúng một header `Cache-Control: no-store`, trừ khi route tự đặt giá trị khác.
+- Mọi response, trừ preflight CORS, có header `X-Request-Id` và đúng một header
+  `Cache-Control: no-store` (trừ khi route tự đặt giá trị khác).
 - Tài nguyên trả kèm `can`: các boolean server tính, FE chỉ đọc, không suy quyền.
 
 ## Auth

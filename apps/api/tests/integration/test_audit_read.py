@@ -640,3 +640,17 @@ def test_an_id_without_a_name_does_not_fail_the_page(client, db_session, caplog)
         for record in caplog.records
         if hasattr(record, "context")
     )
+
+    orphan_actor = uuid4()
+    _audit(
+        db_session,
+        actor_id=orphan_actor,
+        workspace_id=workspace["id"],
+        resource_type="workspace",
+        resource_id=workspace["id"],
+        request_id="orphan-actor",
+        changes={},
+    )
+    actors = client.get(f"/api/v1/workspaces/{slug}/audit-actors")
+    assert actors.status_code == 200
+    assert str(orphan_actor) in {item["name"] for item in actors.json()["items"]}

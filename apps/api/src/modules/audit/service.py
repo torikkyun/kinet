@@ -506,7 +506,7 @@ def _list_actors(
         if actor_type == "system":
             name = "System"
         elif name is None:
-            raise AppError(ErrorCode.INTERNAL_ERROR)
+            name = str(actor_id)
         items.append(
             AuditActorRead(actor_type=actor_type, actor_id=actor_id, name=name)
         )
