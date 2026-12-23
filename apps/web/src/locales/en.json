@@ -762,6 +762,7 @@
       "password": "Password",
       "passwordSaved": "A password is saved. Leave this field blank to keep it.",
       "passwordEmpty": "No password is saved.",
+      "passwordReenter": "Enter the password again because you changed the host or port, or turned TLS off.",
       "passwordKeepPlaceholder": "Leave blank to keep the saved password",
       "passwordPlaceholder": "Enter the SMTP password",
       "removePassword": "Remove password",

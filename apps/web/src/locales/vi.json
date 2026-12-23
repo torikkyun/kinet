@@ -762,6 +762,7 @@
       "password": "Mật khẩu",
       "passwordSaved": "Đã lưu password. Để trống ô này nếu muốn giữ password cũ.",
       "passwordEmpty": "Chưa lưu password.",
+      "passwordReenter": "Nhập lại mật khẩu vì bạn đã đổi máy chủ, cổng hoặc tắt TLS.",
       "passwordKeepPlaceholder": "Để trống để giữ password đã lưu",
       "passwordPlaceholder": "Nhập password SMTP",
       "removePassword": "Xóa password",

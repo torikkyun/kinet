@@ -79,6 +79,19 @@ function formFromSettings(settings: SmtpSettings): SmtpForm {
   }
 }
 
+// The API asks for the password again when the host, port or TLS changed.
+function hasPasswordReenterError(error: unknown): boolean {
+  if (!(error instanceof ApiError) || error.code !== "VALIDATION_FAILED") return false
+  const errors = error.params?.errors
+  if (!Array.isArray(errors)) return false
+  return errors.some(
+    (entry) =>
+      entry?.type === "password_required" &&
+      Array.isArray(entry.loc) &&
+      entry.loc.join(".") === "body.password",
+  )
+}
+
 // The API keeps the stored password when the key is absent and clears it on
 // an explicit null, so only include `password` when the admin changed it.
 function formToBody(form: SmtpForm): SmtpSettingsUpdate {
@@ -130,6 +143,14 @@ export function SmtpSettingsSection() {
   const saved = settings.data
   const configured = saved !== null
   const hasPassword = saved?.has_password ?? false
+  const passwordReenterError = hasPasswordReenterError(updateSettings.error)
+  const passwordReenterHint =
+    saved !== null &&
+    hasPassword &&
+    form.password === "" &&
+    (form.host.trim() !== saved.host ||
+      Number(form.port) !== saved.port ||
+      (saved.use_tls && !form.useTls))
   const fieldErrors = getApiFieldErrors(updateSettings.error)
   const validationFailed =
     updateSettings.error instanceof ApiError &&
@@ -144,6 +165,15 @@ export function SmtpSettingsSection() {
     form.port.trim() === "465"
       ? t("godEmail.smtp.tlsHint465")
       : t("godEmail.smtp.tlsHintOther")
+  // The server error below already says this when it rejects the save.
+  let passwordHint: string
+  if (passwordReenterHint && !passwordReenterError) {
+    passwordHint = t("godEmail.smtp.passwordReenter")
+  } else if (hasPassword) {
+    passwordHint = t("godEmail.smtp.passwordSaved")
+  } else {
+    passwordHint = t("godEmail.smtp.passwordEmpty")
+  }
 
   const testError = testSmtp.error
   const testErrorCode = testError instanceof ApiError ? testError.code : null
@@ -322,13 +352,13 @@ export function SmtpSettingsSection() {
                     </Button>
                   )}
                 </div>
-                <FieldDescription>
-                  {hasPassword
-                    ? t("godEmail.smtp.passwordSaved")
-                    : t("godEmail.smtp.passwordEmpty")}
-                </FieldDescription>
+                <FieldDescription>{passwordHint}</FieldDescription>
                 {fieldErrors.has("password") && (
-                  <FieldError id="smtp-password-error">{t("errors.VALIDATION_FAILED")}</FieldError>
+                  <FieldError id="smtp-password-error">
+                    {passwordReenterError
+                      ? t("godEmail.smtp.passwordReenter")
+                      : t("errors.VALIDATION_FAILED")}
+                  </FieldError>
                 )}
               </Field>
               <div className="grid gap-5 sm:grid-cols-2">

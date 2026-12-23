@@ -150,6 +150,18 @@ function formatExpectedDateTime(value: string) {
 }
 
 function applyPut(body: SmtpSettingsUpdate): Response {
+  // Mirrors the API: a stored password must be sent again when host, port or TLS changes.
+  const needsPassword =
+    saved?.has_password === true &&
+    !("password" in body) &&
+    (saved.host !== body.host ||
+      saved.port !== body.port ||
+      (saved.use_tls && !body.use_tls))
+  if (needsPassword) {
+    return apiErrorResponse("VALIDATION_FAILED", 422, {
+      errors: [{ loc: ["body", "password"], type: "password_required" }],
+    })
+  }
   let hasPassword = saved?.has_password ?? false
   if ("password" in body) {
     // On the API an explicit null clears the password and a truthy string
@@ -304,8 +316,8 @@ describe("GodEmailPage SMTP section", () => {
     installFetch()
 
     renderPage()
-    const host = await waitForForm()
-    fireEvent.change(host, { target: { value: "smtp2.example.test" } })
+    await waitForForm()
+    fireEvent.change(screen.getByLabelText("From name"), { target: { value: "Kinet Support" } })
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
 
     await waitFor(() => {
@@ -314,11 +326,11 @@ describe("GodEmailPage SMTP section", () => {
     const body = putBodies[0] as unknown as Record<string, unknown>
     expect("password" in body).toBe(false)
     expect(body).toEqual({
-      host: "smtp2.example.test",
+      host: "smtp.example.test",
       port: 587,
       username: "mailer",
       from_address: "no-reply@example.test",
-      from_name: "Kinet",
+      from_name: "Kinet Support",
       use_tls: true,
     })
     await waitFor(() => {
@@ -457,6 +469,65 @@ describe("GodEmailPage SMTP section", () => {
     expect(host.value).toBe("")
   })
 
+  it("asks for the password again when the host changes and saves once it is typed", async () => {
+    saved = { ...CONFIGURED }
+    installFetch()
+
+    renderPage()
+    const host = await waitForForm()
+    const password = screen.getByLabelText("Password") as HTMLInputElement
+    fireEvent.change(host, { target: { value: "smtp2.example.test" } })
+    expect(screen.getByText(i18n.t("godEmail.smtp.passwordReenter"))).not.toBeNull()
+
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
+    expect(await screen.findByText(i18n.t("godEmail.smtp.passwordReenter"))).not.toBeNull()
+    expect(password.getAttribute("aria-invalid")).toBe("true")
+    expect(fieldFor(password).getAttribute("data-invalid")).toBe("true")
+    expect(within(fieldFor(password)).queryByText(i18n.t("errors.VALIDATION_FAILED"))).toBeNull()
+    expect(screen.queryByText(i18n.t("errors.VALIDATION_FAILED"))).toBeNull()
+    expect(screen.getAllByText(i18n.t("godEmail.smtp.passwordReenter"))).toHaveLength(1)
+
+    fireEvent.input(password, { target: { value: "new-secret" } })
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith(i18n.t("godEmail.smtp.saved"))
+    })
+    expect(putBodies[1]?.password).toBe("new-secret")
+  })
+
+  it("does not ask for the password when only the from name changes", async () => {
+    saved = { ...CONFIGURED }
+    installFetch()
+
+    renderPage()
+    await waitForForm()
+    fireEvent.change(screen.getByLabelText("From name"), { target: { value: "Kinet Support" } })
+
+    expect(screen.queryByText(i18n.t("godEmail.smtp.passwordReenter"))).toBeNull()
+  })
+
+  it("asks for the password again when TLS is turned off", async () => {
+    saved = { ...CONFIGURED }
+    installFetch()
+
+    renderPage()
+    await waitForForm()
+    fireEvent.click(screen.getByRole("switch"))
+
+    expect(screen.getByText(i18n.t("godEmail.smtp.passwordReenter"))).not.toBeNull()
+  })
+
+  it("does not ask for the password when no password is saved", async () => {
+    saved = { ...CONFIGURED, has_password: false }
+    installFetch()
+
+    renderPage()
+    const host = await waitForForm()
+    fireEvent.change(host, { target: { value: "smtp2.example.test" } })
+
+    expect(screen.queryByText(i18n.t("godEmail.smtp.passwordReenter"))).toBeNull()
+  })
+
   it("shows the SMTP error message from params.message below the test button", async () => {
     saved = { ...CONFIGURED }
     testHandler = () =>
@@ -517,8 +588,8 @@ describe("GodEmailPage SMTP section", () => {
     installFetch()
 
     renderPage()
-    const host = await waitForForm()
-    fireEvent.change(host, { target: { value: "smtp2.example.test" } })
+    await waitForForm()
+    fireEvent.change(screen.getByLabelText("From name"), { target: { value: "Kinet Support" } })
     const save = screen.getByRole("button", { name: "Save changes" })
     fireEvent.click(save)
     fireEvent.click(save)
