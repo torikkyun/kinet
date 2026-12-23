@@ -257,7 +257,8 @@
     "empty": "No matching timezones.",
     "save": "Save changes",
     "saving": "Saving…",
-    "saved": "Timezone saved."
+    "saved": "Timezone saved.",
+    "timezoneInvalid": "The server does not accept this time zone. Choose another one."
   },
   "projects": {
     "title": "Projects",
