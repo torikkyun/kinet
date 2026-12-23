@@ -44,6 +44,7 @@ function InviteProjectRole({
   value,
   inheritLabel,
   disabled,
+  describedBy,
   onChange,
 }: {
   workspaceSlug: string
@@ -51,6 +52,7 @@ function InviteProjectRole({
   value: string | null
   inheritLabel: string
   disabled: boolean
+  describedBy?: string
   onChange: (value: string | null) => void
 }) {
   const { t } = useTranslation()
@@ -74,6 +76,7 @@ function InviteProjectRole({
           nullLabel={inheritLabel}
           onValueChange={onChange}
           disabled={disabled || roles.isError || roles.isFetching}
+          ariaDescribedBy={describedBy}
         />
       )}
       {roles.isError && (
@@ -124,6 +127,13 @@ export function MemberInviteDialog({
     (field) => field === "overrides" || field.startsWith("overrides."),
   )
   const alreadyMember = invite.error instanceof ApiError && invite.error.code === "ALREADY_MEMBER"
+  const emailErrorIds =
+    [
+      fieldErrors.has("email") && "member-invite-email-error",
+      alreadyMember && "member-invite-already-member-error",
+    ]
+      .filter(Boolean)
+      .join(" ") || undefined
   const hasVisibleFieldErrors =
     alreadyMember || hasOverrideFieldError || invalidFields.some((field) => fieldErrors.has(field))
   const workspaceRole = roles.find((role) => role.id === roleId)
@@ -215,6 +225,7 @@ export function MemberInviteDialog({
                 autoComplete="email"
                 value={email}
                 aria-invalid={fieldErrors.has("email") || undefined}
+                aria-describedby={emailErrorIds}
                 onChange={(event) => {
                   setEmail(event.target.value)
                   invite.reset()
@@ -222,9 +233,11 @@ export function MemberInviteDialog({
                 required
               />
               {fieldErrors.has("email") && (
-                <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                <FieldError id="member-invite-email-error">{t("errors.VALIDATION_FAILED")}</FieldError>
               )}
-              {alreadyMember && <FieldError>{t("errors.ALREADY_MEMBER")}</FieldError>}
+              {alreadyMember && (
+                <FieldError id="member-invite-already-member-error">{t("errors.ALREADY_MEMBER")}</FieldError>
+              )}
             </Field>
             <Field data-invalid={fieldErrors.has("name") || undefined}>
               <FieldLabel htmlFor="member-invite-name">{t("members.name")}</FieldLabel>
@@ -234,6 +247,7 @@ export function MemberInviteDialog({
                 value={name}
                 maxLength={200}
                 aria-invalid={fieldErrors.has("name") || undefined}
+                aria-describedby={fieldErrors.has("name") ? "member-invite-name-error" : undefined}
                 onChange={(event) => {
                   setName(event.target.value)
                   invite.reset()
@@ -241,7 +255,7 @@ export function MemberInviteDialog({
               />
               <FieldDescription>{t("members.nameHint")}</FieldDescription>
               {fieldErrors.has("name") && (
-                <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                <FieldError id="member-invite-name-error">{t("errors.VALIDATION_FAILED")}</FieldError>
               )}
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -261,11 +275,12 @@ export function MemberInviteDialog({
                     }}
                     disabled={invite.isPending || !!rolesError}
                     ariaInvalid={fieldErrors.has("role_id")}
+                    ariaDescribedBy={fieldErrors.has("role_id") ? "member-invite-role-error" : undefined}
                   />
                 )}
                 <FieldDescription>{t("members.assignableRolesHint")}</FieldDescription>
                 {fieldErrors.has("role_id") && (
-                  <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                  <FieldError id="member-invite-role-error">{t("errors.VALIDATION_FAILED")}</FieldError>
                 )}
               </Field>
               <Field>
@@ -312,6 +327,7 @@ export function MemberInviteDialog({
                     value={overrides[project.key] ?? null}
                     inheritLabel={inheritLabel}
                     disabled={invite.isPending}
+                    describedBy={hasOverrideFieldError ? "member-invite-overrides-error" : undefined}
                     onChange={(value) => {
                       setOverrides((current) => {
                         if (value === null) {
@@ -326,7 +342,7 @@ export function MemberInviteDialog({
                   />
                 ))}
                 {hasOverrideFieldError && (
-                  <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                  <FieldError id="member-invite-overrides-error">{t("errors.VALIDATION_FAILED")}</FieldError>
                 )}
               </FieldSet>
             )}
