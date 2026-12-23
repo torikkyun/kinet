@@ -597,6 +597,47 @@ def test_every_formula_start_is_prefixed(client, db_session, leading):
     assert rows[0]["user_agent"] == "'" + f"{leading}cmd"
 
 
+_CHROME_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+)
+
+
+@pytest.mark.parametrize(
+    ("agent", "expected"),
+    [
+        ("x;=1+1", "x;'=1+1"),
+        ('x;"=1+1";y', 'x;"\'=1+1";y'),
+        ("x; =1+1", "x; '=1+1"),
+        ("x;\t-1", "x;\t'-1"),
+        (_CHROME_AGENT, _CHROME_AGENT),
+    ],
+)
+def test_a_formula_after_a_semicolon_is_prefixed_for_excel(
+    client, db_session, agent, expected
+):
+    _, workspace, _ = _world(client, db_session)
+    actor, _ = _session_user(db_session, name="Semicolon")
+    _append(
+        db_session, actor_id=actor.id, workspace_id=workspace["id"], user_agent=agent
+    )
+
+    response = client.get(
+        f"/api/v1/workspaces/{workspace['slug']}/audit-logs.csv",
+        params={"occurred_from": FUTURE.isoformat()},
+    )
+
+    assert _csv_rows(response)[0]["user_agent"] == expected
+    text = response.content.decode("utf-8-sig")
+    for delimiter in (",", ";"):
+        cells = [
+            cell
+            for row in csv.reader(io.StringIO(text), delimiter=delimiter)
+            for cell in row
+        ]
+        assert not any(cell.startswith(("=", "+", "-", "@")) for cell in cells)
+
+
 def test_resource_and_actor_names_follow_the_resource_type(client, db_session):
     god, workspace, project = _world(client, db_session)
     slug = workspace["slug"]

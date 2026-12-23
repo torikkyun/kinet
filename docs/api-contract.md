@@ -240,7 +240,9 @@ Bộ lọc dùng chung cho `GET .../audit-logs` và `.csv`:
 - UTF-8 có BOM ở đầu file (Excel đọc đúng tiếng Việt), chỉ một BOM. Không có dòng nào thì file vẫn
   có dòng tiêu đề.
 - Ô bắt đầu bằng `=`, `+`, `-`, `@`, tab, CR hoặc LF được thêm `'` phía trước để Excel không chạy
-  công thức (tên và user agent do người dùng kiểm soát nên áp dụng cho mọi ô).
+  công thức. Excel tiếng Việt tách cột bằng `;`, nên `=`, `+`, `-`, `@` đứng sau `;`, tab, CR hoặc LF
+  (kể cả khi giữa có dấu cách hay `"`) cũng được thêm `'`. Áp dụng cho mọi ô, kể cả JSON trong
+  `changes`, vì tên và user agent do người dùng kiểm soát.
 - File đọc theo lô 500 dòng (keyset `occurred_at desc, id desc`), mỗi lô một kết nối ngắn: client tải
   chậm không giữ kết nối. Mỗi lô kiểm lại người gọi: user bị vô hiệu hóa/xóa hoặc `is_godmode` thay
   đổi giữa chừng thì lô sau raise và kết nối bị đứt; đăng xuất không cắt lần tải đang chạy (token
