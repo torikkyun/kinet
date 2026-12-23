@@ -6,7 +6,7 @@ import { toast } from "sonner"
 import { ApiError } from "@/api/client"
 import type { MemberProjectRead, WorkspaceMember } from "@/api/endpoints/members"
 import type { Project } from "@/api/endpoints/projects"
-import { ErrorAlert } from "@/components/error-alert"
+import { ErrorAlert, ErrorRetry } from "@/components/error-alert"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { NotFound } from "@/components/not-found"
 import { PageHeader } from "@/components/page-header"
@@ -42,13 +42,9 @@ function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404
 }
 
-function RoleCell({
-  memberProject,
-  t,
-}: {
-  memberProject: MemberProjectRead | undefined
-  t: ReturnType<typeof useTranslation>["t"]
-}) {
+function RoleCell({ memberProject }: { memberProject: MemberProjectRead | undefined }) {
+  const { t } = useTranslation()
+
   if (!memberProject || (!memberProject.has_access && !memberProject.is_override)) {
     return (
       <span className="flex items-center gap-1.5 whitespace-nowrap text-muted-foreground">
@@ -138,7 +134,6 @@ function MemberRow({
             memberProject={member.projects.find(
               (item) => item.project_key === project.key,
             )}
-            t={t}
           />
         </TableCell>
       ))}
@@ -234,7 +229,6 @@ function MobileMemberCard({
                 memberProject={member.projects.find(
                   (item) => item.project_key === project.key,
                 )}
-                t={t}
               />
             </dd>
           </div>
@@ -251,7 +245,6 @@ function MobileMemberCard({
                 memberProject={member.projects.find(
                   (item) => item.project_key === otherProject.key,
                 )}
-                t={t}
               />
             </dd>
           </div>
@@ -313,30 +306,18 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
     }
   }
 
+  const resendPendingFor = (userId: string) => resend.isPending && resend.variables === userId
+
   if (!workspaces.data) {
     if (workspaces.isError) {
-      return (
-        <div className="flex flex-col items-start gap-3">
-          <ErrorAlert error={workspaces.error} />
-          <Button variant="outline" onClick={() => void workspaces.refetch()}>
-            {t("common.retry")}
-          </Button>
-        </div>
-      )
+      return <ErrorRetry error={workspaces.error} onRetry={() => void workspaces.refetch()} />
     }
     return <Skeleton className="h-64 w-full" />
   }
   if (!hasWorkspace || !workspace) return <NotFound />
   if (isNotFound(members.error) || isNotFound(projectsQuery.error)) return <NotFound />
   if (!members.data && members.isError) {
-    return (
-      <div className="flex flex-col items-start gap-3">
-        <ErrorAlert error={members.error} />
-        <Button variant="outline" onClick={() => void members.refetch()}>
-          {t("common.retry")}
-        </Button>
-      </div>
-    )
+    return <ErrorRetry error={members.error} onRetry={() => void members.refetch()} />
   }
   return (
     <div className="flex flex-col gap-6">
@@ -451,7 +432,7 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
                     projects={projects}
                     onOpen={() => setSelectedId(member.user_id)}
                     onResend={(userId) => void resendInvite(userId)}
-                    resendPending={resend.isPending && resend.variables === member.user_id}
+                    resendPending={resendPendingFor(member.user_id)}
                     resendError={resend.error}
                     resendErrorUserId={resend.variables}
                   />
@@ -467,7 +448,7 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
                 projects={projects}
                 onOpen={() => setSelectedId(member.user_id)}
                 onResend={(userId) => void resendInvite(userId)}
-                resendPending={resend.isPending && resend.variables === member.user_id}
+                resendPending={resendPendingFor(member.user_id)}
                 resendError={resend.error}
                 resendErrorUserId={resend.variables}
               />
@@ -497,14 +478,12 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
           rolesError={roles.error}
           onRetryRoles={() => void roles.refetch()}
           member={selectedMember}
-          resendPending={resend.isPending && resend.variables === selectedMember.user_id}
+          resendPending={resendPendingFor(selectedMember.user_id)}
           resendError={resend.error}
           resendErrorUserId={resend.variables}
           onResend={(userId) => void resendInvite(userId)}
           onRevoked={() => setRevokes((n) => n + 1)}
-          onClose={() => {
-            setSelectedId(null)
-          }}
+          onClose={() => setSelectedId(null)}
         />
       )}
     </div>
