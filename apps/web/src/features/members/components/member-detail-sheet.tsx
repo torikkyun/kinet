@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
@@ -95,6 +95,8 @@ export function MemberDetailSheet({
   const [roleDialogProject, setRoleDialogProject] = useState<string | null>(null)
   const [removeDialogProject, setRemoveDialogProject] = useState<string | null>(null)
   const [confirmRevoke, setConfirmRevoke] = useState(false)
+  // After a revoke the page moves focus itself, so base-ui must not restore it to the removed row.
+  const revoked = useRef(false)
   const isSelf = member.user_id === me.data?.id
   const roleChanged = roleId !== (member.role_id ?? null)
   let workspaceRoleDescription = t("members.noWorkspaceRoleDescription")
@@ -174,6 +176,7 @@ export function MemberDetailSheet({
       toast.success(
         t("members.toast.memberRevoked", { name: member.name || member.email }),
       )
+      revoked.current = true
       setConfirmRevoke(false)
       onRevoked?.()
       onClose()
@@ -186,6 +189,7 @@ export function MemberDetailSheet({
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent
+        finalFocus={() => !revoked.current}
         className="data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
         showCloseButton={false}
       >
@@ -451,7 +455,7 @@ export function MemberDetailSheet({
             if (!open && !removeMember.isPending) setConfirmRevoke(false)
           }}
         >
-          <AlertDialogContent>
+          <AlertDialogContent finalFocus={() => !revoked.current}>
             <AlertDialogHeader>
               <AlertDialogTitle>
                 {t("members.revokeTitle", {

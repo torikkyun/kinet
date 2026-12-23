@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
@@ -135,8 +135,10 @@ describe("MembersPage focus after revoke (S8)", () => {
     fireEvent.click(screen.getAllByText("Member A")[0])
     fireEvent.click(await screen.findByRole("button", { name: "Finish revoke" }))
 
-    expect(document.activeElement).toBe(
-      screen.getByRole("textbox", { name: i18n.t("members.search") }),
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("textbox", { name: i18n.t("members.search") }),
+      ),
     )
   })
 })

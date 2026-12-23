@@ -299,8 +299,9 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
   useEffect(() => {
     if (selectedMember || !focusAfterRevoke.current) return
     focusAfterRevoke.current = false
-    const target = searchRef.current ?? titleRef.current
-    target?.focus()
+    // One frame later, so the sheet's return-focus step has already run.
+    const frame = requestAnimationFrame(() => (searchRef.current ?? titleRef.current)?.focus())
+    return () => cancelAnimationFrame(frame)
   }, [selectedMember])
 
   async function resendInvite(userId: string) {
