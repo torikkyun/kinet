@@ -244,19 +244,26 @@ export function auditDiffChanges(record: AuditLog): [string, AuditDiffChange][] 
   })
 }
 
+// Only *_id fields are IDs; other user-typed text must not be swapped for a name.
 export function resolveAuditNames(
   value: unknown,
   names: Record<string, string>,
+  field?: string,
 ): unknown {
   if (typeof value === "string") {
-    return names[value] ?? (UUID_PATTERN.test(value) ? shortAuditId(value) : value)
+    if (field !== undefined && !field.endsWith("_id")) return value
+    // hasOwn: "constructor" or "__proto__" must not hit Object.prototype.
+    if (Object.hasOwn(names, value)) return names[value]
+    return UUID_PATTERN.test(value) ? shortAuditId(value) : value
   }
-  if (Array.isArray(value)) return value.map((item) => resolveAuditNames(item, names))
+  if (Array.isArray(value)) {
+    return value.map((item) => resolveAuditNames(item, names, field))
+  }
   if (value && typeof value === "object") {
     return Object.fromEntries(
       Object.entries(value).map(([key, item]) => [
         key,
-        resolveAuditNames(item, names),
+        resolveAuditNames(item, names, key),
       ]),
     )
   }
@@ -267,8 +274,9 @@ export function displayAuditValue(
   value: unknown,
   names: Record<string, string>,
   emptyLabel: string,
+  field?: string,
 ): string {
-  const resolved = resolveAuditNames(value, names)
+  const resolved = resolveAuditNames(value, names, field)
   if (resolved === null) return emptyLabel
   if (resolved === undefined) return ""
   if (typeof resolved === "string") return resolved
