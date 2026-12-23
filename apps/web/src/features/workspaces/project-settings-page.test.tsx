@@ -212,6 +212,16 @@ describe("ProjectSettingsPage form refresh (L3)", () => {
     expect(targetDate?.getAttribute("aria-describedby")).toBeNull()
   })
 
+  it("says the project is view-only when can.update is false and it is not archived", () => {
+    changeProject({ can: { ...initialProject.can, update: false } })
+    renderSettings()
+
+    expect(
+      screen.getByText(i18n.t("projectSettings.readOnlyDescription", { key: "WEB" })),
+    ).not.toBeNull()
+    expect(screen.queryByText(i18n.t("projectSettings.description", { key: "WEB" }))).toBeNull()
+  })
+
   it("names each date input and focuses its first segment from the label", () => {
     renderSettings()
 

@@ -136,11 +136,16 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
     }
   }
 
+  const headerDescription =
+    !canUpdate && !archived
+      ? t("workspaceSettings.readOnlyDescription")
+      : t("workspaceSettings.description")
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title={t("workspaceSettings.title")}
-        description={t("workspaceSettings.description")}
+        description={headerDescription}
       />
       <Card>
         <CardHeader>

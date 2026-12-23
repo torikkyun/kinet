@@ -154,6 +154,11 @@ export function ProjectSettingsPage({
     }
   }
 
+  const headerDescription =
+    !canUpdate && !archived
+      ? t("projectSettings.readOnlyDescription", { key: project.key })
+      : t("projectSettings.description", { key: project.key })
+
   return (
     <div className="flex flex-col gap-6">
       {project.archived_at && (
@@ -165,7 +170,7 @@ export function ProjectSettingsPage({
       )}
       <PageHeader
         title={project.name}
-        description={t("projectSettings.description", { key: project.key })}
+        description={headerDescription}
       />
       <Card>
         <CardHeader>
