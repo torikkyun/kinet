@@ -78,7 +78,7 @@ async function switchLanguage(page: Page, option: "English" | "Tiếng Việt") 
 }
 
 test("M1 flow on the prod stack", async ({ page, browser }) => {
-  const api =await request.newContext({ baseURL: BASE_URL, ignoreHTTPSErrors: true })
+  const api = await request.newContext({ baseURL: BASE_URL, ignoreHTTPSErrors: true })
   const client = await browser.newContext({ baseURL: BASE_URL, ignoreHTTPSErrors: true })
   const clientPage = await client.newPage()
   let activationLink = ""
