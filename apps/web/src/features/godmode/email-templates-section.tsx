@@ -454,6 +454,7 @@ export function EmailTemplatesSection() {
                       ref={subjectRef}
                       value={current.subject}
                       aria-invalid={fieldErrors.has("subject") || undefined}
+                      aria-describedby={fieldErrors.has("subject") ? "email-template-subject-error" : undefined}
                       onFocus={() => {
                         lastFocusedField.current = "subject"
                       }}
@@ -470,7 +471,7 @@ export function EmailTemplatesSection() {
                       {t("godEmail.templates.subjectHint")}
                     </FieldDescription>
                     {fieldErrors.has("subject") && (
-                      <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                      <FieldError id="email-template-subject-error">{t("errors.VALIDATION_FAILED")}</FieldError>
                     )}
                   </Field>
                   <Field data-invalid={fieldErrors.has("body") || undefined}>
@@ -483,6 +484,7 @@ export function EmailTemplatesSection() {
                       ref={bodyRef}
                       value={current.body}
                       aria-invalid={fieldErrors.has("body") || undefined}
+                      aria-describedby={fieldErrors.has("body") ? "email-template-body-error" : undefined}
                       className="min-h-48 font-mono"
                       onFocus={() => {
                         lastFocusedField.current = "body"
@@ -492,7 +494,7 @@ export function EmailTemplatesSection() {
                       }
                     />
                     {fieldErrors.has("body") && (
-                      <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                      <FieldError id="email-template-body-error">{t("errors.VALIDATION_FAILED")}</FieldError>
                     )}
                   </Field>
                   <div className="flex min-w-0 flex-col gap-2">
