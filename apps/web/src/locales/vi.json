@@ -623,7 +623,6 @@
     "unsavedCount_one": "{{count}} thay đổi chưa lưu",
     "unsavedCount_other": "{{count}} thay đổi chưa lưu",
     "unsavedBadge": "Chưa lưu",
-    "noUnsavedChanges": "Chưa có thay đổi.",
     "noGrantedActions": "Chưa có quyền nào.",
     "viewChanges": "Xem thay đổi",
     "applyImmediately_one": "Lưu là áp dụng ngay cho {{count}} người.",

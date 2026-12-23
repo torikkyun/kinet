@@ -32,6 +32,15 @@ export function DeleteRoleDialog({
 }) {
   const { t } = useTranslation()
   const roleInUse = error instanceof ApiError && error.code === "ROLE_IN_USE"
+  let description = t("roles.deleteDescription")
+  if (roleInUse && role.workspace_member_count + role.override_count > 0) {
+    description = t("roles.deleteBlockedCounts", {
+      workspaceCount: role.workspace_member_count,
+      overrideCount: role.override_count,
+    })
+  } else if (roleInUse) {
+    description = t("roles.deleteBlockedDescription")
+  }
 
   return (
     <AlertDialog
@@ -47,18 +56,9 @@ export function DeleteRoleDialog({
               ? t("roles.deleteBlockedTitle", { role: role.name })
               : t("roles.deleteTitle", { role: role.name })}
           </AlertDialogTitle>
-          <AlertDialogDescription>
-            {roleInUse
-              ? role.workspace_member_count + role.override_count > 0
-                ? t("roles.deleteBlockedCounts", {
-                    workspaceCount: role.workspace_member_count,
-                    overrideCount: role.override_count,
-                  })
-                : t("roles.deleteBlockedDescription")
-              : t("roles.deleteDescription")}
-          </AlertDialogDescription>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
-        {error !== null && error !== undefined && !roleInUse && (
+        {error != null && !roleInUse && (
           <ErrorAlert error={error} />
         )}
         <AlertDialogFooter>

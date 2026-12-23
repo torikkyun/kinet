@@ -177,9 +177,7 @@ export function RoleFormDialog({
               </Field>
             )}
           </FieldGroup>
-          {error !== null &&
-            error !== undefined &&
-            !hasValidationFieldError && <ErrorAlert error={error} />}
+          {error != null && !hasValidationFieldError && <ErrorAlert error={error} />}
           <DialogFooter>
             <DialogClose
               render={

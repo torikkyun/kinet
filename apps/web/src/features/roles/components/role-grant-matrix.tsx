@@ -101,7 +101,7 @@ type RoleGrantMatrixProps = {
   ) => void
 }
 
-function isScope(value: string): value is RoleGrant["scope"] {
+export function isScope(value: string): value is RoleGrant["scope"] {
   return value === "all" || value === "own" || value === "assigned"
 }
 
@@ -159,12 +159,17 @@ function GrantCell({
   const hasWorkspaceScope =
     permission.resource === "project" && permission.action === "create"
   const canEdit = editable && onGrantChange !== undefined
+  const labelNode = showLabel && <span className="w-24 shrink-0">{actionLabel}</span>
+  const noteNode = actionNote && <span>{actionNote}</span>
+  const scopeNode = hasWorkspaceScope && (
+    <Badge variant="outline">{t("roles.projectCreateScope")}</Badge>
+  )
 
   if (canEdit) {
     const defaultScope = permission.scopes.find(isScope) ?? "all"
     return (
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        {showLabel && <span className="w-24 shrink-0">{actionLabel}</span>}
+        {labelNode}
         <Checkbox
           checked={grant !== undefined}
           disabled={disabled}
@@ -183,10 +188,8 @@ function GrantCell({
             )
           }
         />
-        {actionNote && <span>{actionNote}</span>}
-        {hasWorkspaceScope && (
-          <Badge variant="outline">{t("roles.projectCreateScope")}</Badge>
-        )}
+        {noteNode}
+        {scopeNode}
         {grant && permission.scopes.length > 1 && (
           <Select
             items={permission.scopes.filter(isScope).map((scope) => ({
@@ -225,16 +228,14 @@ function GrantCell({
   if (!grant) {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        {showLabel && <span className="w-24 shrink-0">{actionLabel}</span>}
+        {labelNode}
         <Checkbox
           checked={false}
           disabled
           aria-label={t("roles.notGrantedFor", { grant: grantLabel })}
         />
-        {actionNote && <span>{actionNote}</span>}
-        {hasWorkspaceScope && (
-          <Badge variant="outline">{t("roles.projectCreateScope")}</Badge>
-        )}
+        {noteNode}
+        {scopeNode}
         <ChangeMark kind={changeKind} />
       </div>
     )
@@ -242,12 +243,10 @@ function GrantCell({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {showLabel && <span className="w-24 shrink-0">{actionLabel}</span>}
+      {labelNode}
       <CheckIcon aria-label={t("roles.grantedFor", { grant: grantLabel })} />
-      {actionNote && <span>{actionNote}</span>}
-      {hasWorkspaceScope && (
-        <Badge variant="outline">{t("roles.projectCreateScope")}</Badge>
-      )}
+      {noteNode}
+      {scopeNode}
       {permission.scopes.length > 1 && (
         <Badge variant={grant.scope === "all" ? "outline" : "secondary"}>
           {t(`roles.scopes.${grant.scope}`)}
@@ -283,18 +282,10 @@ function FieldGroups({
     const next = FIELD_GROUPS.filter((item) =>
       item === group ? checked : selected.includes(item),
     )
-    onGrantChange(
-      {
-        ...grant,
-        field_groups:
-          next.length === 0
-            ? null
-            : next.length === FIELD_GROUPS.length
-              ? []
-              : next,
-      },
-      grant,
-    )
+    let fieldGroups: RoleGrantDraft["field_groups"] = next
+    if (next.length === 0) fieldGroups = null
+    else if (next.length === FIELD_GROUPS.length) fieldGroups = []
+    onGrantChange({ ...grant, field_groups: fieldGroups }, grant)
   }
 
   return (
