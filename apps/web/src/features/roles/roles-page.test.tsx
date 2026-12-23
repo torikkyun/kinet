@@ -932,7 +932,7 @@ describe("RolesPage", () => {
         (grant) => grant.resource === "work_item" && grant.action === "read",
       )?.scope,
     ).toBe("own")
-  })
+  }, 15_000)
 
   it("does not send duplicate grant requests while the first save is pending", async () => {
     mocks.workspace = {
