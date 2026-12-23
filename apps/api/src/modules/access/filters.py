@@ -32,7 +32,7 @@ class Actor(Protocol):
 # table: a caller may already join WorkspaceMembership/ProjectMembership, and
 # without correlate_except SQLAlchemy would drop the FROM and fail to compile.
 def _workspace_grant_exists(
-    workspace_id: UUID, user_id: UUID, resource: str, action: str
+    workspace_id, user_id: UUID, resource: str, action: str
 ) -> ColumnElement[bool]:
     """A grant in the workspace role of `user_id` for that workspace."""
     return exists(
@@ -51,7 +51,7 @@ def _workspace_grant_exists(
 
 
 def _override_grant_exists(
-    project_id: UUID, user_id: UUID, resource: str, action: str
+    project_id, user_id: UUID, resource: str, action: str
 ) -> ColumnElement[bool]:
     """A grant in the override role of `user_id` in that project."""
     return exists(
@@ -69,7 +69,7 @@ def _override_grant_exists(
     )
 
 
-def _has_override(project_id: UUID, user_id: UUID) -> ColumnElement[bool]:
+def _has_override(project_id, user_id: UUID) -> ColumnElement[bool]:
     return exists(
         select(1)
         .select_from(ProjectMembership)
