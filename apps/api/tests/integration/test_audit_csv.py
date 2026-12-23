@@ -9,7 +9,7 @@ import threading
 import time
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 import uvicorn
@@ -772,3 +772,25 @@ def test_csv_response_headers(client, db_session):
         instance_csv.headers["content-disposition"]
         == 'attachment; filename="audit-instance.csv"'
     )
+
+
+def test_csv_writes_the_id_when_a_name_is_missing(client, db_session):
+    _, workspace, _ = _world(client, db_session)
+    missing = str(uuid4())
+    _audit(
+        db_session,
+        workspace_id=workspace["id"],
+        resource_type="role",
+        resource_id=missing,
+        request_id="csv-orphan-role",
+    )
+
+    response = client.get(
+        f"/api/v1/workspaces/{workspace['slug']}/audit-logs.csv",
+        params={"request_id": "csv-orphan-role"},
+    )
+
+    assert response.status_code == 200
+    rows = _csv_rows(response)
+    assert len(rows) == 1
+    assert rows[0]["resource_name"] == missing
