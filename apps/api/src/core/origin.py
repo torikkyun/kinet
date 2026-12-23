@@ -1,4 +1,4 @@
-"""CSRF guard: every state-changing request needs an allowed `Origin` (K8)."""
+"""CSRF guard: every state-changing request needs an allowed `Origin`."""
 
 from starlette.datastructures import Headers
 from starlette.requests import Request
@@ -13,7 +13,7 @@ WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 def allowed_origins() -> frozenset[str]:
     """The origins a browser is allowed to mutate from: PUBLIC_URL and CORS_ORIGINS."""
     # Scheme and host are case-insensitive and browsers send them lowercased, so
-    # a mixed-case PUBLIC_URL must not reject every write (S6).
+    # a mixed-case PUBLIC_URL must not reject every write.
     return frozenset(
         origin.rstrip("/").lower()
         for origin in (settings.public_url, *settings.cors_origins)

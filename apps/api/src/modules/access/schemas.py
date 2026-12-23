@@ -11,7 +11,11 @@ from pydantic import (
     model_validator,
 )
 
-from src.core.schemas import reject_control_characters, reject_explicit_nulls
+from src.core.schemas import (
+    reject_control_characters,
+    reject_description_controls,
+    reject_explicit_nulls,
+)
 
 Scope = Literal["all", "own", "assigned"]
 FieldGroup = Literal[
@@ -25,11 +29,6 @@ def _normalize_role_name(value: object) -> object:
     return value
 
 
-def _reject_description_controls(value: str) -> str:
-    reject_control_characters(value.replace("\n", "").replace("\t", ""))
-    return value
-
-
 RoleName = Annotated[
     str,
     BeforeValidator(_normalize_role_name),
@@ -39,7 +38,7 @@ RoleName = Annotated[
 RoleDescription = Annotated[
     str,
     StringConstraints(max_length=10_000),
-    AfterValidator(_reject_description_controls),
+    AfterValidator(reject_description_controls),
 ]
 
 

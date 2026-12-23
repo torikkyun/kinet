@@ -18,7 +18,7 @@ from src.core.time import utcnow
 
 
 class AppUser(SQLModel, table=True):
-    """A human (or, later, an agent) account. Never hard-deleted (spec 3)."""
+    """A human (or, later, an agent) account. Never hard-deleted."""
 
     __tablename__ = "app_user"
     __table_args__ = (
@@ -86,7 +86,7 @@ class UserSession(SQLModel, table=True):
 
 
 class PasswordResetToken(SQLModel, table=True):
-    """One reset request. Hash and expiry stay null until the worker sends (K3)."""
+    """One password reset token. Only its hash is stored."""
 
     __tablename__ = "password_reset_token"
     __table_args__ = (
@@ -119,7 +119,7 @@ class PasswordResetToken(SQLModel, table=True):
 
 
 class LoginThrottle(SQLModel, table=True):
-    """Failed login counter keyed by the (email, IP) pair (spec M1 2)."""
+    """Failed login counter keyed by the (email, IP) pair."""
 
     __tablename__ = "login_throttle"
     __table_args__ = (

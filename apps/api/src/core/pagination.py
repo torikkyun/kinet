@@ -2,8 +2,11 @@
 
 from dataclasses import dataclass
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import Depends, Query
+
+from src.core.errors import AppError, ErrorCode
 
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 200
@@ -23,3 +26,11 @@ def cursor_params(
 
 
 CursorDep = Annotated[CursorParams, Depends(cursor_params)]
+
+
+def parse_cursor_id(cursor: str) -> UUID:
+    """Keyset cursors are row UUIDs; anything else is a bad request."""
+    try:
+        return UUID(cursor)
+    except ValueError as exc:
+        raise AppError(ErrorCode.BAD_REQUEST) from exc

@@ -10,7 +10,7 @@ import logging
 import re
 from collections.abc import AsyncIterator
 from datetime import datetime
-from typing import Any, Mapping, Protocol
+from typing import Any, Mapping
 from uuid import UUID
 
 import anyio
@@ -24,6 +24,7 @@ from src.core.errors import AppError, ErrorCode
 from src.core.pagination import CursorParams
 from src.core.security import is_sensitive_field, strip_sensitive
 from src.modules.access.filters import (
+    Actor,
     has_visible_audit_access,
     visible_audit,
     visible_projects,
@@ -41,11 +42,6 @@ from src.modules.identity.models import AppUser
 from src.modules.workspaces.models import Project, Workspace
 
 logger = logging.getLogger(__name__)
-
-
-class Actor(Protocol):
-    id: UUID
-    is_godmode: bool
 
 
 def diff_changes(
@@ -90,7 +86,7 @@ def record(
     """Add one audit row for one changed entity. Never commits.
 
     The caller's transaction owns the row, so a failed request leaves no audit
-    traces (spec 5.3).
+    traces.
     """
     context = get_request_context()
     actor = context.actor if context is not None else None
@@ -335,6 +331,11 @@ def _log_read(row: AuditLog, request_count: int) -> AuditLogRead:
     )
 
 
+def _group_key(row: AuditLog) -> str | UUID:
+    """Rows sharing a request id form one group; a row without one is its own group."""
+    return row.request_id if row.request_id is not None else row.id
+
+
 def _list_logs(
     session: Session,
     actor: Actor,
@@ -385,15 +386,10 @@ def _list_logs(
         last = page[-1][0]
         next_cursor = _encode_cursor(f"log|{last.occurred_at.isoformat()}|{last.id}")
 
-    page_groups = [
-        row.request_id if row.request_id is not None else row.id for row, _ in page
-    ]
+    page_groups = [_group_key(row) for row, _ in page]
     request_ids = {row.request_id for row, _ in page if row.request_id is not None}
     individual_ids = {row.id for row, _ in page if row.request_id is None}
-    group_counts = {
-        row.request_id if row.request_id is not None else row.id: count
-        for row, count in page
-    }
+    group_counts = {_group_key(row): count for row, count in page}
     all_page_rows = session.scalars(
         select(AuditLog)
         .where(
@@ -410,17 +406,10 @@ def _list_logs(
     ).all()
     rows_by_group = {}
     for row in all_page_rows:
-        group = row.request_id if row.request_id is not None else row.id
-        rows_by_group.setdefault(group, []).append(row)
+        rows_by_group.setdefault(_group_key(row), []).append(row)
     audit_rows = [row for group in page_groups for row in rows_by_group[group]]
     return AuditLogList(
-        items=[
-            _log_read(
-                row,
-                group_counts[row.request_id if row.request_id is not None else row.id],
-            )
-            for row in audit_rows
-        ],
+        items=[_log_read(row, group_counts[_group_key(row)]) for row in audit_rows],
         names=_names(session, audit_rows),
         next_cursor=next_cursor,
     )

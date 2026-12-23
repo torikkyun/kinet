@@ -1,9 +1,9 @@
-"""Pure permission rules (project spec 4.4 and 4.5). This module never touches
-the database: callers pass role grants as plain sequences.
+"""Pure permission rules. This module never touches the database: callers pass
+role grants as plain sequences.
 
 A grant is anything exposing `resource`, `action`, `scope` and `field_groups`:
 `access.models.RoleGrant` rows and the seed `access.catalog.Grant` values both
-qualify. An empty `field_groups` means every field group (spec M1 3.3).
+qualify. An empty `field_groups` means every field group.
 """
 
 from collections.abc import Iterable, Mapping
@@ -66,7 +66,7 @@ def is_allowed(
     parent_work_item_readable: bool | None = None,
     linked_work_items_readable: bool | None = None,
 ) -> bool:
-    """Spec 4.4 steps 3-7: find the grant, then check its scope and limits.
+    """Find the grant, then check its scope and limits.
 
     `parent_work_item_readable` is the `work_item:read` result on the parent and
     is mandatory for every comment operation. `linked_work_items_readable` is the
@@ -74,12 +74,13 @@ def is_allowed(
     mandatory when `structure` is one of the changed groups. Both default to
     None, which denies: a caller must prove the extra read.
 
-    M2 callers must pass `scope` and `field_groups` explicitly. For
-    `work_item:update`, pass every changed field group: the default empty set
-    means "no group has to be checked", which allows any grant. An item that is
-    both `own` and `assigned` is not covered by one scope check because the two
-    scopes do not contain each other; call once per relation. `Can` is not a
-    substitute for item/comment routes: it only checks scope `all`.
+    Work item and comment callers must pass `scope` and `field_groups`
+    explicitly. For `work_item:update`, pass every changed field group: the
+    default empty set means "no group has to be checked", which allows any
+    grant. An item that is both `own` and `assigned` is not covered by one
+    scope check because the two scopes do not contain each other; call once per
+    relation. `Can` is not a substitute for item/comment routes: it only checks
+    scope `all`.
     """
     if resource == "comment" and parent_work_item_readable is not True:
         return False
@@ -102,7 +103,7 @@ def is_allowed(
 
 
 def is_subset(subset: Iterable[GrantLike], superset: Iterable[GrantLike]) -> bool:
-    """Spec 4.5 law 1: every grant of `subset` is covered by `superset`."""
+    """Every grant of `subset` is covered by `superset`."""
     covering_by_pair = {(grant.resource, grant.action): grant for grant in superset}
     for grant in subset:
         covering = covering_by_pair.get((grant.resource, grant.action))
@@ -116,7 +117,7 @@ def is_subset(subset: Iterable[GrantLike], superset: Iterable[GrantLike]) -> boo
 
 
 def is_member_admin(grants: Iterable[GrantLike]) -> bool:
-    """Spec 4.5 law 3: such a role may only be assigned (or removed) by godmode."""
+    """A member-admin role may only be assigned or removed by godmode."""
     return any(
         grant.resource == "member" and grant.action in _MEMBER_ADMIN_ACTIONS
         for grant in grants
@@ -127,9 +128,9 @@ def is_member_admin(grants: Iterable[GrantLike]) -> bool:
 class RoleChange:
     """The role effective before and after one membership change.
 
-    Both sides are checked (laws 1 and 2). Removing an override passes the
-    workspace role it reveals as `after`; law 5 only adds that role, it does not
-    exempt the override being removed.
+    Both sides are checked. Removing an override passes the workspace role it
+    reveals as `after`; that role is checked too, and the override being removed
+    is still checked as `before`.
     """
 
     before: Iterable[GrantLike] | None = None
@@ -144,7 +145,7 @@ def can_change_member(
     project_changes: Iterable[tuple[Iterable[GrantLike], RoleChange]] = (),
     godmode: bool = False,
 ) -> bool:
-    """Spec 4.5 laws 1-6 in one place (K9).
+    """The role-change rules in one place.
 
     `workspace_grants` is the actor's workspace role. Each project change pairs
     the actor's effective grants in that project with the before/after role
@@ -176,11 +177,7 @@ def _scope_change_allowed(
     return not (is_member_admin(before) or is_member_admin(after))
 
 
-# --- `can` blocks (spec M1 3.6); all pure, shared by every endpoint. ---------
-
-
-def _permits(grants: Iterable[GrantLike], resource: str, action: str) -> bool:
-    return is_allowed(grants, resource, action)
+# --- `can` blocks: all pure, shared by every endpoint. ---------------------
 
 
 def workspace_can(
@@ -195,31 +192,32 @@ def workspace_can(
     `archive` keeps the permission because the same grant unarchives.
     """
     writable = not archived
-    member_readable = godmode or _permits(grants, "member", "read")
+    member_readable = godmode or is_allowed(grants, "member", "read")
     return WorkspaceCan(
-        read=godmode or _permits(grants, "workspace", "read"),
+        read=godmode or is_allowed(grants, "workspace", "read"),
         # The route gate hides an unreadable workspace as 404, so `can` needs
-        # the read grant as well (R2).
+        # the read grant as well.
         update=writable
         and (
             godmode
-            or _permits(grants, "workspace", "read")
-            and _permits(grants, "workspace", "update")
+            or is_allowed(grants, "workspace", "read")
+            and is_allowed(grants, "workspace", "update")
         ),
         archive=godmode,
-        create_project=writable and (godmode or _permits(grants, "project", "create")),
+        create_project=writable
+        and (godmode or is_allowed(grants, "project", "create")),
         read_members=member_readable,
-        create_member=writable and (godmode or _permits(grants, "member", "create")),
+        create_member=writable and (godmode or is_allowed(grants, "member", "create")),
         update_member=writable
         and member_readable
-        and (godmode or _permits(grants, "member", "update")),
+        and (godmode or is_allowed(grants, "member", "update")),
         delete_member=member_readable
-        and (godmode or _permits(grants, "member", "delete")),
-        read_roles=godmode or _permits(grants, "role", "read"),
+        and (godmode or is_allowed(grants, "member", "delete")),
+        read_roles=godmode or is_allowed(grants, "role", "read"),
         manage_roles=writable and godmode,
         read_audit=(
             godmode
-            or _permits(grants, "audit_log", "read")
+            or is_allowed(grants, "audit_log", "read")
             or read_audit_through_project
         ),
     )
@@ -232,22 +230,22 @@ def project_can(
     workspace_archived: bool = False,
     godmode: bool = False,
 ) -> ProjectCan:
-    if not (godmode or _permits(grants, "project", "read")):
+    if not (godmode or is_allowed(grants, "project", "read")):
         return ProjectCan()
     writable = not archived and not workspace_archived
-    member_readable = godmode or _permits(grants, "member", "read")
+    member_readable = godmode or is_allowed(grants, "member", "read")
     return ProjectCan(
-        update=writable and (godmode or _permits(grants, "project", "update")),
-        archive=(godmode or _permits(grants, "project", "delete"))
+        update=writable and (godmode or is_allowed(grants, "project", "update")),
+        archive=(godmode or is_allowed(grants, "project", "delete"))
         and (archived or not workspace_archived),
         read_members=member_readable,
         update_members=writable
         and member_readable
-        and (godmode or _permits(grants, "member", "update")),
+        and (godmode or is_allowed(grants, "member", "update")),
         read_audit=godmode
         or (
-            _permits(grants, "audit_log", "read")
-            and _permits(grants, "project", "read")
+            is_allowed(grants, "audit_log", "read")
+            and is_allowed(grants, "project", "read")
         ),
     )
 
@@ -264,7 +262,7 @@ def member_can(
     godmode: bool = False,
 ) -> MemberCan:
     """`can` of a workspace member row. Revoking the membership is allowed even
-    in an archived workspace (spec M1 3.2), so `delete` is not masked."""
+    in an archived workspace, so `delete` is not masked."""
     writable = not workspace_archived
     if godmode:
         return MemberCan(
@@ -273,12 +271,12 @@ def member_can(
             resend_invite=writable and is_invited,
         )
 
-    can_read_members = _permits(actor_workspace_grants, "member", "read")
+    can_read_members = is_allowed(actor_workspace_grants, "member", "read")
     return MemberCan(
         update=(
             writable
             and can_read_members
-            and _permits(actor_workspace_grants, "member", "update")
+            and is_allowed(actor_workspace_grants, "member", "update")
             and can_change_member(
                 is_self=is_self,
                 workspace_grants=actor_workspace_grants,
@@ -290,7 +288,7 @@ def member_can(
         ),
         delete=(
             can_read_members
-            and _permits(actor_workspace_grants, "member", "delete")
+            and is_allowed(actor_workspace_grants, "member", "delete")
             and can_change_member(
                 is_self=is_self,
                 workspace_grants=actor_workspace_grants,
@@ -307,7 +305,7 @@ def member_can(
         resend_invite=(
             writable
             and is_invited
-            and _permits(actor_workspace_grants, "member", "create")
+            and is_allowed(actor_workspace_grants, "member", "create")
             and can_read_members
         ),
     )
@@ -326,7 +324,7 @@ def project_member_can(
 ) -> OverrideCan:
     """`can` of one project row of a member. `delete` is false without an
     override; both the override removed and the workspace role it reveals must
-    be subsets (laws 2 and 5)."""
+    be covered by the actor's grants."""
     writable = not archived and not workspace_archived
     if godmode:
         return OverrideCan(
@@ -334,12 +332,12 @@ def project_member_can(
             delete=writable and member_override_grants is not None,
         )
 
-    can_read_members = _permits(actor_project_grants, "member", "read")
+    can_read_members = is_allowed(actor_project_grants, "member", "read")
     return OverrideCan(
         update=(
             writable
             and can_read_members
-            and _permits(actor_project_grants, "member", "update")
+            and is_allowed(actor_project_grants, "member", "update")
             and can_change_member(
                 is_self=is_self,
                 workspace_grants=(),
@@ -358,7 +356,7 @@ def project_member_can(
             writable
             and can_read_members
             and member_override_grants is not None
-            and _permits(actor_project_grants, "member", "delete")
+            and is_allowed(actor_project_grants, "member", "delete")
             and can_change_member(
                 is_self=is_self,
                 workspace_grants=(),
@@ -377,7 +375,7 @@ def project_member_can(
 
 
 def role_can(*, godmode: bool, archived: bool = False) -> RoleCan:
-    """Role CRUD is godmode-only (A-05), so every key follows the flag."""
+    """Role CRUD is godmode-only, so every key follows the flag."""
     allowed = godmode and not archived
     return RoleCan(update=allowed, delete=allowed, clone=allowed)
 
@@ -388,7 +386,8 @@ def role_is_assignable(
     *,
     godmode: bool = False,
 ) -> bool:
-    """Spec 4.5 laws 1 and 3, used by the assignable-role list."""
+    """Used by the assignable-role list: a role must be covered by the actor and
+    must not be member-admin."""
     if godmode:
         return True
     return not is_member_admin(role_grants) and is_subset(role_grants, actor_grants)

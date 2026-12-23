@@ -17,6 +17,12 @@ def reject_control_characters(value: str) -> str:
     return value
 
 
+def reject_description_controls(value: str) -> str:
+    """Free text may keep newlines and tabs; other control characters are rejected."""
+    reject_control_characters(value.replace("\n", "").replace("\t", ""))
+    return value
+
+
 def reject_encoded_word(value: str) -> str:
     # An RFC 2047 encoded word can make a mail client show a different address.
     if "=?" in value:

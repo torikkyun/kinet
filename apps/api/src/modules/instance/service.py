@@ -6,9 +6,9 @@ from uuid import UUID
 from sqlalchemy import and_, or_, select, text
 from sqlalchemy.orm import Session
 
-from src.core.config import settings as core_settings
+from src.core.config import settings
 from src.core.errors import AppError, ErrorCode
-from src.core.pagination import CursorParams
+from src.core.pagination import CursorParams, parse_cursor_id
 from src.core.schemas import Locale
 from src.core.security import decrypt_secret, encrypt_secret
 from src.core.time import utcnow
@@ -200,13 +200,6 @@ def send_email(
         raise RuntimeError(message) from None
 
 
-def _cursor_id(cursor: str) -> UUID:
-    try:
-        return UUID(cursor)
-    except ValueError as exc:
-        raise AppError(ErrorCode.BAD_REQUEST) from exc
-
-
 def _failed_email_read(
     job: Outbox, users: dict[UUID, AppUser], smtp_password: str | None = None
 ) -> FailedEmailRead:
@@ -236,6 +229,13 @@ def _failed_email_read(
     )
 
 
+def _smtp_password(session: Session) -> str | None:
+    smtp = session.get(SmtpSettings, 1)
+    if smtp is None or not smtp.password_enc:
+        return None
+    return decrypt_secret(smtp.password_enc)
+
+
 def list_failed_emails(session: Session, pagination: CursorParams) -> FailedEmailList:
     statement = select(Outbox).where(
         or_(
@@ -244,7 +244,7 @@ def list_failed_emails(session: Session, pagination: CursorParams) -> FailedEmai
         )
     )
     if pagination.cursor:
-        statement = statement.where(Outbox.id < _cursor_id(pagination.cursor))
+        statement = statement.where(Outbox.id < parse_cursor_id(pagination.cursor))
     rows = list(
         session.scalars(
             statement.order_by(Outbox.id.desc()).limit(pagination.limit + 1)
@@ -268,12 +268,7 @@ def list_failed_emails(session: Session, pagination: CursorParams) -> FailedEmai
         if user_ids
         else {}
     )
-    smtp = session.get(SmtpSettings, 1)
-    smtp_password = (
-        decrypt_secret(smtp.password_enc)
-        if smtp is not None and smtp.password_enc
-        else None
-    )
+    smtp_password = _smtp_password(session)
     return FailedEmailList(
         items=[_failed_email_read(row, users, smtp_password) for row in items],
         next_cursor=str(items[-1].id) if has_more else None,
@@ -303,13 +298,7 @@ def retry_failed_email(session: Session, failed_email_id: UUID) -> FailedEmailRe
             user = session.get(AppUser, user_id)
             if user is not None:
                 users[user_id] = user
-    smtp = session.get(SmtpSettings, 1)
-    smtp_password = (
-        decrypt_secret(smtp.password_enc)
-        if smtp is not None and smtp.password_enc
-        else None
-    )
-    return _failed_email_read(job, users, smtp_password)
+    return _failed_email_read(job, users, _smtp_password(session))
 
 
 def _template_read(row: EmailTemplate) -> EmailTemplateRead:
@@ -390,12 +379,12 @@ def _sample_variables(key: TemplateKey) -> dict[str, object]:
         return {
             "inviter_name": "A & B",
             "workspace_name": "Example workspace",
-            "activation_url": f"{core_settings.public_url}/activate#token=sample",
+            "activation_url": f"{settings.public_url}/activate#token=sample",
             "expires_at": expires_at,
         }
     return {
         "user_name": "A & B",
-        "reset_url": f"{core_settings.public_url}/reset#token=sample",
+        "reset_url": f"{settings.public_url}/reset#token=sample",
         "expires_at": expires_at,
     }
 
