@@ -512,21 +512,19 @@ def _cancel_pending_tokens(session: Session, user_id: UUID, now: datetime) -> No
     )
 
 
-def _lock_godmode_rows(session: Session) -> list[AppUser]:
-    return list(
-        session.scalars(
-            select(AppUser)
-            .where(AppUser.is_godmode.is_(True))
-            .order_by(AppUser.id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        ).all()
-    )
-
-
 def _require_another_active_godmode(session: Session, target: AppUser) -> None:
-    godmodes = _lock_godmode_rows(session)
-    if not any(user.id != target.id and user.status == "active" for user in godmodes):
+    # The godmode lock already serialises these changes. Locking the other
+    # godmode rows here deadlocks with invites, which hold their inviter's row.
+    other = session.scalar(
+        select(AppUser.id)
+        .where(
+            AppUser.id != target.id,
+            AppUser.is_godmode.is_(True),
+            AppUser.status == "active",
+        )
+        .limit(1)
+    )
+    if other is None:
         raise AppError(ErrorCode.LAST_GODMODE)
 
 

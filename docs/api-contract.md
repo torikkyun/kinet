@@ -17,6 +17,8 @@ File này giữ quy ước, mã lỗi và luật nghiệp vụ mà OpenAPI khôn
   `Cache-Control: no-store` (trừ khi route tự đặt giá trị khác). Request id do server sinh cho mỗi
   request; header `X-Request-Id` client gửi lên bị bỏ qua. Client đọc id từ response.
 - Tài nguyên trả kèm `can`: các boolean server tính, FE chỉ đọc, không suy quyền.
+- Ở prod, Caddy chặn body `/api` quá 512 KB bằng `413` trước khi tới API, nên response này không có JSON
+  lỗi và không có `X-Request-Id`.
 - Giới hạn đầu vào (vượt thì `422 VALIDATION_FAILED`, không ghi gì): mô tả project và role 10.000
   ký tự; body template email 50.000; SMTP `username` 320, `password` 1.000; `overrides` của lời mời
   200 phần tử. Tên người (`name`) không chứa ký tự điều khiển. Email tối đa 320 ký tự, không chứa
