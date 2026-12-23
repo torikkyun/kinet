@@ -375,6 +375,7 @@
           "body": {
             "anyOf": [
               {
+                "maxLength": 50000,
                 "minLength": 1,
                 "type": "string"
               },
@@ -446,6 +447,7 @@
       "EmailTemplateUpdate": {
         "properties": {
           "body": {
+            "maxLength": 50000,
             "minLength": 1,
             "title": "Body",
             "type": "string"
@@ -544,8 +546,6 @@
           "to_email": {
             "anyOf": [
               {
-                "maxLength": 320,
-                "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
                 "type": "string"
               },
               {
@@ -569,7 +569,7 @@
         "properties": {
           "email": {
             "maxLength": 320,
-            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+            "pattern": "^[^@\\s,;:<>()\\[\\]\\\\\"]+@[^@\\s,;:<>()\\[\\]\\\\\"]+\\.[^@\\s,;:<>()\\[\\]\\\\\"]+$",
             "title": "Email",
             "type": "string"
           }
@@ -638,7 +638,7 @@
         "properties": {
           "email": {
             "maxLength": 320,
-            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+            "pattern": "^[^@\\s,;:<>()\\[\\]\\\\\"]+@[^@\\s,;:<>()\\[\\]\\\\\"]+\\.[^@\\s,;:<>()\\[\\]\\\\\"]+$",
             "title": "Email",
             "type": "string"
           },
@@ -738,7 +738,7 @@
         "properties": {
           "email": {
             "maxLength": 320,
-            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+            "pattern": "^[^@\\s,;:<>()\\[\\]\\\\\"]+@[^@\\s,;:<>()\\[\\]\\\\\"]+\\.[^@\\s,;:<>()\\[\\]\\\\\"]+$",
             "title": "Email",
             "type": "string"
           },
@@ -775,6 +775,7 @@
             "items": {
               "$ref": "#/components/schemas/ProjectRoleGrant"
             },
+            "maxItems": 200,
             "title": "Overrides",
             "type": "array"
           },
@@ -1206,6 +1207,7 @@
           "description": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -1494,6 +1496,7 @@
           "description": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -1610,6 +1613,7 @@
           "description": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -1842,6 +1846,7 @@
           "description": {
             "anyOf": [
               {
+                "maxLength": 10000,
                 "type": "string"
               },
               {
@@ -1871,7 +1876,7 @@
         "properties": {
           "email": {
             "maxLength": 320,
-            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+            "pattern": "^[^@\\s,;:<>()\\[\\]\\\\\"]+@[^@\\s,;:<>()\\[\\]\\\\\"]+\\.[^@\\s,;:<>()\\[\\]\\\\\"]+$",
             "title": "Email",
             "type": "string"
           },
@@ -1990,7 +1995,7 @@
         "properties": {
           "from_address": {
             "maxLength": 320,
-            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+            "pattern": "^[^@\\s,;:<>()\\[\\]\\\\\"]+@[^@\\s,;:<>()\\[\\]\\\\\"]+\\.[^@\\s,;:<>()\\[\\]\\\\\"]+$",
             "title": "From Address",
             "type": "string"
           },
@@ -2009,6 +2014,7 @@
           "password": {
             "anyOf": [
               {
+                "maxLength": 1000,
                 "type": "string"
               },
               {
@@ -2031,6 +2037,7 @@
           "username": {
             "anyOf": [
               {
+                "maxLength": 320,
                 "type": "string"
               },
               {
@@ -2055,7 +2062,7 @@
             "anyOf": [
               {
                 "maxLength": 320,
-                "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+                "pattern": "^[^@\\s,;:<>()\\[\\]\\\\\"]+@[^@\\s,;:<>()\\[\\]\\\\\"]+\\.[^@\\s,;:<>()\\[\\]\\\\\"]+$",
                 "type": "string"
               },
               {
@@ -2111,7 +2118,7 @@
             "anyOf": [
               {
                 "maxLength": 320,
-                "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+                "pattern": "^[^@\\s,;:<>()\\[\\]\\\\\"]+@[^@\\s,;:<>()\\[\\]\\\\\"]+\\.[^@\\s,;:<>()\\[\\]\\\\\"]+$",
                 "type": "string"
               },
               {

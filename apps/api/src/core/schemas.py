@@ -17,17 +17,26 @@ def reject_control_characters(value: str) -> str:
     return value
 
 
+def reject_encoded_word(value: str) -> str:
+    # An RFC 2047 encoded word can make a mail client show a different address.
+    if "=?" in value:
+        raise ValueError("encoded words are not allowed")
+    return value
+
+
 # Emails are stored lowercase (DB CHECK app_user_email_lower). The pattern is
-# deliberately simple; real delivery is the SMTP provider's problem.
+# deliberately simple; real delivery is the SMTP provider's problem. The
+# excluded characters let one address not name two mailboxes in a header.
 Email = Annotated[
     str,
     StringConstraints(
         strip_whitespace=True,
         to_lower=True,
         max_length=320,
-        pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$",
+        pattern=r'^[^@\s,;:<>()\[\]\\"]+@[^@\s,;:<>()\[\]\\"]+\.[^@\s,;:<>()\[\]\\"]+$',
     ),
     AfterValidator(reject_control_characters),
+    AfterValidator(reject_encoded_word),
 ]
 
 Password = Annotated[str, StringConstraints(min_length=10, max_length=128)]

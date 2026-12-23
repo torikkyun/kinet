@@ -56,8 +56,8 @@ class SmtpSettingsUpdate(BaseModel):
 
     host: Annotated[str, StringConstraints(min_length=1, max_length=255)]
     port: int = Field(ge=1, le=65535)
-    username: str | None = None
-    password: str | None = None
+    username: Annotated[str, StringConstraints(max_length=320)] | None = None
+    password: Annotated[str, StringConstraints(max_length=1000)] | None = None
     from_address: Email
     from_name: Annotated[str, StringConstraints(min_length=1, max_length=200)]
     use_tls: bool = True
@@ -77,7 +77,8 @@ class SmtpTestRequest(BaseModel):
 class FailedEmailRead(BaseModel):
     id: UUID
     kind: str
-    to_email: Email | None = None
+    # Stored addresses may predate the Email rules; a 500 here would hide the whole page.
+    to_email: str | None = None
     attempts: int
     status: Literal["pending", "done", "failed"]
     last_error: str | None = None
@@ -103,9 +104,12 @@ class EmailTemplateList(BaseModel):
     next_cursor: str | None = None
 
 
+TemplateBody = Annotated[str, StringConstraints(min_length=1, max_length=50_000)]
+
+
 class EmailTemplateUpdate(BaseModel):
     subject: Subject
-    body: Annotated[str, StringConstraints(min_length=1)]
+    body: TemplateBody
 
     @field_validator("subject")
     @classmethod
@@ -118,7 +122,7 @@ class EmailTemplateUpdate(BaseModel):
 class EmailTemplatePreviewRequest(BaseModel):
     # Optional overrides let the editor preview unsaved subject/body.
     subject: Subject | None = None
-    body: Annotated[str, StringConstraints(min_length=1)] | None = None
+    body: TemplateBody | None = None
 
     @field_validator("subject")
     @classmethod

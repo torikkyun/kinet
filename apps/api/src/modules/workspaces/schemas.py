@@ -2,7 +2,13 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from src.core.schemas import (
     Email,
@@ -28,9 +34,15 @@ def _reject_description_controls(value: str) -> str:
     return value
 
 
-ProjectDescription = Annotated[str, AfterValidator(_reject_description_controls)]
+ProjectDescription = Annotated[
+    str,
+    StringConstraints(max_length=10_000),
+    AfterValidator(_reject_description_controls),
+]
 PersonName = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+    AfterValidator(reject_control_characters),
 ]
 
 
@@ -108,7 +120,7 @@ class MemberInvite(BaseModel):
     locale: Locale | None = None
     # Null role_id means the member only sees projects where they have an override.
     role_id: UUID | None = None
-    overrides: list[ProjectRoleGrant] = []
+    overrides: list[ProjectRoleGrant] = Field(default=[], max_length=200)
 
 
 class MemberUpdate(BaseModel):
