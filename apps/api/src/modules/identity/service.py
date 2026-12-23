@@ -197,16 +197,18 @@ def _reset_throttle(row: LoginThrottle, now: datetime) -> None:
     row.locked_until = None
 
 
-def login(session: Session, payload: LoginRequest) -> LoginResult:
-    email = normalize_email(payload.email)
-    now = utcnow()
-    ip = _request_ip()
-    throttle = _lock_throttle(session, email, now)
+def _open_throttle(session: Session, email: str, now: datetime) -> LoginThrottle | None:
+    """Lock the (email, IP) counter for one attempt; None when it is throttled.
 
+    Login and password change share this counter. Callers take it before any
+    user row, which keeps the lock order the same in both.
+    """
+    throttle = _lock_throttle(session, email, now)
     if throttle.locked_until is not None and throttle.locked_until > now:
         # No password check and no audit while locked (spec M1 3.5).
-        return LoginFailure(ErrorCode.LOGIN_THROTTLED)
+        return None
 
+    ip = _request_ip()
     if ip != UNKNOWN_IP:
         session.execute(
             text("SELECT pg_advisory_xact_lock(hashtextextended(:ip, 0))"),
@@ -219,13 +221,28 @@ def login(session: Session, payload: LoginRequest) -> LoginResult:
             )
         )
         if ip_failures >= 100:
-            return LoginFailure(ErrorCode.LOGIN_THROTTLED)
+            return None
 
     if (
         throttle.locked_until is not None
         or now - throttle.window_started_at >= THROTTLE_WINDOW
     ):
         _reset_throttle(throttle, now)
+    return throttle
+
+
+def _count_failure(throttle: LoginThrottle, now: datetime) -> None:
+    throttle.failed_count += 1
+    if throttle.failed_count >= THROTTLE_MAX_FAILURES:
+        throttle.locked_until = now + THROTTLE_LOCK
+
+
+def login(session: Session, payload: LoginRequest) -> LoginResult:
+    email = normalize_email(payload.email)
+    now = utcnow()
+    throttle = _open_throttle(session, email, now)
+    if throttle is None:
+        return LoginFailure(ErrorCode.LOGIN_THROTTLED)
 
     user = session.scalars(select(AppUser).where(AppUser.email == email)).first()
     password_ok = verify_password(
@@ -248,9 +265,7 @@ def login(session: Session, payload: LoginRequest) -> LoginResult:
 
     # Invalid password, an unknown email, invited or disabled: one unchanged
     # answer, after one scrypt run in every case (K7).
-    throttle.failed_count += 1
-    if throttle.failed_count >= THROTTLE_MAX_FAILURES:
-        throttle.locked_until = now + THROTTLE_LOCK
+    _count_failure(throttle, now)
     audit.record(
         session,
         "user",
@@ -438,10 +453,20 @@ def change_password(
     user_id: UUID,
     current_token: str | None,
     payload: PasswordChange,
-) -> None:
+) -> LoginFailure | None:
+    # The email is read without a lock. If it changes before the user lock, the
+    # counter already taken for the old email still applies.
+    email = session.scalar(select(AppUser.email).where(AppUser.id == user_id))
+    now = utcnow()
+    throttle = _open_throttle(session, email, now)
+    if throttle is None:
+        return LoginFailure(ErrorCode.LOGIN_THROTTLED)
     user = _lock_user(session, user_id)
     if not verify_password(payload.current_password, user.password_hash):
-        raise AppError(ErrorCode.INVALID_CREDENTIALS)
+        # Returned, not raised: an AppError would roll back this count.
+        _count_failure(throttle, now)
+        return LoginFailure(ErrorCode.INVALID_CREDENTIALS)
+    _reset_throttle(throttle, now)
 
     user.password_hash = hash_password(payload.new_password)
     user.updated_at = utcnow()
@@ -450,6 +475,7 @@ def change_password(
         others = others.where(UserSession.token_hash != hash_token(current_token))
     session.execute(others)
     audit.record(session, "user", user.id, "password_change", None, None)
+    return None
 
 
 def _cancel_pending_tokens(session: Session, user_id: UUID, now: datetime) -> None:

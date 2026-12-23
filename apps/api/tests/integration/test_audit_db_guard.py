@@ -77,12 +77,17 @@ def test_kinet_app_cannot_update_or_delete_audit_log(owner_engine, app_engine):
     assert action == "create"
 
 
-def test_kinet_app_has_no_delete_on_outbox(owner_engine):
+def test_kinet_app_can_delete_outbox_but_not_change_audit_log(owner_engine):
     with owner_engine.connect() as connection:
-        allowed = connection.execute(
-            text("SELECT has_table_privilege('kinet_app', 'outbox', 'DELETE')")
-        ).scalar_one()
-    assert allowed is False
+        privileges = connection.execute(
+            text(
+                "SELECT has_table_privilege('kinet_app', 'outbox', 'DELETE'), "
+                "has_table_privilege('kinet_app', 'audit_log', 'DELETE'), "
+                "has_table_privilege('kinet_app', 'audit_log', 'UPDATE'), "
+                "has_table_privilege('kinet_app', 'audit_log', 'TRUNCATE')"
+            )
+        ).one()
+    assert tuple(privileges) == (True, False, False, False)
 
 
 def test_kinet_app_cannot_truncate_audit_log(app_engine):

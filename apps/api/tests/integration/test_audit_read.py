@@ -607,3 +607,50 @@ def test_workspace_audit_without_any_visible_scope_is_404_even_when_empty(
     assert foreign.status_code == missing.status_code == 404
     assert foreign.json()["error"]["code"] == missing.json()["error"]["code"]
     assert foreign.json()["error"]["params"] == missing.json()["error"]["params"]
+
+
+def test_an_id_without_a_name_does_not_fail_the_page(client, db_session, caplog):
+    god, workspace, _ = _world(client, db_session)
+    slug = workspace["slug"]
+    missing = str(uuid4())
+    row = _audit(
+        db_session,
+        actor_id=god.id,
+        workspace_id=workspace["id"],
+        resource_type="workspace",
+        resource_id=workspace["id"],
+        request_id="orphan-role-id",
+        changes={"role_id": {"before": None, "after": missing}},
+    )
+
+    with caplog.at_level("WARNING", logger="src.modules.audit.service"):
+        response = client.get(
+            f"/api/v1/workspaces/{slug}/audit-logs",
+            params={"request_id": row.request_id},
+        )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert [item["id"] for item in result["items"]] == [str(row.id)]
+    assert missing not in result["names"]
+    assert result["names"][str(god.id)] == god.name
+    assert any(
+        record.getMessage() == "audit page has ids without names"
+        and record.context["missing"] == {"role": 1}
+        for record in caplog.records
+        if hasattr(record, "context")
+    )
+
+    orphan_actor = uuid4()
+    _audit(
+        db_session,
+        actor_id=orphan_actor,
+        workspace_id=workspace["id"],
+        resource_type="workspace",
+        resource_id=workspace["id"],
+        request_id="orphan-actor",
+        changes={},
+    )
+    actors = client.get(f"/api/v1/workspaces/{slug}/audit-actors")
+    assert actors.status_code == 200
+    assert str(orphan_actor) in {item["name"] for item in actors.json()["items"]}

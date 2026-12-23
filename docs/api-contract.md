@@ -13,7 +13,8 @@ File này giữ quy ước, mã lỗi và luật nghiệp vụ mà OpenAPI khôn
 - `PATCH` chỉ đổi field được gửi; field vắng mặt giữ nguyên, `null` là xóa giá trị.
 - Mọi list phân trang cursor: `?cursor=&limit=` (mặc định 50, tối đa 200) →
   `{"items": [...], "next_cursor": "..." | null}`. Cursor là chuỗi đục, FE trả nguyên giá trị.
-- Mọi response có header `X-Request-Id`.
+- Mọi response, trừ preflight CORS, có header `X-Request-Id` và đúng một header
+  `Cache-Control: no-store` (trừ khi route tự đặt giá trị khác).
 - Tài nguyên trả kèm `can`: các boolean server tính, FE chỉ đọc, không suy quyền.
 
 ## Auth
@@ -27,6 +28,8 @@ File này giữ quy ước, mã lỗi và luật nghiệp vụ mà OpenAPI khôn
   IP trên mọi email (`429 LOGIN_THROTTLED`). IP `unknown` không tính vào giới hạn theo IP; giới hạn
   theo email vẫn áp dụng. Request login khóa advisory theo IP trong transaction trước khi đếm và ghi
   nhận lỗi để các request đồng thời không vượt ngưỡng.
+- `POST /me/password` đếm password hiện tại sai trên cùng bộ đếm theo email và IP của login: sai đủ 5 lần
+  thì `429 LOGIN_THROTTLED` kể cả khi password đúng; đổi thành công thì đặt lại bộ đếm.
 - `POST /auth/forgot-password` luôn trả `204` và chỉ xếp một job `password_reset` với email chuẩn
   hóa; request không tra user. Worker gửi tối đa một email mỗi user trong 5 phút, chỉ user `active`
   mới nhận, và bỏ job quá một giờ tuổi.
@@ -107,7 +110,8 @@ Ví dụ workspace: `{"read": true, "update": false, "archive": false, "create_p
 | 422 | `VALIDATION_FAILED` | Input sai; `params.errors: [{"loc": [...], "type": "..."}]` |
 | 422 | `GRANT_INVALID` | Grant không có trong catalog (resource, action, scope, fieldGroups) |
 | 422 | `TEMPLATE_VARIABLE_UNKNOWN` | Template dùng biến không có trong danh sách cho phép |
-| 429 | `LOGIN_THROTTLED` | Vượt ngưỡng đăng nhập sai |
+| 429 | `LOGIN_THROTTLED` | Vượt ngưỡng đăng nhập sai, hoặc đổi password sai quá ngưỡng (dùng chung bộ đếm với login) |
+| 429 | `RESEND_TOO_SOON` | Gửi lại lời mời khi lần gửi trước chưa tới 60 giây |
 | 501 | `NOT_IMPLEMENTED` | Route stub của contract chưa có service |
 | 502 | `SMTP_SEND_FAILED` | SMTP provider báo lỗi khi gửi thử |
 | 500 | `INTERNAL_ERROR` | Lỗi không lường trước |
@@ -266,7 +270,7 @@ tên role sau khi role bị xóa.
 | POST | `/api/v1/auth/logout` | Authenticated | `204` |
 | GET | `/api/v1/me` | Authenticated | Hồ sơ + `is_godmode` |
 | PATCH | `/api/v1/me` | Authenticated | Đổi tên, locale |
-| POST | `/api/v1/me/password` | Authenticated | `204`, hủy session khác |
+| POST | `/api/v1/me/password` | Authenticated | `204`, hủy session khác; password hiện tại sai đếm chung với login (`429 LOGIN_THROTTLED` khi vượt ngưỡng) |
 | GET | `/api/v1/users` | Godmode | Danh sách user |
 | PATCH | `/api/v1/users/{user_id}` | Godmode | Đúng một trong email, disabled, is_godmode |
 | GET | `/api/v1/instance/settings` | Godmode | Timezone |
@@ -295,7 +299,7 @@ tên role sau khi role bị xóa.
 | POST | `/api/v1/workspaces/{workspace_slug}/members` | member:create | `201`, mời hoặc thêm ngay |
 | PATCH | `/api/v1/workspaces/{workspace_slug}/members/{user_id}` | member:update | Bắt buộc gửi `role_id` (null được) để bỏ role |
 | DELETE | `/api/v1/workspaces/{workspace_slug}/members/{user_id}` | member:delete | Thu hồi membership, `204` |
-| POST | `/api/v1/workspaces/{workspace_slug}/members/{user_id}/resend-invite` | member:create | `202`, token mới |
+| POST | `/api/v1/workspaces/{workspace_slug}/members/{user_id}/resend-invite` | member:create | `202`, token mới; `429 RESEND_TOO_SOON` nếu lần gửi trước của lời mời chưa tới 60 giây (kiểm sau mọi cổng quyền, không ghi gì) |
 | GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/members` | member:read | Override hoặc role hiệu lực có project:read; `role_id`/`role_name` là role hiệu lực, kèm `is_override` |
 | PUT | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/members/{user_id}` | member:update | Role bắt buộc; người ngoài danh sách mà người gọi không có member:read ở workspace → `404` |
 | DELETE | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/members/{user_id}` | member:delete | Gỡ override, `204` |

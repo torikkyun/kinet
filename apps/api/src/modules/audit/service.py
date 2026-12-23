@@ -6,6 +6,7 @@ import csv
 import functools
 import io
 import json
+import logging
 from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Any, Mapping, Protocol
@@ -37,6 +38,8 @@ from src.modules.audit.schemas import (
 )
 from src.modules.identity.models import AppUser
 from src.modules.workspaces.models import Project, Workspace
+
+logger = logging.getLogger(__name__)
 
 
 class Actor(Protocol):
@@ -288,13 +291,20 @@ def _names(session: Session, rows: list[AuditLog]) -> dict[str, str]:
             name = name_change.get("after") or name_change.get("before")
             if name is not None:
                 role_names.setdefault(resource_id, name)
-    if (
-        user_ids.difference(user_names)
-        or workspace_ids.difference(workspace_names)
-        or project_ids.difference(project_names)
-        or {str(role_id) for role_id in role_ids}.difference(role_names)
-    ):
-        raise AppError(ErrorCode.INTERNAL_ERROR)
+    # An id without a name (a row removed outside the API) must not fail the page;
+    # the FE and the CSV fall back to the id itself.
+    missing = {
+        "user": len(user_ids.difference(user_names)),
+        "workspace": len(workspace_ids.difference(workspace_names)),
+        "project": len(project_ids.difference(project_names)),
+        "role": len({str(role_id) for role_id in role_ids}.difference(role_names)),
+    }
+    missing = {kind: count for kind, count in missing.items() if count}
+    if missing:
+        logger.warning(
+            "audit page has ids without names",
+            extra={"context": {"missing": missing}},
+        )
 
     names = {
         str(identifier): name
@@ -496,7 +506,7 @@ def _list_actors(
         if actor_type == "system":
             name = "System"
         elif name is None:
-            raise AppError(ErrorCode.INTERNAL_ERROR)
+            name = str(actor_id)
         items.append(
             AuditActorRead(actor_type=actor_type, actor_id=actor_id, name=name)
         )
@@ -579,14 +589,16 @@ def _csv_cell(value: Any) -> str:
 
 
 def _name_of(names: dict[str, str], identifier: Any) -> str | None:
-    return names.get(str(identifier)) if identifier is not None else None
+    if identifier is None:
+        return None
+    return names.get(str(identifier), str(identifier))
 
 
 def _resource_name(row: AuditLog, names: dict[str, str]) -> str | None:
     if row.resource_id is None:
         return None
     if row.resource_type == "role_grant":
-        return names.get(row.resource_id.split(":", 1)[0])
+        return _name_of(names, row.resource_id.split(":", 1)[0])
     if row.resource_type in (
         "user",
         "workspace_membership",
@@ -595,7 +607,7 @@ def _resource_name(row: AuditLog, names: dict[str, str]) -> str | None:
         "project",
         "role",
     ):
-        return names.get(row.resource_id)
+        return _name_of(names, row.resource_id)
     return None
 
 

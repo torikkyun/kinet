@@ -133,8 +133,14 @@ def change_password(
     request: Request,
     user: CurrentUserDep,
     session: SessionDep,
-) -> None:
-    service.change_password(session, user.id, _session_token(request), payload)
+):
+    outcome = service.change_password(
+        session, user.id, _session_token(request), payload
+    )
+    if outcome is not None:
+        return error_response(
+            request, status=status_for(outcome.code), code=outcome.code
+        )
 
 
 @router.get("/users", response_model=UserList, dependencies=[Depends(Godmode)])
