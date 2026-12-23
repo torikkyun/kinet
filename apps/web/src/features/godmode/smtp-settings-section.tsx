@@ -165,9 +165,8 @@ export function SmtpSettingsSection() {
     form.port.trim() === "465"
       ? t("godEmail.smtp.tlsHint465")
       : t("godEmail.smtp.tlsHintOther")
-  // The server error below already says this when it rejects the save.
   let passwordHint: string
-  if (passwordReenterHint && !passwordReenterError) {
+  if (passwordReenterHint) {
     passwordHint = t("godEmail.smtp.passwordReenter")
   } else if (hasPassword) {
     passwordHint = t("godEmail.smtp.passwordSaved")
@@ -352,7 +351,8 @@ export function SmtpSettingsSection() {
                     </Button>
                   )}
                 </div>
-                <FieldDescription>{passwordHint}</FieldDescription>
+                {/* The error below replaces the hint: "leave blank to keep it" is wrong there. */}
+                {!passwordReenterError && <FieldDescription>{passwordHint}</FieldDescription>}
                 {fieldErrors.has("password") && (
                   <FieldError id="smtp-password-error">
                     {passwordReenterError
