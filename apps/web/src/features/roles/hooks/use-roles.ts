@@ -19,7 +19,7 @@ import type {
 } from "@/api/endpoints/roles"
 import { queryKeys } from "@/api/query-keys"
 
-export function invalidateRoleAccessQueries(
+function invalidateRoleAccessQueries(
   queryClient: QueryClient,
   workspaceSlug: string,
 ) {

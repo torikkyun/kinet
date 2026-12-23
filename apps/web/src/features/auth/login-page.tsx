@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import { PasswordInput } from "@/components/password-input"
 import { useSetupStatus } from "@/hooks/use-setup-status"
 import { useMe } from "@/hooks/use-me"
+import { focusSubmitAfterRender } from "@/lib/focus"
 import { goTo } from "@/lib/navigation"
 import { internalPath, isAuthPath } from "@/lib/redirect"
 import { AuthCard } from "@/features/auth/components/auth-card"
@@ -37,7 +38,7 @@ export function LoginPage() {
   }, [setupStatus.data, navigate])
 
   useEffect(() => {
-    // D2: đã đăng nhập thì rời form, bỏ redirect trỏ về trang auth để không lặp.
+    // Đã đăng nhập thì rời form, bỏ redirect trỏ về trang auth để không lặp.
     // Cache còn dữ liệu cũ nhưng lần tải lại vừa 401 thì không coi là đã đăng nhập.
     if (me.data && !me.isError) goTo(navigate, target)
   }, [me.data, me.isError, target, navigate])
@@ -48,20 +49,17 @@ export function LoginPage() {
     try {
       await loginMutation.mutateAsync({ email, password })
     } catch (error) {
-      // R9: lỗi thuộc ô nào thì focus ô đó, lỗi khác đưa focus về nút gửi.
+      // Lỗi thuộc ô nào thì focus ô đó, lỗi khác đưa focus về nút gửi.
       if (error instanceof ApiError && error.code === "INVALID_CREDENTIALS") {
         passwordRef.current?.focus()
       } else {
-        // Nút còn disabled tới lần render kế tiếp nên chờ một frame mới focus được.
-        requestAnimationFrame(() =>
-          form.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus()
-        )
+        focusSubmitAfterRender(form)
       }
     }
   }
 
-  const code = loginMutation.error instanceof ApiError ? loginMutation.error.code : null
-  const invalidCredentials = code === "INVALID_CREDENTIALS"
+  const invalidCredentials =
+    loginMutation.error instanceof ApiError && loginMutation.error.code === "INVALID_CREDENTIALS"
   const hint = invalidCredentials ? t("login.invalidHint") : undefined
 
   return (

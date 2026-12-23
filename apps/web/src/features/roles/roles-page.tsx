@@ -21,7 +21,7 @@ import type {
   RoleGrantInput,
   WorkspaceRole,
 } from "@/api/endpoints/roles"
-import { ErrorAlert } from "@/components/error-alert"
+import { ErrorAlert, ErrorRetry } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
 import { PageHeader } from "@/components/page-header"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -51,7 +51,7 @@ import type { Workspace } from "@/api/endpoints/workspaces"
 
 import { DeleteRoleDialog } from "./components/delete-role-dialog"
 import { DiscardChangesDialog } from "./components/discard-changes-dialog"
-import { RoleGrantMatrix } from "./components/role-grant-matrix"
+import { isScope, RoleGrantMatrix } from "./components/role-grant-matrix"
 import type {
   GrantChangeKind,
   RoleGrantDraft,
@@ -79,10 +79,6 @@ type DiscardIntent =
 
 function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404
-}
-
-function isGrantScope(scope: string): scope is RoleGrantDraft["scope"] {
-  return scope === "all" || scope === "own" || scope === "assigned"
 }
 
 function isMemberAdminGrant(grants: RoleGrantDraft[]): boolean {
@@ -484,12 +480,17 @@ function RolesContent({
     }
   }
 
-  const formMutation =
-    dialog === "create"
-      ? createMutation
-      : dialog === "rename"
-        ? updateMutation
-        : cloneMutation
+  function formMutationFor(mode: RoleDialogMode | null) {
+    switch (mode) {
+      case "create":
+        return createMutation
+      case "rename":
+        return updateMutation
+      default:
+        return cloneMutation
+    }
+  }
+  const formMutation = formMutationFor(dialog)
 
   return (
     <>
@@ -637,9 +638,7 @@ function RolesContent({
                                       field_groups: [],
                                       resource: "work_item",
                                       scope:
-                                        workItemReadPermission.scopes.find(
-                                          isGrantScope,
-                                        ) ?? "all",
+                                        workItemReadPermission.scopes.find(isScope) ?? "all",
                                     },
                                     undefined,
                                   )
@@ -778,7 +777,6 @@ function RolesContent({
 }
 
 export function RolesPage({ workspaceSlug }: { workspaceSlug: string }) {
-  const { t } = useTranslation()
   const { workspace, workspaces } = useCurrentWorkspace()
   const canReadRoles =
     workspace?.slug === workspaceSlug && workspace.can.read_roles
@@ -788,14 +786,7 @@ export function RolesPage({ workspaceSlug }: { workspaceSlug: string }) {
   if (!workspace) {
     if (workspaces.isLoading) return <Skeleton className="h-64 w-full" />
     if (workspaces.isError) {
-      return (
-        <div className="flex flex-col items-start gap-3">
-          <ErrorAlert error={workspaces.error} />
-          <Button variant="outline" onClick={() => void workspaces.refetch()}>
-            {t("common.retry")}
-          </Button>
-        </div>
-      )
+      return <ErrorRetry error={workspaces.error} onRetry={() => void workspaces.refetch()} />
     }
     return <NotFound />
   }
@@ -806,18 +797,13 @@ export function RolesPage({ workspaceSlug }: { workspaceSlug: string }) {
   if (queryError) {
     if (isNotFound(queryError)) return <NotFound />
     return (
-      <div className="flex flex-col items-start gap-3">
-        <ErrorAlert error={queryError} />
-        <Button
-          variant="outline"
-          onClick={() => {
-            void rolesQuery.refetch()
-            void catalogQuery.refetch()
-          }}
-        >
-          {t("common.retry")}
-        </Button>
-      </div>
+      <ErrorRetry
+        error={queryError}
+        onRetry={() => {
+          void rolesQuery.refetch()
+          void catalogQuery.refetch()
+        }}
+      />
     )
   }
   if (!rolesQuery.data || !catalogQuery.data)

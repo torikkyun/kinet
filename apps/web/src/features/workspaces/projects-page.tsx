@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next"
 
 import { ApiError } from "@/api/client"
 import { getApiFieldErrors } from "@/api/field-errors"
-import { ErrorAlert } from "@/components/error-alert"
+import { ErrorAlert, ErrorRetry } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
 import { PageHeader } from "@/components/page-header"
 import { Badge } from "@/components/ui/badge"
@@ -160,14 +160,7 @@ export function ProjectsPage() {
   if (!projects.data) {
     if (projects.isError) {
       if (projects.error instanceof ApiError && projects.error.status === 404) return <NotFound />
-      return (
-        <div className="flex flex-col items-start gap-3">
-          <ErrorAlert error={projects.error} />
-          <Button variant="outline" onClick={() => void projects.refetch()}>
-            {t("common.retry")}
-          </Button>
-        </div>
-      )
+      return <ErrorRetry error={projects.error} onRetry={() => void projects.refetch()} />
     }
     return <Skeleton className="h-64 w-full" />
   }
@@ -183,12 +176,7 @@ export function ProjectsPage() {
     content = <Skeleton className="h-40 w-full" />
   } else if (activeEmpty && hiddenArchived.isError) {
     content = (
-      <div className="flex flex-col items-start gap-3">
-        <ErrorAlert error={hiddenArchived.error} />
-        <Button variant="outline" onClick={() => void hiddenArchived.refetch()}>
-          {t("common.retry")}
-        </Button>
-      </div>
+      <ErrorRetry error={hiddenArchived.error} onRetry={() => void hiddenArchived.refetch()} />
     )
   } else if (items.length === 0 && onlyArchived) {
     content = (

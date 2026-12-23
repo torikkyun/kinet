@@ -623,7 +623,6 @@
     "unsavedCount_one": "{{count}} thay đổi chưa lưu",
     "unsavedCount_other": "{{count}} thay đổi chưa lưu",
     "unsavedBadge": "Chưa lưu",
-    "noUnsavedChanges": "Chưa có thay đổi.",
     "noGrantedActions": "Chưa có quyền nào.",
     "viewChanges": "Xem thay đổi",
     "applyImmediately_one": "Lưu là áp dụng ngay cho {{count}} người.",
@@ -822,7 +821,6 @@
       "showFull": "Xem đủ",
       "showLess": "Thu gọn",
       "retry": "Gửi lại",
-      "retrying": "Đang gửi lại…",
       "retryFor": "Gửi lại email gửi tới {{recipient}}",
       "retryQueued": "Đã đưa thư vào hàng đợi gửi lại.",
       "conflict": "Thư đã gửi xong hoặc đã có trong hàng đợi gửi lại. Danh sách đã được làm mới.",
@@ -873,10 +871,6 @@
   "home": {
     "title": "Chưa có workspace",
     "description": "Bạn chưa thuộc workspace nào. Nhờ quản trị viên mời bạn vào một workspace."
-  },
-  "comingSoon": {
-    "title": "Sắp có",
-    "description": "Trang này sẽ có ở mốc tiếp theo."
   },
   "notFound": {
     "title": "Không tìm thấy trang này",

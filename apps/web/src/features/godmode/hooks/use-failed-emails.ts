@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 
 import { ApiError } from "@/api/client"
+import { cursorPageParams } from "@/api/cursor"
 import { listFailedEmails, retryFailedEmail } from "@/api/endpoints/instance"
 import { queryKeys } from "@/api/query-keys"
 
@@ -8,8 +9,7 @@ export function useFailedEmails() {
   return useInfiniteQuery({
     queryKey: queryKeys.instanceFailedEmails,
     queryFn: ({ pageParam }) => listFailedEmails(pageParam),
-    initialPageParam: null as string | null,
-    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+    ...cursorPageParams,
   })
 }
 

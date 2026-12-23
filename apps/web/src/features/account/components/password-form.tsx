@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/card"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { PasswordInput } from "@/components/password-input"
+import { focusSubmitAfterRender } from "@/lib/focus"
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password"
 import { ErrorAlert } from "@/components/error-alert"
 import { useChangePassword } from "@/features/account/hooks/use-change-password"
@@ -53,14 +54,11 @@ export function PasswordForm({ email }: { email: string }) {
       setNewPassword("")
       setConfirmPassword("")
     } catch (error) {
-      // R9: sai mật khẩu hiện tại thì focus ô đó, lỗi khác đưa focus về nút gửi.
+      // Sai mật khẩu hiện tại thì focus ô đó, lỗi khác đưa focus về nút gửi.
       if (error instanceof ApiError && error.code === "INVALID_CREDENTIALS") {
         currentRef.current?.focus()
       } else {
-        // Nút còn disabled tới lần render kế tiếp nên chờ một frame mới focus được.
-        requestAnimationFrame(() =>
-          form.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus()
-        )
+        focusSubmitAfterRender(form)
       }
     }
   }

@@ -8,7 +8,7 @@ import {
   type Page,
 } from "@playwright/test"
 
-// One serial flow over the prod stack (spec section 10, AC 1, 3, 9, 12, 13).
+// One serial flow over the prod stack.
 // It drives the UI and reads mail from Mailpit. The worker scans the outbox
 // every 5 seconds, so mail checks poll instead of sleeping.
 
@@ -193,7 +193,8 @@ test("M1 flow on the prod stack", async ({ page, browser }) => {
     await clientPage.getByLabel("Password", { exact: true }).fill(CLIENT.password)
     await clientPage.getByLabel("Repeat the password", { exact: true }).fill(CLIENT.password)
     await clientPage.getByRole("button", { name: "Activate", exact: true }).click()
-    await expect(clientPage).toHaveURL(/\/$/)
+    // Home forwards to the first workspace at once, so "/" itself is only passed through.
+    await expect(clientPage).toHaveURL(new RegExp(`/w/${WORKSPACE.slug}$`))
 
     // A second session for the reset check: a reset must end it.
     staleSession = await request.newContext({ baseURL: BASE_URL, ignoreHTTPSErrors: true })

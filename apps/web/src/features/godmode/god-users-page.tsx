@@ -7,7 +7,7 @@ import { toast } from "sonner"
 import { ApiError } from "@/api/client"
 import type { GodUser, GodUserPatch } from "@/api/endpoints/users"
 import { getApiFieldErrors } from "@/api/field-errors"
-import { ErrorAlert } from "@/components/error-alert"
+import { ErrorAlert, ErrorRetry } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
 import { PageHeader } from "@/components/page-header"
 import { Badge } from "@/components/ui/badge"
@@ -371,14 +371,7 @@ export function GodUsersPage() {
       if (users.error instanceof ApiError && users.error.status === 404) {
         return <NotFound />
       }
-      return (
-        <div className="flex flex-col items-start gap-3">
-          <ErrorAlert error={users.error} />
-          <Button variant="outline" onClick={() => void users.refetch()}>
-            {t("common.retry")}
-          </Button>
-        </div>
-      )
+      return <ErrorRetry error={users.error} onRetry={() => void users.refetch()} />
     }
     return (
       <div className="flex flex-col gap-3">

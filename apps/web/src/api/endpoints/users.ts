@@ -2,7 +2,7 @@ import { api } from "@/api/client"
 import type { components } from "@/api/schema.gen"
 
 export type GodUser = components["schemas"]["UserRead"]
-export type GodUserList = components["schemas"]["UserList"]
+type GodUserList = components["schemas"]["UserList"]
 export type GodUserPatch =
   | { email: string }
   | { disabled: boolean }

@@ -5,7 +5,7 @@ import { toast } from "sonner"
 import { ApiError } from "@/api/client"
 import { apiErrorMessage } from "@/api/error-message"
 import { getApiFieldErrors } from "@/api/field-errors"
-import { ErrorAlert } from "@/components/error-alert"
+import { ErrorAlert, ErrorRetry } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
@@ -61,14 +61,7 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
       if (workspaces.error instanceof ApiError && workspaces.error.status === 404) {
         return <NotFound />
       }
-      return (
-        <div className="flex flex-col items-start gap-3">
-          <ErrorAlert error={workspaces.error} />
-          <Button variant="outline" onClick={() => void workspaces.refetch()}>
-            {t("common.retry")}
-          </Button>
-        </div>
-      )
+      return <ErrorRetry error={workspaces.error} onRetry={() => void workspaces.refetch()} />
     }
     return <Skeleton className="h-64 w-full" />
   }

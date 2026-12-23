@@ -17,7 +17,7 @@ import type {
   EmailTemplateLocale,
 } from "@/api/endpoints/instance"
 import { getApiFieldErrors } from "@/api/field-errors"
-import { ErrorAlert } from "@/components/error-alert"
+import { ErrorAlert, ErrorRetry } from "@/components/error-alert"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -189,12 +189,10 @@ export function EmailTemplatesSection() {
         </CardHeader>
         <CardContent>
           {templatesQuery.isError ? (
-            <div className="flex flex-col items-start gap-3">
-              <ErrorAlert error={templatesQuery.error} />
-              <Button variant="outline" onClick={() => void templatesQuery.refetch()}>
-                {t("common.retry")}
-              </Button>
-            </div>
+            <ErrorRetry
+              error={templatesQuery.error}
+              onRetry={() => void templatesQuery.refetch()}
+            />
           ) : (
             <Skeleton className="h-64 w-full" />
           )}

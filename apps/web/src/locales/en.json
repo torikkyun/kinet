@@ -623,7 +623,6 @@
     "unsavedCount_one": "{{count}} unsaved change",
     "unsavedCount_other": "{{count}} unsaved changes",
     "unsavedBadge": "Unsaved",
-    "noUnsavedChanges": "No changes yet.",
     "noGrantedActions": "No permissions granted.",
     "viewChanges": "View changes",
     "applyImmediately_one": "Saving applies immediately to {{count}} person.",
@@ -822,7 +821,6 @@
       "showFull": "Show full",
       "showLess": "Show less",
       "retry": "Retry",
-      "retrying": "Retrying…",
       "retryFor": "Retry email to {{recipient}}",
       "retryQueued": "The email is queued to be sent again.",
       "conflict": "This email was already sent or is already queued for retry. The list has been refreshed.",
@@ -873,10 +871,6 @@
   "home": {
     "title": "No workspace yet",
     "description": "You do not belong to a workspace. Ask an administrator to invite you."
-  },
-  "comingSoon": {
-    "title": "Coming soon",
-    "description": "This page arrives in a later milestone."
   },
   "notFound": {
     "title": "Page not found",

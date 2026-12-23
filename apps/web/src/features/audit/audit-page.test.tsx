@@ -16,7 +16,7 @@ vi.mock("sonner", () => ({
 }))
 
 import type { AuditLog, AuditLogList } from "@/api/endpoints/audit"
-import { AuditLogView } from "@/features/audit/audit-page"
+import { AuditLogView } from "@/features/audit/components/audit-log-view"
 import type { AuditDataSource } from "@/features/audit/hooks/use-audit"
 import {
   auditDatePresetRange,

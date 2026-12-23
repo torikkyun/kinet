@@ -82,7 +82,6 @@ export function ProjectMembers({
                 const canManage = project.can.update_members
                 const blocked = canManage && !member.can.update
                 const blockedDelete = canManage && member.is_override && !member.can.delete
-                const statusVariant = statusVariants[member.status]
 
                 return (
                   <li key={member.user_id}>
@@ -93,7 +92,7 @@ export function ProjectMembers({
                           <span className="break-words font-medium">
                             {member.name || member.email}
                           </span>
-                          <Badge variant={statusVariant}>
+                          <Badge variant={statusVariants[member.status]}>
                             {t(`members.status.${member.status}`)}
                           </Badge>
                         </div>

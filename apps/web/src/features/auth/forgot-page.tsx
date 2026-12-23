@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from "react"
-import { Link } from "@tanstack/react-router"
 import { MailCheckIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -8,7 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { AuthCard } from "@/features/auth/components/auth-card"
+import { AuthCard, BackToLoginButton } from "@/features/auth/components/auth-card"
 import { ErrorAlert } from "@/components/error-alert"
 import { useForgotPassword } from "@/features/auth/hooks/use-auth-actions"
 
@@ -31,11 +30,7 @@ export function ForgotPage() {
       <AuthCard
         title={t("forgot.sentTitle")}
         description={t("forgot.sentDescription")}
-        footer={
-          <Button variant="link" size="sm" nativeButton={false} render={<Link to="/login" />}>
-            {t("auth.backToLogin")}
-          </Button>
-        }
+        footer={<BackToLoginButton />}
       >
         <Alert>
           <MailCheckIcon />
@@ -52,11 +47,7 @@ export function ForgotPage() {
     <AuthCard
       title={t("forgot.title")}
       description={t("forgot.description")}
-      footer={
-        <Button variant="link" size="sm" nativeButton={false} render={<Link to="/login" />}>
-          {t("auth.backToLogin")}
-        </Button>
-      }
+      footer={<BackToLoginButton />}
     >
       <form onSubmit={handleSubmit}>
         <FieldGroup>

@@ -58,8 +58,8 @@ from src.modules.workspaces.models import Invitation
 # Transaction-scoped advisory lock that serialises the "only one first user"
 # check across concurrent /setup requests.
 SETUP_LOCK_KEY = 7_202_061_203
-# Same idea for the "at least one active godmode" invariant: every account
-# change takes this lock before it reads the caller or the target.
+# Same idea for the "at least one active godmode" invariant: `update_user` takes
+# this lock before it reads the caller or the target.
 GODMODE_LOCK_KEY = 7_202_061_204
 
 

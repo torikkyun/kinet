@@ -28,7 +28,7 @@ export function ResetPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const confirmRef = useRef<HTMLInputElement>(null)
 
-  // R5: link mới trong cùng tab phải bỏ lỗi/thành công của link cũ.
+  // Link mới trong cùng tab phải bỏ lỗi/thành công của link cũ.
   useEffect(() => {
     resetPassword.reset()
   }, [token, resetPassword.reset])

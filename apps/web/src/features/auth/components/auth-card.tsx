@@ -1,6 +1,19 @@
 import type { ReactNode } from "react"
+import { Link } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
 
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+
+export function BackToLoginButton() {
+  const { t } = useTranslation()
+
+  return (
+    <Button variant="link" size="sm" nativeButton={false} render={<Link to="/login" />}>
+      {t("auth.backToLogin")}
+    </Button>
+  )
+}
 
 export function AuthCard({
   title,

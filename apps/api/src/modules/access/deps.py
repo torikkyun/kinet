@@ -63,7 +63,7 @@ def current_user(request: Request, session: SessionDep) -> Iterator[CurrentUser]
     """Resolve the session cookie to an active user, or deny with 401.
 
     The session row and the user are read from the database on every request, so
-    a disabled user or a revoked session stops working on the very next request
+    a disabled user or a revoked session stops working on the very next request.
     Every invalid reason returns the same 401.
     """
     token = request.cookies.get(SESSION_COOKIE)
@@ -98,7 +98,7 @@ def current_user(request: Request, session: SessionDep) -> Iterator[CurrentUser]
     if row.last_used_at < now - SESSION_TOUCH_AFTER:
         # Written after the handler, not during it: the row lock lasts until
         # commit, and revoking a session locks the user before the session, so
-        # holding the session row while waiting for the user row would deadlock
+        # holding the session row while waiting for the user row would deadlock.
         # A direct UPDATE ignores a row deleted between read and commit (the
         # ORM would raise StaleDataError), and SKIP LOCKED keeps
         # parallel requests of the same user from queueing on the row.

@@ -1,6 +1,13 @@
-export type CursorPage<T> = {
+type CursorPage<T> = {
   items: T[]
   next_cursor?: string | null
+}
+
+// Spread into useInfiniteQuery for endpoints that return a CursorPage.
+export const cursorPageParams = {
+  initialPageParam: null as string | null,
+  getNextPageParam: (lastPage: { next_cursor?: string | null }) =>
+    lastPage.next_cursor ?? undefined,
 }
 
 export async function loadAllPages<T>(

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { ApiError } from "@/api/client"
+import { cursorPageParams } from "@/api/cursor"
 import { apiErrorMessage } from "@/api/error-message"
 import type { AuditActor } from "@/api/endpoints/audit"
 import type {
@@ -33,8 +34,7 @@ export function useAuditLogs(
   return useInfiniteQuery({
     queryKey: ["audit", scopeKey, "logs", filters, filterRevision],
     queryFn: ({ pageParam }) => source.listLogs(filters, pageParam),
-    initialPageParam: null as string | null,
-    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+    ...cursorPageParams,
     placeholderData: keepPreviousData,
     retry: retryAuditQuery,
   })

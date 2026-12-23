@@ -7,7 +7,7 @@ import vi from "@/locales/vi.json"
 export const LANGUAGES = ["vi", "en"] as const
 export type Language = (typeof LANGUAGES)[number]
 
-export const DEFAULT_LANGUAGE: Language = "vi"
+const DEFAULT_LANGUAGE: Language = "vi"
 const LANGUAGE_STORAGE_KEY = "kinet_language"
 
 export function isLanguage(value: unknown): value is Language {

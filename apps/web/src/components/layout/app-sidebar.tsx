@@ -42,7 +42,7 @@ export function AppSidebar() {
   const slug = workspace?.slug
   const at = (segment: string) => pathname === `/w/${slug}/${segment}`
 
-  // S13: đổi trang trên mobile thì đóng menu trượt, nếu không nó che trang mới.
+  // Đổi trang trên mobile thì đóng menu trượt, nếu không nó che trang mới.
   useEffect(() => {
     setOpenMobile(false)
   }, [pathname, setOpenMobile])
