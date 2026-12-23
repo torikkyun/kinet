@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react"
 import { Link } from "@tanstack/react-router"
-import { FolderPlusIcon } from "lucide-react"
+import { ArchiveIcon, FolderPlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { ApiError } from "@/api/client"
@@ -28,6 +28,7 @@ import {
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Switch } from "@/components/ui/switch"
 import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
 import { useCreateProject, useProjects } from "@/hooks/use-projects"
 
@@ -144,7 +145,11 @@ export function ProjectsPage() {
   const { t } = useTranslation()
   const { workspace } = useCurrentWorkspace()
   const [creating, setCreating] = useState(false)
-  const projects = useProjects(workspace?.slug ?? "", !!workspace)
+  const [showArchived, setShowArchived] = useState(false)
+  const workspaceSlug = workspace?.slug ?? ""
+  const projects = useProjects(workspaceSlug, !!workspace, showArchived)
+  const activeEmpty = !!workspace && !showArchived && projects.data?.items.length === 0
+  const hiddenArchived = useProjects(workspaceSlug, activeEmpty, true)
 
   if (!workspace) return <NotFound />
 
@@ -165,6 +170,105 @@ export function ProjectsPage() {
 
   const canCreate = workspace.can.create_project
   const items = projects.data.items
+  const onlyArchived =
+    activeEmpty &&
+    (hiddenArchived.data?.items.some((project) => project.archived_at) ?? false)
+
+  let content
+  if (activeEmpty && hiddenArchived.isPending) {
+    content = <Skeleton className="h-40 w-full" />
+  } else if (activeEmpty && hiddenArchived.isError) {
+    content = (
+      <div className="flex flex-col items-start gap-3">
+        <ErrorAlert error={hiddenArchived.error} />
+        <Button variant="outline" onClick={() => void hiddenArchived.refetch()}>
+          {t("common.retry")}
+        </Button>
+      </div>
+    )
+  } else if (items.length === 0 && onlyArchived) {
+    content = (
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <ArchiveIcon />
+          </EmptyMedia>
+          <EmptyTitle>{t("archive.hiddenProjectsTitle")}</EmptyTitle>
+          <EmptyDescription>{t("archive.hiddenProjectsDescription")}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    )
+  } else if (items.length === 0) {
+    content = (
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <FolderPlusIcon />
+          </EmptyMedia>
+          <EmptyTitle>{t("projects.emptyTitle")}</EmptyTitle>
+          <EmptyDescription>
+            {t(canCreate ? "projects.emptyCanCreate" : "projects.emptyNoCreate")}
+          </EmptyDescription>
+        </EmptyHeader>
+        {canCreate && !creating && (
+          <EmptyContent>
+            <Button onClick={() => setCreating(true)}>{t("projects.create")}</Button>
+          </EmptyContent>
+        )}
+      </Empty>
+    )
+  } else {
+    content = (
+      <ul className="grid gap-3 md:grid-cols-2">
+        {items.map((project) => (
+          <li key={project.id}>
+            <Card className="h-full">
+              <CardHeader>
+                <div className="flex min-w-0 items-start justify-between gap-3">
+                  <CardTitle className="min-w-0 break-words">
+                    <Link
+                      to="/w/$workspaceSlug/p/$projectKey/settings"
+                      params={{ workspaceSlug: workspace.slug, projectKey: project.key }}
+                      className="hover:underline focus-visible:rounded-sm focus-visible:outline-ring"
+                    >
+                      {project.name}
+                    </Link>
+                  </CardTitle>
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                    {project.archived_at && (
+                      <Badge variant="secondary">{t("archive.archivedBadge")}</Badge>
+                    )}
+                    <Badge variant="outline">{project.key}</Badge>
+                  </div>
+                </div>
+                <CardDescription className="break-words">
+                  {project.description || t("projects.noDescription")}
+                </CardDescription>
+              </CardHeader>
+              {(project.start_date || project.target_date) && (
+                <CardContent>
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                    {project.start_date && (
+                      <>
+                        <dt className="text-muted-foreground">{t("projects.startDate")}</dt>
+                        <dd>{project.start_date}</dd>
+                      </>
+                    )}
+                    {project.target_date && (
+                      <>
+                        <dt className="text-muted-foreground">{t("projects.targetDate")}</dt>
+                        <dd>{project.target_date}</dd>
+                      </>
+                    )}
+                  </dl>
+                </CardContent>
+              )}
+            </Card>
+          </li>
+        ))}
+      </ul>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -179,6 +283,14 @@ export function ProjectsPage() {
           </Button>
         )}
       </PageHeader>
+      <Field orientation="horizontal" className="w-fit">
+        <FieldLabel htmlFor="projects-show-archived">{t("archive.showArchived")}</FieldLabel>
+        <Switch
+          id="projects-show-archived"
+          checked={showArchived}
+          onCheckedChange={setShowArchived}
+        />
+      </Field>
       {canCreate && creating && (
         <CreateProjectForm
           workspaceSlug={workspace.slug}
@@ -186,68 +298,7 @@ export function ProjectsPage() {
           onCancel={() => setCreating(false)}
         />
       )}
-      {items.length === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <FolderPlusIcon />
-            </EmptyMedia>
-            <EmptyTitle>{t("projects.emptyTitle")}</EmptyTitle>
-            <EmptyDescription>
-              {t(canCreate ? "projects.emptyCanCreate" : "projects.emptyNoCreate")}
-            </EmptyDescription>
-          </EmptyHeader>
-          {canCreate && !creating && (
-            <EmptyContent>
-              <Button onClick={() => setCreating(true)}>{t("projects.create")}</Button>
-            </EmptyContent>
-          )}
-        </Empty>
-      ) : (
-        <ul className="grid gap-3 md:grid-cols-2">
-          {items.map((project) => (
-            <li key={project.id}>
-              <Card className="h-full">
-                <CardHeader>
-                  <div className="flex min-w-0 items-start justify-between gap-3">
-                    <CardTitle className="min-w-0 break-words">
-                      <Link
-                        to="/w/$workspaceSlug/p/$projectKey/settings"
-                        params={{ workspaceSlug: workspace.slug, projectKey: project.key }}
-                        className="hover:underline focus-visible:rounded-sm focus-visible:outline-ring"
-                      >
-                        {project.name}
-                      </Link>
-                    </CardTitle>
-                    <Badge variant="outline">{project.key}</Badge>
-                  </div>
-                  <CardDescription className="break-words">
-                    {project.description || t("projects.noDescription")}
-                  </CardDescription>
-                </CardHeader>
-                {(project.start_date || project.target_date) && (
-                  <CardContent>
-                    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                      {project.start_date && (
-                        <>
-                          <dt className="text-muted-foreground">{t("projects.startDate")}</dt>
-                          <dd>{project.start_date}</dd>
-                        </>
-                      )}
-                      {project.target_date && (
-                        <>
-                          <dt className="text-muted-foreground">{t("projects.targetDate")}</dt>
-                          <dd>{project.target_date}</dd>
-                        </>
-                      )}
-                    </dl>
-                  </CardContent>
-                )}
-              </Card>
-            </li>
-          ))}
-        </ul>
-      )}
+      {content}
     </div>
   )
 }

@@ -82,7 +82,7 @@ function isJsonBody(body: BodyInit | null | undefined): boolean {
   }
 }
 
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function send(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers)
   if (isJsonBody(init.body) && !headers.has("content-type")) {
     headers.set("content-type", "application/json")
@@ -94,28 +94,37 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers,
   })
 
-  if (response.status === 204) return undefined as T
+  if (response.ok) return response
 
   const body = (await response.json().catch(() => null)) as unknown
+  const payload = readErrorPayload(body)
+  const code =
+    typeof payload?.code === "string" && payload.code
+      ? payload.code
+      : fallbackCode(response.status)
+  const params =
+    payload?.params && typeof payload.params === "object"
+      ? (payload.params as Record<string, unknown>)
+      : null
+  const requestId = typeof payload?.request_id === "string" ? payload.request_id : null
 
-  if (!response.ok) {
-    const payload = readErrorPayload(body)
-    const code =
-      typeof payload?.code === "string" && payload.code
-        ? payload.code
-        : fallbackCode(response.status)
-    const params =
-      payload?.params && typeof payload.params === "object"
-        ? (payload.params as Record<string, unknown>)
-        : null
-    const requestId = typeof payload?.request_id === "string" ? payload.request_id : null
+  // K14: chỉ hết phiên thật mới chuyển trang; login sai là INVALID_CREDENTIALS.
+  if (code === "UNAUTHENTICATED") notifyUnauthorized(code)
+  notifyWorkspaceAccessError(path, response.status)
 
-    // K14: chỉ hết phiên thật mới chuyển trang; login sai là INVALID_CREDENTIALS.
-    if (code === "UNAUTHENTICATED") notifyUnauthorized(code)
-    notifyWorkspaceAccessError(path, response.status)
+  throw new ApiError(response.status, code, params, requestId)
+}
 
-    throw new ApiError(response.status, code, params, requestId)
-  }
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await send(path, init)
 
-  return body as T
+  if (response.status === 204) return undefined as T
+
+  return (await response.json().catch(() => null)) as T
+}
+
+// Trả byte của server nguyên vẹn (CSV có BOM); body đứt giữa chừng làm blob() ném lỗi.
+export async function apiBlob(path: string, init: RequestInit = {}): Promise<Blob> {
+  const response = await send(path, init)
+  return response.blob()
 }

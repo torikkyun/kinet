@@ -33,3 +33,17 @@ export function updateWorkspace(
     body: JSON.stringify(input),
   })
 }
+
+export function archiveWorkspace(workspaceSlug: string): Promise<Workspace> {
+  return api<Workspace>(
+    `/workspaces/${encodeURIComponent(workspaceSlug)}/archive`,
+    { method: "POST" },
+  )
+}
+
+export function unarchiveWorkspace(workspaceSlug: string): Promise<Workspace> {
+  return api<Workspace>(
+    `/workspaces/${encodeURIComponent(workspaceSlug)}/unarchive`,
+    { method: "POST" },
+  )
+}

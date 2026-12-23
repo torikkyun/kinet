@@ -131,6 +131,37 @@
     "passwordChangedDescription": "Your other sessions have been signed out.",
     "currentPasswordInvalid": "The current password is incorrect."
   },
+  "archive": {
+    "workspaceNoticeTitle": "Workspace archived",
+    "workspaceNoticeDescription": "This workspace is archived. You can only view its data; nothing can be changed.",
+    "projectNoticeTitle": "Project archived",
+    "projectNoticeDescription": "This project is archived. You can only view its data; nothing can be changed.",
+    "workspaceCardTitle": "Archive workspace",
+    "workspaceCardDescription": "An archived workspace keeps its data, but everyone can only view it.",
+    "projectCardTitle": "Archive project",
+    "projectCardDescription": "An archived project keeps its data, but everyone can only view it.",
+    "archive": "Archive",
+    "unarchive": "Unarchive",
+    "archiving": "Archiving…",
+    "unarchiving": "Unarchiving…",
+    "cancel": "Cancel",
+    "confirmWorkspaceTitle": "Archive workspace {{name}}?",
+    "confirmWorkspaceDescription": "Everyone will only be able to view this workspace, and it will be hidden from default lists. No data is lost, and you can unarchive it at any time.",
+    "confirmProjectTitle": "Archive project {{name}}?",
+    "confirmProjectDescription": "Everyone will only be able to view this project, and it will be hidden from default lists. No data is lost, and you can unarchive it at any time.",
+    "unsavedDiscarded": "Unsaved changes in the form will be discarded.",
+    "workspaceArchivedToast": "Workspace {{name}} archived.",
+    "workspaceUnarchivedToast": "Workspace {{name}} unarchived.",
+    "projectArchivedToast": "Project {{name}} archived.",
+    "projectUnarchivedToast": "Project {{name}} unarchived.",
+    "projectUnarchiveWorkspaceArchived": "The workspace is archived, so this project stays read-only until the workspace is unarchived.",
+    "showArchived": "Show archived",
+    "archivedBadge": "Archived",
+    "hiddenProjectsTitle": "Archived projects are hidden",
+    "hiddenProjectsDescription": "Turn on Show archived to see archived projects.",
+    "hiddenWorkspacesTitle": "Archived workspaces are hidden",
+    "hiddenWorkspacesDescription": "Turn on Show archived to see archived workspaces."
+  },
   "workspaceNav": {
     "project": "Projects",
     "members": "Members",
@@ -296,11 +327,15 @@
     "actions": {
       "workspace": {
         "create": "Create workspace",
-        "update": "Update workspace"
+        "update": "Update workspace",
+        "archive": "Archive workspace",
+        "unarchive": "Unarchive workspace"
       },
       "project": {
         "create": "Create project",
-        "update": "Update project"
+        "update": "Update project",
+        "archive": "Archive project",
+        "unarchive": "Unarchive project"
       },
       "role": {
         "create": "Create role",
@@ -366,6 +401,8 @@
     "requestPlaceholder": "Paste and press Enter",
     "copyRequestId": "Copy",
     "requestIdCopied": "Request ID copied",
+    "exportCsv": "Export CSV",
+    "exporting": "Exporting…",
     "requestIdCopyFailed": "Could not copy request ID",
     "expandValue": "Show more",
     "collapseValue": "Collapse",

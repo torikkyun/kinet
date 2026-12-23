@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
+  archiveWorkspace,
   createWorkspace,
   listWorkspaces,
+  unarchiveWorkspace,
   updateWorkspace,
 } from "@/api/endpoints/workspaces"
 import type { components } from "@/api/schema.gen"
@@ -124,5 +126,26 @@ describe("listWorkspaces (S5)", () => {
       method: "PATCH",
       body: JSON.stringify({ name: "Design Systems" }),
     })
+  })
+
+  it("archives and unarchives a workspace with empty POST requests", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(workspace("design-team", "00000000-0000-4000-8000-000000000003")),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    await archiveWorkspace("design team/a")
+    await unarchiveWorkspace("design team/a")
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "/api/v1/workspaces/design%20team%2Fa/archive",
+    )
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST" })
+    expect(fetchMock.mock.calls[0][1]?.body).toBeUndefined()
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      "/api/v1/workspaces/design%20team%2Fa/unarchive",
+    )
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: "POST" })
+    expect(fetchMock.mock.calls[1][1]?.body).toBeUndefined()
   })
 })

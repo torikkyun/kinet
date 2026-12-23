@@ -13,6 +13,14 @@ export const queryKeys = {
   workspaceMembers: (slug: string) => ["workspaces", slug, "members"] as const,
   workspaceRoles: (slug: string) => ["workspaces", slug, "roles"] as const,
   projects: (slug: string) => ["workspaces", slug, "projects"] as const,
+  projectList: (slug: string, includeArchived = false) =>
+    [
+      "workspaces",
+      slug,
+      "projects",
+      "list",
+      includeArchived ? "archived" : "active",
+    ] as const,
   project: (slug: string, key: string) =>
     ["workspaces", slug, "projects", key] as const,
   projectMembers: (slug: string, key: string) =>

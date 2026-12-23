@@ -129,7 +129,10 @@ export function MemberDetailSheet({
     const current = workspaces.find((item) => item.slug === workspaceSlug)
     if (current?.can.read_members) return
 
-    const destination = current ?? workspaces[0]
+    const destination =
+      current && !current.archived_at
+        ? current
+        : workspaces.find((item) => !item.archived_at)
     if (destination) {
       await navigate({
         to: "/w/$workspaceSlug",

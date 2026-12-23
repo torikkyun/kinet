@@ -4,12 +4,14 @@ import type { QueryClient } from "@tanstack/react-query"
 import { ApiError } from "@/api/client"
 import type { components } from "@/api/schema.gen"
 import {
+  archiveProject,
   createProject,
   getProject,
   listAssignableRoles,
   listProjectMembers,
   listProjects,
   removeProjectOverride,
+  unarchiveProject,
   updateProject,
   updateProjectMember,
   type ProjectCreate,
@@ -72,12 +74,59 @@ export function invalidateMemberAccessQueriesOnNotFound(
   }
 }
 
-export function useProjects(workspaceSlug: string, enabled = true) {
+export function useProjects(
+  workspaceSlug: string,
+  enabled = true,
+  includeArchived = false,
+) {
   return useQuery({
-    queryKey: queryKeys.projects(workspaceSlug),
-    queryFn: () => listProjects(workspaceSlug),
+    queryKey: queryKeys.projectList(workspaceSlug, includeArchived),
+    queryFn: () => listProjects(workspaceSlug, includeArchived),
     enabled,
   })
+}
+
+function invalidateProjectLists(
+  queryClient: QueryClient,
+  workspaceSlug: string,
+) {
+  return Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.projectList(workspaceSlug, false),
+      exact: true,
+    }),
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.projectList(workspaceSlug, true),
+      exact: true,
+    }),
+  ])
+}
+
+function invalidateProjectArchiveQueries(
+  queryClient: QueryClient,
+  workspaceSlug: string,
+  projectKey: string,
+) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.workspaces, exact: true }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.godWorkspaces, exact: true }),
+    invalidateProjectLists(queryClient, workspaceSlug),
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.project(workspaceSlug, projectKey),
+      exact: true,
+    }),
+  ])
+}
+
+function invalidateProjectArchiveQueriesOnArchived(
+  queryClient: QueryClient,
+  workspaceSlug: string,
+  projectKey: string,
+  error: unknown,
+) {
+  if (error instanceof ApiError && error.status === 409 && error.code === "ARCHIVED") {
+    return invalidateProjectArchiveQueries(queryClient, workspaceSlug, projectKey)
+  }
 }
 
 export function useCreateProject(workspaceSlug: string) {
@@ -85,8 +134,7 @@ export function useCreateProject(workspaceSlug: string) {
 
   return useMutation({
     mutationFn: (input: ProjectCreate) => createProject(workspaceSlug, input),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.projects(workspaceSlug), exact: true }),
+    onSuccess: () => invalidateProjectLists(queryClient, workspaceSlug),
   })
 }
 
@@ -105,11 +153,42 @@ export function useUpdateProject(workspaceSlug: string, projectKey: string) {
     mutationFn: (input: ProjectUpdate) => updateProject(workspaceSlug, projectKey, input),
     onSuccess: (project) => {
       queryClient.setQueryData(queryKeys.project(workspaceSlug, projectKey), project)
-      return queryClient.invalidateQueries({
-        queryKey: queryKeys.projects(workspaceSlug),
-        exact: true,
-      })
+      return invalidateProjectLists(queryClient, workspaceSlug)
     },
+  })
+}
+
+export function useArchiveProject(workspaceSlug: string, projectKey: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: () => archiveProject(workspaceSlug, projectKey),
+    onSuccess: () =>
+      invalidateProjectArchiveQueries(queryClient, workspaceSlug, projectKey),
+    onError: (error) =>
+      invalidateProjectArchiveQueriesOnArchived(
+        queryClient,
+        workspaceSlug,
+        projectKey,
+        error,
+      ),
+  })
+}
+
+export function useUnarchiveProject(workspaceSlug: string, projectKey: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: () => unarchiveProject(workspaceSlug, projectKey),
+    onSuccess: () =>
+      invalidateProjectArchiveQueries(queryClient, workspaceSlug, projectKey),
+    onError: (error) =>
+      invalidateProjectArchiveQueriesOnArchived(
+        queryClient,
+        workspaceSlug,
+        projectKey,
+        error,
+      ),
   })
 }
 

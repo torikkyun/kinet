@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next"
 import { ApiError } from "@/api/client"
 import {
   listInstanceAuditActors,
+  exportInstanceAuditLogs,
   listInstanceAuditLogs,
   type AuditLogFilters,
 } from "@/api/endpoints/audit"
@@ -52,6 +53,8 @@ export function GodAuditPage() {
     listLogs: (filters: AuditLogFilters, cursor: string | null) =>
       listInstanceAuditLogs(filters, cursor),
     listActors: () => listInstanceAuditActors(workspaceSlug),
+    exportLogs: (filters: AuditLogFilters, signal: AbortSignal) =>
+      exportInstanceAuditLogs(filters, signal),
   }), [workspaceSlug])
   const updateSearch = (patch: Partial<AuditSearch>) => {
     void navigate({
@@ -157,6 +160,7 @@ export function GodAuditPage() {
       updateSearch={updateSearch}
       clearFilters={clearFilters}
       scopeFilter={scopeFilter}
+      exportScope={workspaceSlug ?? "instance"}
       includeWorkspaceInLocation={!search.scope}
     />
   )

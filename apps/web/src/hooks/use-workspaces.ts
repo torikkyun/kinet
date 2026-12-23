@@ -6,6 +6,6 @@ import { queryKeys } from "@/api/query-keys"
 export function useWorkspaces() {
   return useQuery({
     queryKey: queryKeys.workspaces,
-    queryFn: () => listWorkspaces(),
+    queryFn: () => listWorkspaces(true),
   })
 }

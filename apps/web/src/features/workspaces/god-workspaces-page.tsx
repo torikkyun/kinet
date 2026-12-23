@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from "react"
 import { Link } from "@tanstack/react-router"
-import { PlusIcon } from "lucide-react"
+import { ArchiveIcon, PlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { ApiError } from "@/api/client"
@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Switch } from "@/components/ui/switch"
 import {
   Table,
   TableBody,
@@ -166,6 +167,7 @@ export function GodWorkspacesPage() {
   const { t } = useTranslation()
   const workspaces = useGodWorkspaces()
   const [creating, setCreating] = useState(false)
+  const [showArchived, setShowArchived] = useState(false)
   const [createdWorkspace, setCreatedWorkspace] = useState<Workspace | null>(null)
 
   if (!workspaces.data) {
@@ -185,7 +187,12 @@ export function GodWorkspacesPage() {
     return <Skeleton className="h-64 w-full" />
   }
 
-  const items = workspaces.data.items
+  const allItems = workspaces.data.items
+  const items = showArchived
+    ? allItems
+    : allItems.filter((workspace) => !workspace.archived_at)
+  const onlyArchived =
+    !showArchived && items.length === 0 && allItems.some((workspace) => workspace.archived_at)
 
   return (
     <div className="flex flex-col gap-6">
@@ -197,6 +204,16 @@ export function GodWorkspacesPage() {
           </Button>
         )}
       </PageHeader>
+      <Field orientation="horizontal" className="w-fit">
+        <FieldLabel htmlFor="god-workspaces-show-archived">
+          {t("archive.showArchived")}
+        </FieldLabel>
+        <Switch
+          id="god-workspaces-show-archived"
+          checked={showArchived}
+          onCheckedChange={setShowArchived}
+        />
+      </Field>
       {creating && (
         <CreateWorkspaceForm
           onCancel={() => setCreating(false)}
@@ -233,12 +250,20 @@ export function GodWorkspacesPage() {
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <PlusIcon />
+              {onlyArchived ? <ArchiveIcon /> : <PlusIcon />}
             </EmptyMedia>
-            <EmptyTitle>{t("godWorkspaces.emptyTitle")}</EmptyTitle>
-            <EmptyDescription>{t("godWorkspaces.emptyDescription")}</EmptyDescription>
+            <EmptyTitle>
+              {t(onlyArchived ? "archive.hiddenWorkspacesTitle" : "godWorkspaces.emptyTitle")}
+            </EmptyTitle>
+            <EmptyDescription>
+              {t(
+                onlyArchived
+                  ? "archive.hiddenWorkspacesDescription"
+                  : "godWorkspaces.emptyDescription",
+              )}
+            </EmptyDescription>
           </EmptyHeader>
-          {!creating && (
+          {!onlyArchived && !creating && (
             <EmptyContent>
               <Button onClick={() => setCreating(true)}>{t("godWorkspaces.create")}</Button>
             </EmptyContent>

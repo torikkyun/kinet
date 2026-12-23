@@ -8,7 +8,9 @@ import {
   ChevronRightIcon,
   ChevronUpIcon,
   CopyIcon,
+  DownloadIcon,
   ListFilterIcon,
+  Loader2Icon,
   SettingsIcon,
   XIcon,
 } from "lucide-react"
@@ -20,6 +22,7 @@ import { cn } from "cn"
 import { ApiError } from "@/api/client"
 import {
   listWorkspaceAuditActors,
+  exportWorkspaceAuditLogs,
   listWorkspaceAuditLogs,
   type AuditActor,
   type AuditLog,
@@ -46,7 +49,7 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { useProjects } from "@/hooks/use-projects"
 import { initials } from "@/lib/initials"
 
-import { useAuditActors, useAuditLogs, type AuditDataSource } from "./hooks/use-audit"
+import { useAuditActors, useAuditExport, useAuditLogs, type AuditDataSource } from "./hooks/use-audit"
 import {
   AUDIT_RESOURCE_TYPES,
   auditDiffChanges,
@@ -500,6 +503,7 @@ export function AuditLogView({
   updateSearch,
   clearFilters,
   scopeFilter,
+  exportScope,
   includeWorkspaceInLocation = false,
 }: {
   scopeKey: string
@@ -511,6 +515,7 @@ export function AuditLogView({
   updateSearch: (patch: Partial<AuditSearch>) => void
   clearFilters: () => void
   scopeFilter?: ReactNode
+  exportScope: string
   includeWorkspaceInLocation?: boolean
 }) {
   const { t, i18n } = useTranslation()
@@ -523,6 +528,7 @@ export function AuditLogView({
   const filters = auditFiltersFromSearch(search)
   const logs = useAuditLogs(scopeKey, filters, source, filterRevision)
   const actors = useAuditActors(scopeKey, source)
+  const exporter = useAuditExport(source, filters, exportScope)
   const merged = useMemo(
     () => mergeAuditPages(logs.data?.pages ?? []),
     [logs.data?.pages],
@@ -767,7 +773,20 @@ export function AuditLogView({
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <PageHeader title={t("workspaceNav.audit")} description={description} />
+      <PageHeader title={t("workspaceNav.audit")} description={description}>
+        <Button
+          variant="outline"
+          disabled={exporter.exporting}
+          onClick={() => void exporter.exportCsv()}
+        >
+          {exporter.exporting ? (
+            <Loader2Icon data-icon="inline-start" className="animate-spin" />
+          ) : (
+            <DownloadIcon data-icon="inline-start" />
+          )}
+          {exporter.exporting ? t("audit.exporting") : t("audit.exportCsv")}
+        </Button>
+      </PageHeader>
       <div className="flex min-w-0 flex-col gap-3">
         {isMobile ? (
           <Collapsible className="flex flex-col gap-3">
@@ -1117,11 +1136,17 @@ export function AuditPage() {
   const { workspace } = useCurrentWorkspace()
   const search = useSearch({ from: "/_app/w/$workspaceSlug/audit" })
   const navigate = useNavigate({ from: "/w/$workspaceSlug/audit" })
-  const projectsQuery = useProjects(workspace?.slug ?? "", Boolean(workspace?.can.read_audit))
+  const projectsQuery = useProjects(
+    workspace?.slug ?? "",
+    Boolean(workspace?.can.read_audit),
+    true,
+  )
   const source = useMemo<AuditDataSource>(() => ({
     listLogs: (filters: AuditLogFilters, cursor: string | null) =>
       listWorkspaceAuditLogs(workspace?.slug ?? "", filters, cursor),
     listActors: () => listWorkspaceAuditActors(workspace?.slug ?? ""),
+    exportLogs: (filters: AuditLogFilters, signal: AbortSignal) =>
+      exportWorkspaceAuditLogs(workspace?.slug ?? "", filters, signal),
   }), [workspace?.slug])
   const updateSearch = (patch: Partial<AuditSearch>) => {
     void navigate({
@@ -1148,7 +1173,12 @@ export function AuditPage() {
   if (!projectsQuery.data) return <Skeleton className="h-72 w-full" />
   const projects = projectsQuery.data.items
     .filter(({ can }) => can.read_audit)
-    .map(({ id, key, name }) => ({ id, key, name }))
+    .map(({ id, key, name, archived_at }) => ({
+      id,
+      key,
+      name,
+      archived: Boolean(archived_at),
+    }))
   return (
     <AuditLogView
       key={workspace.slug}
@@ -1159,6 +1189,7 @@ export function AuditPage() {
       search={search}
       updateSearch={updateSearch}
       clearFilters={clearFilters}
+      exportScope={workspace.slug}
     />
   )
 }

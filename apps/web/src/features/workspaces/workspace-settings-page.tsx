@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { ApiError } from "@/api/client"
+import { apiErrorMessage } from "@/api/error-message"
 import { getApiFieldErrors } from "@/api/field-errors"
 import { ErrorAlert } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
@@ -26,13 +27,20 @@ import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
 
-import { useUpdateWorkspace } from "./hooks/use-workspace-admin"
+import { ArchiveCard } from "./components/archive-card"
+import {
+  useArchiveWorkspace,
+  useUnarchiveWorkspace,
+  useUpdateWorkspace,
+} from "./hooks/use-workspace-admin"
 
 export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string }) {
   const { t } = useTranslation()
   const { workspace, workspaces } = useCurrentWorkspace()
   const currentWorkspace = workspace?.slug === workspaceSlug ? workspace : undefined
   const updateWorkspace = useUpdateWorkspace(workspaceSlug)
+  const archiveWorkspace = useArchiveWorkspace(workspaceSlug)
+  const unarchiveWorkspace = useUnarchiveWorkspace(workspaceSlug)
   const [name, setName] = useState(currentWorkspace?.name ?? "")
   const baselineName = useRef(currentWorkspace?.name)
   const previousUpdatedAt = useRef(currentWorkspace?.updated_at)
@@ -72,6 +80,8 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
   const fieldErrors = getApiFieldErrors(updateWorkspace.error)
   const hasChanges = name.trim() !== currentWorkspace.name
   const canUpdate = currentWorkspace.can.update
+  const canArchive = currentWorkspace.can.archive
+  const archived = Boolean(currentWorkspace.archived_at)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -89,6 +99,40 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
       // The mutation error stays visible beside the field or in the form.
     } finally {
       inFlight.current = false
+    }
+  }
+
+  async function archive() {
+    archiveWorkspace.reset()
+    try {
+      const updated = await archiveWorkspace.mutateAsync()
+      baselineName.current = updated.name
+      previousUpdatedAt.current = updated.updated_at
+      setName(updated.name)
+      updateWorkspace.reset()
+      toast.success(t("archive.workspaceArchivedToast", { name: updated.name }))
+      return true
+    } catch (error) {
+      if (!(error instanceof ApiError && error.code === "ARCHIVED")) return false
+      // Someone else archived it first: drop the draft the user agreed to discard, then resync.
+      previousUpdatedAt.current = undefined
+      setName(baselineName.current ?? "")
+      toast.error(apiErrorMessage(error, t))
+      return true
+    }
+  }
+
+  async function unarchive() {
+    unarchiveWorkspace.reset()
+    try {
+      const updated = await unarchiveWorkspace.mutateAsync()
+      baselineName.current = updated.name
+      previousUpdatedAt.current = updated.updated_at
+      setName(updated.name)
+      updateWorkspace.reset()
+      toast.success(t("archive.workspaceUnarchivedToast", { name: updated.name }))
+    } catch {
+      // The mutation error stays visible in the archive card.
     }
   }
 
@@ -157,6 +201,23 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
           </form>
         </CardContent>
       </Card>
+      {canArchive && (
+        <ArchiveCard
+          title={t("archive.workspaceCardTitle")}
+          description={t("archive.workspaceCardDescription")}
+          archived={archived}
+          archivePending={archiveWorkspace.isPending}
+          unarchivePending={unarchiveWorkspace.isPending}
+          archiveError={archiveWorkspace.error}
+          unarchiveError={unarchiveWorkspace.error}
+          onArchive={archive}
+          onUnarchive={unarchive}
+          onOpenArchive={() => archiveWorkspace.reset()}
+          confirmTitle={t("archive.confirmWorkspaceTitle", { name: currentWorkspace.name })}
+          confirmDescription={t("archive.confirmWorkspaceDescription")}
+          hasUnsavedChanges={hasChanges}
+        />
+      )}
     </div>
   )
 }

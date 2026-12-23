@@ -131,6 +131,37 @@
     "passwordChangedDescription": "Các phiên đăng nhập khác đã bị đăng xuất.",
     "currentPasswordInvalid": "Mật khẩu hiện tại không đúng."
   },
+  "archive": {
+    "workspaceNoticeTitle": "Workspace đã lưu trữ",
+    "workspaceNoticeDescription": "Workspace này đã được lưu trữ. Bạn chỉ có thể xem dữ liệu, không thể thay đổi.",
+    "projectNoticeTitle": "Project đã lưu trữ",
+    "projectNoticeDescription": "Project này đã được lưu trữ. Bạn chỉ có thể xem dữ liệu, không thể thay đổi.",
+    "workspaceCardTitle": "Lưu trữ workspace",
+    "workspaceCardDescription": "Workspace đã lưu trữ vẫn giữ dữ liệu nhưng mọi người chỉ còn xem được.",
+    "projectCardTitle": "Lưu trữ project",
+    "projectCardDescription": "Project đã lưu trữ vẫn giữ dữ liệu nhưng mọi người chỉ còn xem được.",
+    "archive": "Lưu trữ",
+    "unarchive": "Bỏ lưu trữ",
+    "archiving": "Đang lưu trữ…",
+    "unarchiving": "Đang bỏ lưu trữ…",
+    "cancel": "Hủy",
+    "confirmWorkspaceTitle": "Lưu trữ workspace {{name}}?",
+    "confirmWorkspaceDescription": "Mọi người sẽ chỉ còn xem được workspace này và nó sẽ bị ẩn khỏi danh sách mặc định. Dữ liệu không bị mất và bạn có thể bỏ lưu trữ bất cứ lúc nào.",
+    "confirmProjectTitle": "Lưu trữ project {{name}}?",
+    "confirmProjectDescription": "Mọi người sẽ chỉ còn xem được project này và nó sẽ bị ẩn khỏi danh sách mặc định. Dữ liệu không bị mất và bạn có thể bỏ lưu trữ bất cứ lúc nào.",
+    "unsavedDiscarded": "Thay đổi chưa lưu trong form sẽ bị bỏ.",
+    "workspaceArchivedToast": "Đã lưu trữ workspace {{name}}.",
+    "workspaceUnarchivedToast": "Đã bỏ lưu trữ workspace {{name}}.",
+    "projectArchivedToast": "Đã lưu trữ project {{name}}.",
+    "projectUnarchivedToast": "Đã bỏ lưu trữ project {{name}}.",
+    "projectUnarchiveWorkspaceArchived": "Workspace đang lưu trữ nên project vẫn chỉ đọc cho tới khi workspace được bỏ lưu trữ.",
+    "showArchived": "Hiện cả mục đã lưu trữ",
+    "archivedBadge": "Đã lưu trữ",
+    "hiddenProjectsTitle": "Project đã lưu trữ đang bị ẩn",
+    "hiddenProjectsDescription": "Bật Hiện cả mục đã lưu trữ để xem các project đã lưu trữ.",
+    "hiddenWorkspacesTitle": "Workspace đã lưu trữ đang bị ẩn",
+    "hiddenWorkspacesDescription": "Bật Hiện cả mục đã lưu trữ để xem các workspace đã lưu trữ."
+  },
   "workspaceNav": {
     "project": "Project",
     "members": "Member",
@@ -296,11 +327,15 @@
     "actions": {
       "workspace": {
         "create": "Tạo workspace",
-        "update": "Sửa workspace"
+        "update": "Sửa workspace",
+        "archive": "Lưu trữ workspace",
+        "unarchive": "Bỏ lưu trữ workspace"
       },
       "project": {
         "create": "Tạo project",
-        "update": "Sửa project"
+        "update": "Sửa project",
+        "archive": "Lưu trữ project",
+        "unarchive": "Bỏ lưu trữ project"
       },
       "role": {
         "create": "Tạo role",
@@ -366,6 +401,8 @@
     "requestPlaceholder": "Dán rồi nhấn Enter",
     "copyRequestId": "Sao chép",
     "requestIdCopied": "Đã sao chép request ID",
+    "exportCsv": "Xuất CSV",
+    "exporting": "Đang xuất…",
     "requestIdCopyFailed": "Không thể sao chép request ID",
     "expandValue": "Xem thêm",
     "collapseValue": "Thu gọn",
