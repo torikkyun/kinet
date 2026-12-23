@@ -128,12 +128,15 @@ function auditFieldLabel(
   return t(`audit.fields.${field}`, { defaultValue: fallback })
 }
 
+const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/
+
 function auditDiffValue(
   record: AuditLog,
   field: string,
   value: unknown,
   names: Record<string, string>,
   t: ReturnType<typeof useTranslation>["t"],
+  language: string,
 ): string {
   if (record.resource_type === "role_grant") {
     if (field === "scope" && typeof value === "string") {
@@ -150,6 +153,14 @@ function auditDiffValue(
         ).join(", ")
       }
     }
+  }
+  if (
+    field.endsWith("_at") &&
+    typeof value === "string" &&
+    ISO_DATE_TIME.test(value) &&
+    !Number.isNaN(Date.parse(value))
+  ) {
+    return new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "medium" }).format(new Date(value))
   }
   if (typeof value === "boolean") {
     return t(value ? "audit.yes" : "audit.no")
@@ -171,8 +182,8 @@ function AuditDiffValue({
   const expandable = value.length > 160
 
   return (
-    <div className="min-w-0">
-      <span className={cn("break-words whitespace-pre-wrap", expandable && !expanded && "line-clamp-4")}>
+    <div className="flex min-w-0 flex-col items-start">
+      <span className={cn("max-w-full break-words whitespace-pre-wrap", expandable && !expanded && "line-clamp-4")}>
         {value}
       </span>
       {expandable && (
@@ -226,10 +237,12 @@ function AuditDiff({
   record,
   names,
   t,
+  language,
 }: {
   record: AuditLog
   names: Record<string, string>
   t: ReturnType<typeof useTranslation>["t"]
+  language: string
 }) {
   const changes = auditDiffChanges(record)
   const created = record.action === "create" || record.action === "register"
@@ -255,7 +268,7 @@ function AuditDiff({
             {!created && (
               <TableCell className="max-w-0 break-words py-2 align-top">
                 <AuditDiffValue
-                  value={auditDiffValue(record, field, change.before, names, t)}
+                  value={auditDiffValue(record, field, change.before, names, t, language)}
                   t={t}
                 />
               </TableCell>
@@ -263,7 +276,7 @@ function AuditDiff({
             {!deleted && (
               <TableCell className="max-w-0 break-words py-2 align-top">
                 <AuditDiffValue
-                  value={auditDiffValue(record, field, change.after, names, t)}
+                  value={auditDiffValue(record, field, change.after, names, t, language)}
                   t={t}
                 />
               </TableCell>
@@ -352,6 +365,7 @@ function AuditFilters({
   search,
   actors,
   projects,
+  projectsLoading,
   scopeFilter,
   showProjectFilter,
   updateSearch,
@@ -361,6 +375,7 @@ function AuditFilters({
   search: AuditSearch
   actors: AuditActor[]
   projects: { id: string; key: string; name: string; archived?: boolean }[]
+  projectsLoading: boolean
   scopeFilter?: ReactNode
   showProjectFilter: boolean
   updateSearch: (patch: Partial<AuditSearch>) => void
@@ -440,6 +455,7 @@ function AuditFilters({
           <FieldLabel htmlFor="audit-project">{t("audit.project")}</FieldLabel>
           <Select
             value={search.project ?? "all"}
+            disabled={projectsLoading || projects.length === 0}
             onValueChange={(value) => updateSearch({ project: !value || value === "all" ? undefined : value })}
           >
             <SelectTrigger id="audit-project">
@@ -497,6 +513,7 @@ export function AuditLogView({
   scopeKey,
   description,
   projects = [],
+  projectsLoading = false,
   workspaces = [],
   source,
   search,
@@ -509,6 +526,7 @@ export function AuditLogView({
   scopeKey: string
   description: string
   projects?: { id: string; key: string; name: string; archived?: boolean }[]
+  projectsLoading?: boolean
   workspaces?: { slug: string; name: string }[]
   source: AuditDataSource
   search: AuditSearch
@@ -556,8 +574,10 @@ export function AuditLogView({
     clearFilters()
   }
   const activeFilters = Object.values(search).some(Boolean)
-  const showProjectFilter = projects.length > 0 &&
-    (!scopeFilter || Boolean(auditWorkspaceFromScope(search.scope)))
+  // A workspace scope shows the project filter while its project list loads.
+  const showProjectFilter = scopeFilter
+    ? Boolean(auditWorkspaceFromScope(search.scope))
+    : projects.length > 0
   const actorError = actors.error
   const logError = logs.error
   const projectName = (record: AuditLog) => {
@@ -801,6 +821,7 @@ export function AuditLogView({
                 search={search}
                 actors={actorItems}
                 projects={projects}
+                projectsLoading={projectsLoading}
                 scopeFilter={scopeFilter}
                 showProjectFilter={showProjectFilter}
                 updateSearch={changeFilters}
@@ -814,6 +835,7 @@ export function AuditLogView({
             search={search}
             actors={actorItems}
             projects={projects}
+            projectsLoading={projectsLoading}
             scopeFilter={scopeFilter}
             showProjectFilter={showProjectFilter}
             updateSearch={changeFilters}
@@ -989,12 +1011,15 @@ export function AuditLogView({
                               : initials(actorName(lead, merged.names, t))}
                           </AvatarFallback>
                         </Avatar>
-                        <span className="min-w-0 break-words">{actorName(lead, merged.names, t)}</span>
-                        <span aria-hidden>·</span>
-                        <time dateTime={lead.occurred_at} title={timeLabel(lead)}>
-                          {shortTimeLabel(lead)}
-                        </time>
-                        <span aria-hidden>·</span>
+                        <span className="min-w-0 break-words">
+                          {actorName(lead, merged.names, t)}&nbsp;<span aria-hidden>·</span>
+                        </span>
+                        <span className="whitespace-nowrap">
+                          <time dateTime={lead.occurred_at} title={timeLabel(lead)}>
+                            {shortTimeLabel(lead)}
+                          </time>
+                          &nbsp;<span aria-hidden>·</span>
+                        </span>
                         <span className="min-w-0 break-words" title={location.title}>{location.label}</span>
                       </span>
                     </div>
@@ -1080,7 +1105,7 @@ export function AuditLogView({
               <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-4">
                 <section className="flex flex-col gap-3">
                   <h3 className="font-medium">{t("audit.changes")}</h3>
-                  <AuditDiff record={opened} names={merged.names} t={t} />
+                  <AuditDiff record={opened} names={merged.names} t={t} language={i18n.language} />
                 </section>
                 <section className="flex flex-col gap-3">
                   <h3 className="font-medium">{t("audit.source")}</h3>

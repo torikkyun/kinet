@@ -116,6 +116,7 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
       if (!(error instanceof ApiError && error.code === "ARCHIVED")) return false
       // Someone else archived it first: drop the draft the user agreed to discard, then resync.
       previousUpdatedAt.current = undefined
+      updateWorkspace.reset()
       setName(baselineName.current ?? "")
       toast.error(apiErrorMessage(error, t))
       return true
@@ -136,11 +137,16 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
     }
   }
 
+  const headerDescription =
+    !canUpdate && !archived
+      ? t("workspaceSettings.readOnlyDescription")
+      : t("workspaceSettings.description")
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title={t("workspaceSettings.title")}
-        description={t("workspaceSettings.description")}
+        description={headerDescription}
       />
       <Card>
         <CardHeader>
@@ -161,6 +167,7 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
                   maxLength={120}
                   pattern=".*\S.*"
                   aria-invalid={fieldErrors.has("name") || undefined}
+                  aria-describedby={fieldErrors.has("name") ? "workspace-settings-name-error" : undefined}
                   onChange={(event) => {
                     setName(event.target.value)
                     updateWorkspace.reset()
@@ -169,7 +176,7 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
                   required
                 />
                 {fieldErrors.has("name") && (
-                  <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                  <FieldError id="workspace-settings-name-error">{t("errors.VALIDATION_FAILED")}</FieldError>
                 )}
               </Field>
               <Field>

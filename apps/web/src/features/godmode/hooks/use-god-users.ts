@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 
+import { ApiError } from "@/api/client"
 import type { Me } from "@/api/endpoints/auth"
 import {
   listGodUsers,
@@ -34,6 +35,12 @@ export function usePatchGodUser() {
       }
 
       return Promise.all(updates)
+    },
+    onError: (error) => {
+      // The user is gone or was re-keyed, so reload the list to match the API.
+      if (error instanceof ApiError && error.code === "NOT_FOUND") {
+        return queryClient.invalidateQueries({ queryKey: queryKeys.godUsers, exact: true })
+      }
     },
   })
 }

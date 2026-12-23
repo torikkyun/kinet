@@ -183,6 +183,45 @@ describe("ProjectSettingsPage form refresh (L3)", () => {
     )
   })
 
+  it("links the invalid name and date inputs to their visible errors", () => {
+    state.update.isError = true
+    state.update.error = new ApiError(422, "VALIDATION_FAILED", {
+      errors: [
+        { loc: ["body", "name"], type: "value_error" },
+        { loc: ["body", "start_date"], type: "value_error" },
+      ],
+    })
+    renderSettings()
+
+    const name = document.getElementById("project-settings-name") as HTMLInputElement
+    expect(name.getAttribute("aria-describedby")).toBe("project-settings-name-error")
+    expect(document.getElementById("project-settings-name-error")?.textContent).toBe(
+      i18n.t("errors.VALIDATION_FAILED"),
+    )
+
+    const startDate = screen
+      .getAllByRole("group", { name: i18n.t("projects.startDate") })
+      .find((group) => group.getAttribute("data-slot") === "date-input")
+    expect(startDate?.getAttribute("aria-describedby")).toBe("project-settings-start-date-error")
+    expect(document.getElementById("project-settings-start-date-error")?.textContent).toBe(
+      i18n.t("errors.VALIDATION_FAILED"),
+    )
+    const targetDate = screen
+      .getAllByRole("group", { name: i18n.t("projects.targetDate") })
+      .find((group) => group.getAttribute("data-slot") === "date-input")
+    expect(targetDate?.getAttribute("aria-describedby")).toBeNull()
+  })
+
+  it("says the project is view-only when can.update is false and it is not archived", () => {
+    changeProject({ can: { ...initialProject.can, update: false } })
+    renderSettings()
+
+    expect(
+      screen.getByText(i18n.t("projectSettings.readOnlyDescription", { key: "WEB" })),
+    ).not.toBeNull()
+    expect(screen.queryByText(i18n.t("projectSettings.description", { key: "WEB" }))).toBeNull()
+  })
+
   it("names each date input and focuses its first segment from the label", () => {
     renderSettings()
 
@@ -436,6 +475,34 @@ describe("ProjectSettingsPage archive card", () => {
     expect(input.disabled).toBe(true)
     expect(toast.error).toHaveBeenCalledWith(i18n.t("errors.ARCHIVED"))
     expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it("clears the failed save's field error when archive then returns ARCHIVED", async () => {
+    changeProject({ can: { ...initialProject.can, archive: true } })
+    // Like react-query, reset() clears the mutation's error.
+    state.update.reset.mockImplementation(() => {
+      state.update.isError = false
+      state.update.error = null
+    })
+    const view = renderSettings()
+    fireEvent.change(screen.getByLabelText(i18n.t("projects.name")), { target: { value: "Draft" } })
+    state.update.isError = true
+    state.update.error = new ApiError(422, "VALIDATION_FAILED", {
+      errors: [{ loc: ["body", "name"], type: "value_error" }],
+    })
+    view.rerender(<ProjectSettingsPage workspaceSlug="acme" projectKey="WEB" />)
+    expect(screen.getByLabelText(i18n.t("projects.name")).getAttribute("aria-invalid")).toBe("true")
+
+    state.archive.mutateAsync.mockRejectedValue(new ApiError(409, "ARCHIVED"))
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("archive.archive") }))
+    const dialog = await screen.findByRole("alertdialog")
+    fireEvent.click(within(dialog).getByRole("button", { name: i18n.t("archive.archive") }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(i18n.t("errors.ARCHIVED")))
+    expect(state.update.reset).toHaveBeenCalled()
+    view.rerender(<ProjectSettingsPage workspaceSlug="acme" projectKey="WEB" />)
+    expect(screen.getByLabelText(i18n.t("projects.name")).getAttribute("aria-invalid")).toBeNull()
+    expect(screen.queryByText(i18n.t("errors.VALIDATION_FAILED"))).toBeNull()
   })
 
   it("shows an unarchive error in the archive card", async () => {

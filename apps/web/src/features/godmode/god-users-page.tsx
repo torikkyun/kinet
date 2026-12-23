@@ -505,6 +505,7 @@ export function GodUsersPage() {
                       maxLength={320}
                       value={email}
                       aria-invalid={emailInvalid || undefined}
+                      aria-describedby={emailInvalid ? "god-user-email-error" : undefined}
                       onChange={(event) => {
                         setEmail(event.target.value)
                         patchUser.reset()
@@ -512,7 +513,7 @@ export function GodUsersPage() {
                       required
                     />
                     {emailFieldError && (
-                      <FieldError>
+                      <FieldError id="god-user-email-error">
                         {t(emailTaken ? "errors.EMAIL_TAKEN" : "errors.VALIDATION_FAILED")}
                       </FieldError>
                     )}

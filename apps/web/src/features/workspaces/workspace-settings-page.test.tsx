@@ -143,6 +143,15 @@ describe("WorkspaceSettingsPage", () => {
     expect((screen.getByLabelText("Workspace name") as HTMLInputElement).disabled).toBe(true)
     expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull()
     expect(screen.getByLabelText("Slug").getAttribute("readonly")).not.toBeNull()
+    expect(screen.getByText(i18n.t("workspaceSettings.readOnlyDescription"))).not.toBeNull()
+    expect(screen.queryByText(i18n.t("workspaceSettings.description"))).toBeNull()
+  })
+
+  it("keeps the update copy out of an archived workspace the user cannot update", () => {
+    state.workspace = workspace({ update: false }, "2026-12-21T03:00:00Z")
+    render(<WorkspaceSettingsPage workspaceSlug="acme" />)
+
+    expect(screen.queryByText(i18n.t("workspaceSettings.readOnlyDescription"))).toBeNull()
   })
 
   it("shows the workspace as not found when can.read is false", () => {
@@ -247,6 +256,34 @@ describe("WorkspaceSettingsPage", () => {
     expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull()
     expect(screen.queryByRole("alertdialog")).toBeNull()
     expect(screen.getByRole("button", { name: i18n.t("archive.unarchive") })).not.toBeNull()
+  })
+
+  it("clears the failed save's field error when archive then returns ARCHIVED", async () => {
+    state.workspace = workspace({ archive: true, update: true })
+    // Like react-query, reset() clears the mutation's error.
+    state.update.reset.mockImplementation(() => {
+      state.update.isError = false
+      state.update.error = null
+    })
+    const view = render(<WorkspaceSettingsPage workspaceSlug="acme" />)
+    fireEvent.change(screen.getByLabelText("Workspace name"), { target: { value: "Acme North" } })
+    state.update.isError = true
+    state.update.error = new ApiError(422, "VALIDATION_FAILED", {
+      errors: [{ loc: ["body", "name"], type: "value_error" }],
+    })
+    view.rerender(<WorkspaceSettingsPage workspaceSlug="acme" />)
+    expect(screen.getByLabelText("Workspace name").getAttribute("aria-invalid")).toBe("true")
+
+    state.archive.mutateAsync.mockRejectedValue(new ApiError(409, "ARCHIVED"))
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("archive.archive") }))
+    const dialog = await screen.findByRole("alertdialog")
+    fireEvent.click(within(dialog).getByRole("button", { name: i18n.t("archive.archive") }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(i18n.t("errors.ARCHIVED")))
+    expect(state.update.reset).toHaveBeenCalled()
+    view.rerender(<WorkspaceSettingsPage workspaceSlug="acme" />)
+    expect(screen.getByLabelText("Workspace name").getAttribute("aria-invalid")).toBeNull()
+    expect(screen.queryByText(i18n.t("errors.VALIDATION_FAILED"))).toBeNull()
   })
 
   it("sends one archive request when the confirm action is clicked twice", async () => {

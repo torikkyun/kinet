@@ -10,6 +10,7 @@ import { ApiError } from "@/api/client"
 import type { WorkspaceMember } from "@/api/endpoints/members"
 import { MemberEmailStatus } from "@/features/members/components/member-status"
 import "@/lib/i18n"
+import { i18n } from "@/lib/i18n"
 
 afterEach(cleanup)
 
@@ -42,6 +43,19 @@ describe("MemberEmailStatus godmode email link (S4)", () => {
     )
 
     expect(screen.getByRole("link").getAttribute("href")).toBe("/god/email")
+  })
+
+  it("does not link to email settings when the resend cooldown is active", () => {
+    render(
+      <MemberEmailStatus
+        member={member}
+        isGodmode
+        error={new ApiError(429, "RESEND_TOO_SOON")}
+      />,
+    )
+
+    expect(screen.queryByRole("link")).toBeNull()
+    expect(screen.getByText(i18n.t("errors.RESEND_TOO_SOON"))).not.toBeNull()
   })
 
   it("does not show the email settings link to non-godmode users", () => {

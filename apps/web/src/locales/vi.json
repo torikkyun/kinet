@@ -172,6 +172,7 @@
   "workspaceSettings": {
     "title": "Cài đặt workspace",
     "description": "Cập nhật tên workspace. Slug không thể thay đổi.",
+    "readOnlyDescription": "Bạn không sửa được thông tin này.",
     "general": "Thông tin chung",
     "generalDescription": "Tên workspace có thể thay đổi sau khi tạo.",
     "name": "Tên workspace",
@@ -257,7 +258,8 @@
     "empty": "Không tìm thấy múi giờ phù hợp.",
     "save": "Lưu thay đổi",
     "saving": "Đang lưu…",
-    "saved": "Đã lưu múi giờ."
+    "saved": "Đã lưu múi giờ.",
+    "timezoneInvalid": "Máy chủ không nhận múi giờ này. Chọn múi giờ khác."
   },
   "projects": {
     "title": "Project",
@@ -466,6 +468,7 @@
   "projectSettings": {
     "title": "Cài đặt project",
     "description": "Key project: {{key}}",
+    "readOnlyDescription": "Key project: {{key}}. Bạn không sửa được thông tin này.",
     "general": "Thông tin chung",
     "generalDescription": "Không thể đổi key project sau khi tạo.",
     "descriptionLabel": "Mô tả",

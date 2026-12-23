@@ -67,6 +67,14 @@ export function RoleFormDialog({
   const nameError = emptyNameError || nameTaken || hasFieldError("name")
   const descriptionError = hasFieldError("description")
   const hasValidationFieldError = nameError || descriptionError
+  const nameErrorIds =
+    [
+      emptyNameError && "role-name-required-error",
+      nameTaken && "role-name-taken-error",
+      !emptyNameError && !nameTaken && hasFieldError("name") && "role-name-validation-error",
+    ]
+      .filter(Boolean)
+      .join(" ") || undefined
   const titles: Record<RoleFormMode, string> = {
     create: t("roles.createTitle"),
     rename: t("roles.renameTitle"),
@@ -125,6 +133,7 @@ export function RoleFormDialog({
                 value={name}
                 disabled={pending || submitting}
                 aria-invalid={nameError || undefined}
+                aria-describedby={nameErrorIds}
                 onChange={(event) => {
                   setName(event.target.value)
                   setEmptyNameError(false)
@@ -132,13 +141,13 @@ export function RoleFormDialog({
                 }}
               />
               {emptyNameError && (
-                <FieldError>{t("roles.nameRequired")}</FieldError>
+                <FieldError id="role-name-required-error">{t("roles.nameRequired")}</FieldError>
               )}
               {nameTaken && (
-                <FieldError>{t("errors.ROLE_NAME_TAKEN")}</FieldError>
+                <FieldError id="role-name-taken-error">{t("errors.ROLE_NAME_TAKEN")}</FieldError>
               )}
               {!emptyNameError && !nameTaken && hasFieldError("name") && (
-                <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                <FieldError id="role-name-validation-error">{t("errors.VALIDATION_FAILED")}</FieldError>
               )}
             </Field>
             {mode !== "clone" && (
@@ -151,13 +160,14 @@ export function RoleFormDialog({
                   value={description}
                   disabled={pending || submitting}
                   aria-invalid={descriptionError || undefined}
+                  aria-describedby={descriptionError ? "role-description-error" : undefined}
                   onChange={(event) => {
                     setDescription(event.target.value)
                     onErrorReset()
                   }}
                 />
                 {descriptionError ? (
-                  <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                  <FieldError id="role-description-error">{t("errors.VALIDATION_FAILED")}</FieldError>
                 ) : (
                   <FieldDescription>
                     {t("roles.descriptionHint")}

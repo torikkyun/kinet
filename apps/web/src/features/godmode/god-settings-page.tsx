@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { ApiError } from "@/api/client"
+import { getApiFieldErrors } from "@/api/field-errors"
 import { ErrorAlert } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
 import { PageHeader } from "@/components/page-header"
@@ -108,9 +109,7 @@ export function GodSettingsPage() {
 
   const saved = settings.data.timezone
   const hasChanges = timezone.trim().length > 0 && timezone !== saved
-  const fieldInvalid =
-    updateSettings.error instanceof ApiError &&
-    updateSettings.error.code === "VALIDATION_FAILED"
+  const fieldInvalid = getApiFieldErrors(updateSettings.error).has("timezone")
   const showGeneralError = updateSettings.isError && !fieldInvalid
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -161,6 +160,7 @@ export function GodSettingsPage() {
                     id="instance-timezone"
                     placeholder={t("instanceSettings.placeholder")}
                     aria-invalid={fieldInvalid || undefined}
+                    aria-describedby={fieldInvalid ? "instance-timezone-error" : undefined}
                     autoComplete="off"
                   />
                   <ComboboxContent>
@@ -175,7 +175,9 @@ export function GodSettingsPage() {
                   </ComboboxContent>
                 </Combobox>
                 {fieldInvalid && (
-                  <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                  <FieldError id="instance-timezone-error">
+                    {t("instanceSettings.timezoneInvalid")}
+                  </FieldError>
                 )}
               </Field>
               {showGeneralError && <ErrorAlert error={updateSettings.error} />}

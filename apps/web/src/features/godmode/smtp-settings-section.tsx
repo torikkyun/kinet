@@ -244,10 +244,11 @@ export function SmtpSettingsSection() {
                     maxLength={255}
                     value={form.host}
                     aria-invalid={fieldErrors.has("host") || undefined}
+                    aria-describedby={fieldErrors.has("host") ? "smtp-host-error" : undefined}
                     onChange={(event) => updateForm({ host: event.target.value })}
                   />
                   {fieldErrors.has("host") && (
-                    <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                    <FieldError id="smtp-host-error">{t("errors.VALIDATION_FAILED")}</FieldError>
                   )}
                 </Field>
                 <Field data-invalid={fieldErrors.has("port") || undefined}>
@@ -263,10 +264,11 @@ export function SmtpSettingsSection() {
                     max={65535}
                     value={form.port}
                     aria-invalid={fieldErrors.has("port") || undefined}
+                    aria-describedby={fieldErrors.has("port") ? "smtp-port-error" : undefined}
                     onChange={(event) => updateForm({ port: event.target.value })}
                   />
                   {fieldErrors.has("port") && (
-                    <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                    <FieldError id="smtp-port-error">{t("errors.VALIDATION_FAILED")}</FieldError>
                   )}
                 </Field>
               </div>
@@ -281,10 +283,11 @@ export function SmtpSettingsSection() {
                   autoComplete="off"
                   value={form.username}
                   aria-invalid={fieldErrors.has("username") || undefined}
+                  aria-describedby={fieldErrors.has("username") ? "smtp-username-error" : undefined}
                   onChange={(event) => updateForm({ username: event.target.value })}
                 />
                 {fieldErrors.has("username") && (
-                  <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                  <FieldError id="smtp-username-error">{t("errors.VALIDATION_FAILED")}</FieldError>
                 )}
               </Field>
               <Field data-invalid={fieldErrors.has("password") || undefined}>
@@ -303,6 +306,7 @@ export function SmtpSettingsSection() {
                     }
                     value={form.password}
                     aria-invalid={fieldErrors.has("password") || undefined}
+                    aria-describedby={fieldErrors.has("password") ? "smtp-password-error" : undefined}
                     onValueChange={(value) => updateForm({ password: value })}
                   />
                   {hasPassword && (
@@ -324,7 +328,7 @@ export function SmtpSettingsSection() {
                     : t("godEmail.smtp.passwordEmpty")}
                 </FieldDescription>
                 {fieldErrors.has("password") && (
-                  <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                  <FieldError id="smtp-password-error">{t("errors.VALIDATION_FAILED")}</FieldError>
                 )}
               </Field>
               <div className="grid gap-5 sm:grid-cols-2">
@@ -341,12 +345,13 @@ export function SmtpSettingsSection() {
                     autoComplete="off"
                     value={form.fromAddress}
                     aria-invalid={fieldErrors.has("from_address") || undefined}
+                    aria-describedby={fieldErrors.has("from_address") ? "smtp-from-address-error" : undefined}
                     onChange={(event) =>
                       updateForm({ fromAddress: event.target.value })
                     }
                   />
                   {fieldErrors.has("from_address") && (
-                    <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                    <FieldError id="smtp-from-address-error">{t("errors.VALIDATION_FAILED")}</FieldError>
                   )}
                 </Field>
                 <Field data-invalid={fieldErrors.has("from_name") || undefined}>
@@ -361,13 +366,14 @@ export function SmtpSettingsSection() {
                     maxLength={200}
                     value={form.fromName}
                     aria-invalid={fieldErrors.has("from_name") || undefined}
+                    aria-describedby={fieldErrors.has("from_name") ? "smtp-from-name-error" : undefined}
                     onChange={(event) => updateForm({ fromName: event.target.value })}
                   />
                   <FieldDescription>
                     {t("godEmail.smtp.fromNameHint")}
                   </FieldDescription>
                   {fieldErrors.has("from_name") && (
-                    <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                    <FieldError id="smtp-from-name-error">{t("errors.VALIDATION_FAILED")}</FieldError>
                   )}
                 </Field>
               </div>
@@ -378,13 +384,14 @@ export function SmtpSettingsSection() {
                   </FieldLabel>
                   <Switch
                     id="smtp-use-tls"
+                    aria-describedby={fieldErrors.has("use_tls") ? "smtp-use-tls-error" : undefined}
                     checked={form.useTls}
                     onCheckedChange={(checked) => updateForm({ useTls: checked })}
                   />
                 </Field>
                 <FieldDescription>{portHint}</FieldDescription>
                 {fieldErrors.has("use_tls") && (
-                  <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                  <FieldError id="smtp-use-tls-error">{t("errors.VALIDATION_FAILED")}</FieldError>
                 )}
               </Field>
               {showSaveError && <ErrorAlert error={updateSettings.error} />}
