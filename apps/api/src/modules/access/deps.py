@@ -18,12 +18,12 @@ from src.modules.workspaces.models import Project, Workspace
 
 ACCESS_MARKER = "__kinet_access_rule__"
 
-# Session cookie set by the login endpoint (A-04). The session row is the only
+# Session cookie set by the login endpoint. The session row is the only
 # source of truth: the cookie carries an opaque token, nothing else.
 SESSION_COOKIE = "kinet_session"
-# O1: a session expires after 7 idle days and hard-stops 30 days after creation.
+# A session expires after 7 idle days; expires_at caps it at 30 days from creation.
 SESSION_MAX_IDLE = timedelta(days=7)
-# K11: refreshing last_used_at locks the row, so do it at most every 5 minutes.
+# Refreshing last_used_at locks the row, so do it at most every 5 minutes.
 SESSION_TOUCH_AFTER = timedelta(minutes=5)
 
 
@@ -64,7 +64,7 @@ def current_user(request: Request, session: SessionDep) -> Iterator[CurrentUser]
 
     The session row and the user are read from the database on every request, so
     a disabled user or a revoked session stops working on the very next request
-    (spec M1 3.1, A-08). Every invalid reason returns the same 401.
+    Every invalid reason returns the same 401.
     """
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
@@ -85,7 +85,7 @@ def current_user(request: Request, session: SessionDep) -> Iterator[CurrentUser]
     if user is None or user.status != "active":
         raise AppError(ErrorCode.UNAUTHENTICATED)
 
-    # K2: sync dependencies run in a threadpool with a copy of the contextvars
+    # Sync dependencies run in a threadpool with a copy of the contextvars
     # state, so ContextVar.set() here would not reach the service. Mutate the
     # shared object instead.
     context = get_request_context()
@@ -99,8 +99,8 @@ def current_user(request: Request, session: SessionDep) -> Iterator[CurrentUser]
         # Written after the handler, not during it: the row lock lasts until
         # commit, and revoking a session locks the user before the session, so
         # holding the session row while waiting for the user row would deadlock
-        # (R1). K11 + F6: a direct UPDATE ignores a row deleted between read and
-        # commit (the ORM would raise StaleDataError), and SKIP LOCKED keeps
+        # A direct UPDATE ignores a row deleted between read and commit (the
+        # ORM would raise StaleDataError), and SKIP LOCKED keeps
         # parallel requests of the same user from queueing on the row.
         session.flush()
         session.execute(
@@ -162,7 +162,7 @@ def _workspace_membership_grants(session, user_id: UUID, workspace_id: UUID):
 
 
 def _can_level(resource: str, action: str, has_project: bool) -> str:
-    """Spec project 4.2: which role decides the (resource, action)."""
+    """Which role decides the (resource, action)."""
     if resource in ("workspace", "role"):
         return "workspace"
     if resource == "project":
@@ -173,7 +173,7 @@ def _can_level(resource: str, action: str, has_project: bool) -> str:
 
 
 def _read_requirement(resource: str, action: str) -> tuple[str, str]:
-    """The read grant that decides 404 instead of 403 (spec 4.4 step 9)."""
+    """The read grant that decides 404 instead of 403."""
     if resource == "project" and action == "create":
         return ("workspace", "read")
     if resource in ("workspace", "member", "role"):
@@ -203,7 +203,7 @@ _mark(WorkspaceMember, AccessRule("workspace_member"))
 
 
 def Godmode(user: CurrentUserDep) -> None:
-    """Route dependency: the caller must be godmode; otherwise 404 (spec M1 2.2)."""
+    """Route dependency: the caller must be godmode; otherwise 404."""
     if not user.is_godmode:
         raise AppError(ErrorCode.NOT_FOUND)
 
@@ -241,8 +241,8 @@ def Can(resource: str, action: str, *, allow_archived: bool = False):
     403 (readable but the grant is missing) -> 409 (archived on a write). Routes
     that stay useful on archived resources pass `allow_archived=True`.
 
-    This gate checks scope `all` only. M2 item and comment routes must not use it
-    as the final decision: they also need the effective scope (`own`/`assigned`)
+    This gate checks scope `all` only. Work item and comment routes must not use
+    it as the final decision: they also need the effective scope (`own`/`assigned`)
     and, for comments or structure changes, the read on the related work items.
     """
 

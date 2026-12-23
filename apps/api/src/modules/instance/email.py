@@ -87,10 +87,14 @@ DEFAULT_EMAIL_TEMPLATES: tuple[DefaultTemplate, ...] = (
 )
 
 
+def _placeholders(source: str) -> set[str]:
+    return {placeholder.strip() for placeholder in _PLACEHOLDER.findall(source)}
+
+
 def validate_template_variables(key: str, subject: str, body: str) -> None:
     allowed = _VARIABLES[key]
     source = subject + body
-    placeholders = {placeholder.strip() for placeholder in _PLACEHOLDER.findall(source)}
+    placeholders = _placeholders(source)
     malformed = _PLACEHOLDER.sub("", source)
     if "{{" in malformed or "}}" in malformed:
         placeholders.add("malformed")
@@ -114,10 +118,7 @@ def render_template(
         raise AppError(
             ErrorCode.TEMPLATE_VARIABLE_UNKNOWN, params={"variables": unknown}
         )
-    names = {
-        placeholder.strip() for placeholder in _PLACEHOLDER.findall(subject + body)
-    }
-    missing = sorted(names - variables.keys())
+    missing = sorted(_placeholders(subject + body) - variables.keys())
     if missing:
         raise AppError(
             ErrorCode.TEMPLATE_VARIABLE_UNKNOWN, params={"variables": missing}

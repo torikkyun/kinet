@@ -68,7 +68,7 @@ class AuditActorList(BaseModel):
 
 @dataclass(frozen=True, slots=True)
 class AuditFilters:
-    """Filters shared by the workspace and instance audit screens (spec 3.5)."""
+    """Filters shared by the workspace and instance audit screens."""
 
     actor_id: UUID | None = None
     actor_type: ActorType | None = None

@@ -11,6 +11,7 @@ from src.core.context import (
     set_request_context,
 )
 from src.core.db import SessionLocal
+from src.core.logging import configure_logging
 from src.core.security import hash_password
 from src.infra.db.seed import seed as seed_base_data
 from src.modules.access import service as access
@@ -62,7 +63,6 @@ def main() -> None:
             password_hash=hash_password(DEMO_PASSWORD),
             is_godmode=True,
             status="active",
-            locale="vi",
         )
         session.add(godmode)
         session.flush()
@@ -83,7 +83,6 @@ def main() -> None:
                         None if status == "invited" else hash_password(DEMO_PASSWORD)
                     ),
                     status=status,
-                    locale="vi",
                 )
                 session.add(user)
                 users[prefix] = user
@@ -223,7 +222,6 @@ def main() -> None:
                         user_id=users["invited"].id,
                         workspace_id=workspaces["acme"].id,
                         invited_by_id=users["owner"].id,
-                        locale="vi",
                     ),
                 ]
             )
@@ -241,7 +239,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    from src.core.logging import configure_logging
-
     configure_logging(settings.log_level)
     main()

@@ -101,7 +101,7 @@ def hash_password(password: str) -> str:
 
 # A random hash in the storage format, used when there is no stored password
 # (unknown email, or an invited user). Verifying against it still costs one
-# scrypt run, so login timing does not reveal whether the account exists (K7).
+# scrypt run, so login timing does not reveal whether the account exists.
 _FAKE_PASSWORD_HASH = hash_password(secrets.token_urlsafe(16))
 
 
@@ -119,7 +119,7 @@ def verify_password(password: str, stored: str | None) -> bool:
     """Check a password; a missing hash is a normal failure, never an error.
 
     `stored is None` still hashes the input against the fake hash: callers must
-    not branch on the absent hash before this call (K7).
+    not branch on the absent hash before this call.
     """
     material = stored if stored is not None else _FAKE_PASSWORD_HASH
     try:

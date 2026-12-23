@@ -1,4 +1,4 @@
-"""Seed data for the permission model (spec M1 2.1 and 2.2).
+"""Seed data for the permission model.
 
 The catalog is data, not logic: adding a resource (agent, repository) means
 adding a row here, not changing the grant structure.

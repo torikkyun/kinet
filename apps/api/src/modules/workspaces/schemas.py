@@ -15,6 +15,7 @@ from src.core.schemas import (
     Locale,
     UserStatus,
     reject_control_characters,
+    reject_description_controls,
     reject_explicit_nulls,
 )
 from src.modules.access.schemas import MemberCan, OverrideCan, ProjectCan, WorkspaceCan
@@ -29,15 +30,10 @@ WorkspaceName = Annotated[
 ProjectName = WorkspaceName
 
 
-def _reject_description_controls(value: str) -> str:
-    reject_control_characters(value.replace("\n", "").replace("\t", ""))
-    return value
-
-
 ProjectDescription = Annotated[
     str,
     StringConstraints(max_length=10_000),
-    AfterValidator(_reject_description_controls),
+    AfterValidator(reject_description_controls),
 ]
 PersonName = Annotated[
     str,

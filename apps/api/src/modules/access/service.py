@@ -2,7 +2,7 @@
 
 Rules live in `access.policy`; this module only loads the grants they need. Every
 function takes a list and loads its data in a handful of queries, so callers can
-compute `can` for a whole page without a query per row (spec M1 3.6).
+compute `can` for a whole page without a query per row.
 """
 
 from collections.abc import Iterable, Sequence
@@ -14,10 +14,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
 from src.core.errors import AppError, ErrorCode
-from src.core.pagination import CursorParams
+from src.core.pagination import CursorParams, parse_cursor_id
 from src.core.time import utcnow
 from src.modules.access import policy
 from src.modules.access.catalog import DEFAULT_ROLE_GRANTS
+from src.modules.access.filters import Actor, visible_projects
 from src.modules.access.models import PermissionCatalog, Role, RoleGrant
 from src.modules.access.schemas import (
     AssignableRoleList,
@@ -46,13 +47,6 @@ from src.modules.workspaces.models import (
     Workspace,
     WorkspaceMembership,
 )
-
-
-class Actor(Protocol):
-    """A resolved caller; `access.deps.CurrentUser` satisfies it."""
-
-    id: UUID
-    is_godmode: bool
 
 
 class MemberFact(Protocol):
@@ -96,7 +90,7 @@ def workspace_grants(
         )
         .execution_options(populate_existing=True)
     ).all()
-    return _group_grants(rows, key_index=0)
+    return _group_grants(rows)
 
 
 def project_grants(
@@ -131,7 +125,7 @@ def project_grants(
         .where(Project.id.in_(ids))
         .execution_options(populate_existing=True)
     ).all()
-    return _group_grants(rows, key_index=0)
+    return _group_grants(rows)
 
 
 def lock_workspace_access(
@@ -139,7 +133,7 @@ def lock_workspace_access(
 ) -> tuple[Workspace, tuple[RoleGrant, ...]]:
     """Lock a workspace, then reload its current state and the caller's grants.
 
-    Slice-4 mutations call this before reading or locking project, membership,
+    Mutations call this before reading or locking project, membership,
     role, or grant rows. The order is workspace (`FOR NO KEY UPDATE`) before
     those rows; if identity rows also need locks, take them first in their
     existing user-to-token/session order. The returned workspace is refreshed
@@ -214,10 +208,10 @@ def seed_workspace_roles(session: Session, workspace_id: UUID) -> list[Role]:
     return roles
 
 
-def _group_grants(rows, *, key_index: int) -> dict[UUID, tuple[RoleGrant, ...]]:
+def _group_grants(rows) -> dict[UUID, tuple[RoleGrant, ...]]:
     grouped: dict[UUID, list[RoleGrant]] = {}
     for row in rows:
-        key = row[key_index]
+        key = row[0]
         grouped.setdefault(key, [])
         grant = row[1]
         if grant is not None:
@@ -238,7 +232,7 @@ def _grants_for_users(
             WorkspaceMembership.user_id.in_(user_ids),
         )
     ).all()
-    return _group_grants(rows, key_index=0)
+    return _group_grants(rows)
 
 
 def _override_grants(
@@ -444,7 +438,7 @@ def assignable_roles(
     *,
     project: Project | None = None,
 ) -> list[Role]:
-    """Roles the caller may assign at that scope (spec M1 3.3, 4.5)."""
+    """Roles the caller may assign at that scope."""
     if project is None:
         actor_grants = (
             ()
@@ -512,13 +506,6 @@ def _role_for_update(session: Session, workspace_id: UUID, role_id: UUID) -> Rol
     if role is None:
         raise AppError(ErrorCode.NOT_FOUND)
     return role
-
-
-def _role_cursor_id(cursor: str) -> UUID:
-    try:
-        return UUID(cursor)
-    except ValueError as exc:
-        raise AppError(ErrorCode.BAD_REQUEST) from exc
 
 
 def _constraint_name(exc: IntegrityError) -> str | None:
@@ -601,7 +588,7 @@ def list_roles(
     workspace = _workspace_by_slug(session, workspace_slug)
     statement = select(Role).where(Role.workspace_id == workspace.id)
     if pagination.cursor:
-        statement = statement.where(Role.id < _role_cursor_id(pagination.cursor))
+        statement = statement.where(Role.id < parse_cursor_id(pagination.cursor))
     rows = list(
         session.scalars(
             statement.order_by(Role.id.desc()).limit(pagination.limit + 1)
@@ -921,8 +908,6 @@ def list_assignable_roles(
     if project_key is not None:
         if "\x00" in project_key:
             raise AppError(ErrorCode.NOT_FOUND)
-        from src.modules.access.filters import visible_projects
-
         project = session.scalars(
             select(Project)
             .where(
@@ -937,7 +922,7 @@ def list_assignable_roles(
 
     roles = assignable_roles(session, actor, workspace, project=project)
     if pagination.cursor:
-        cursor_id = _role_cursor_id(pagination.cursor)
+        cursor_id = parse_cursor_id(pagination.cursor)
         roles = [role for role in roles if role.id < cursor_id]
     has_more = len(roles) > pagination.limit
     items = roles[: pagination.limit]

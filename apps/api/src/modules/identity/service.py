@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from src.core.config import settings
 from src.core.context import Actor, get_request_context
 from src.core.errors import AppError, ErrorCode
+from src.core.pagination import parse_cursor_id
 from src.core.security import (
     generate_token,
     hash_password,
@@ -55,10 +56,10 @@ from src.modules.outbox import service as outbox
 from src.modules.workspaces.models import Invitation
 
 # Transaction-scoped advisory lock that serialises the "only one first user"
-# check across concurrent /setup requests (plan 2.1, K6).
+# check across concurrent /setup requests.
 SETUP_LOCK_KEY = 7_202_061_203
-# Same idea for the "at least one active godmode" invariant: count only after
-# taking this lock and locking the godmode rows (K6).
+# Same idea for the "at least one active godmode" invariant: every account
+# change takes this lock before it reads the caller or the target.
 GODMODE_LOCK_KEY = 7_202_061_204
 
 
@@ -71,7 +72,10 @@ class LoginSuccess:
 
 @dataclass(frozen=True)
 class LoginFailure:
-    """A failed login the route turns into a response (K1: never raise)."""
+    """A failed login the route turns into a response.
+
+    Returned, not raised, so the failure count is committed with the request.
+    """
 
     code: ErrorCode
 
@@ -80,7 +84,7 @@ LoginResult = LoginSuccess | LoginFailure
 
 
 def _set_actor(user: AppUser) -> None:
-    # K2: assign on the live context object; a dependency runs in a threadpool
+    # Assign on the live context object: a dependency runs in a threadpool
     # copy, so `set()` here would not reach the service.
     context = get_request_context()
     if context is not None:
@@ -178,7 +182,7 @@ def _lock_throttle(session: Session, email: str, now: datetime) -> LoginThrottle
 
     Two first attempts race on the primary key; INSERT ON CONFLICT DO NOTHING
     turns that into a wait instead of a unique violation, and the later SELECT
-    FOR UPDATE serialises the count (K1).
+    FOR UPDATE serialises the count.
     """
     ip = _request_ip()
     session.execute(
@@ -207,7 +211,7 @@ def _open_throttle(session: Session, email: str, now: datetime) -> LoginThrottle
     """
     throttle = _lock_throttle(session, email, now)
     if throttle.locked_until is not None and throttle.locked_until > now:
-        # No password check and no audit while locked (spec M1 3.5).
+        # No password check and no audit while locked.
         return None
 
     ip = _request_ip()
@@ -252,7 +256,7 @@ def login(session: Session, payload: LoginRequest) -> LoginResult:
         payload.password, user.password_hash if user is not None else None
     )
     if user is not None and user.status == "active" and password_ok:
-        # C1: password verification ran without a lock, so a concurrent password
+        # Password verification ran without a lock, so a concurrent password
         # change/reset or disable may have committed since. Re-read the user
         # under its row lock and reject a hash that changed; the session insert
         # must not outlive a session purge that already committed.
@@ -267,7 +271,7 @@ def login(session: Session, payload: LoginRequest) -> LoginResult:
         return LoginSuccess(user, token, expires_at)
 
     # Invalid password, an unknown email, invited or disabled: one unchanged
-    # answer, after one scrypt run in every case (K7).
+    # answer, after one scrypt run in every case.
     _count_failure(throttle, now)
     audit.record(
         session,
@@ -299,7 +303,7 @@ def request_password_reset(session: Session, payload: ForgotPasswordRequest) -> 
 
 def reset_password(session: Session, payload: ResetPasswordRequest) -> None:
     token_hash = hash_token(payload.token)
-    # N3: find the owner without locking the token, then take the user lock
+    # Find the owner without locking the token, then take the user lock
     # first. Every other path that touches both rows (disable, email change,
     # another reset) locks the user first, so this order cannot deadlock.
     owner = session.execute(
@@ -336,7 +340,7 @@ def reset_password(session: Session, payload: ResetPasswordRequest) -> None:
         raise AppError(ErrorCode.TOKEN_INVALID)
 
     # One-time: mark every unused reset row of the user used, including this
-    # one. Rows are kept for the five-minute request window (plan 4.3).
+    # one. Rows are kept for the five-minute request window.
     session.execute(
         update(PasswordResetToken)
         .where(
@@ -545,8 +549,8 @@ def _set_disabled(
         if target.status != "disabled":
             return user_read(target)
         before = _user_view(target)
-        # D24: a user with a password comes back active, one without goes back
-        # to invited and must be sent a fresh invitation.
+        # A user with a password comes back active; one without goes back to
+        # invited and must be sent a fresh invitation.
         target.status = "active" if target.password_hash else "invited"
         target.updated_at = utcnow()
         audit.record(
@@ -575,9 +579,9 @@ def _set_godmode(
         raise AppError(ErrorCode.SELF_MODIFY_FORBIDDEN)
 
     target = _lock_user(session, target_row.id)
-    # N4: the no-op comparison has to run on the locked row. Compared before the
+    # The no-op comparison has to run on the locked row. Compared before the
     # lock, two concurrent grants both passed it and each wrote an audit row
-    # (the second with an empty diff), which breaks spec 3.5.
+    # (the second with an empty diff).
     if target.is_godmode == value:
         return user_read(target)
     if value is False and target.status == "active":
@@ -605,7 +609,7 @@ def _change_email(session: Session, target: AppUser, email: str) -> UserRead:
         target.email = email
         target.updated_at = utcnow()
         try:
-            # N2: the pre-check races another change to the same address, so the
+            # The pre-check races another change to the same address, so the
             # unique constraint is the real arbiter; surface it as EMAIL_TAKEN
             # instead of letting the commit fail with a 500.
             session.flush()
@@ -641,17 +645,10 @@ def update_user(
     return _set_godmode(session, caller_id, target, bool(payload.is_godmode))
 
 
-def _cursor_id(cursor: str) -> UUID:
-    try:
-        return UUID(cursor)
-    except ValueError as exc:
-        raise AppError(ErrorCode.BAD_REQUEST) from exc
-
-
 def list_users(session: Session, cursor: str | None, limit: int) -> UserList:
     statement = select(AppUser).order_by(AppUser.id.desc()).limit(limit + 1)
     if cursor:
-        statement = statement.where(AppUser.id < _cursor_id(cursor))
+        statement = statement.where(AppUser.id < parse_cursor_id(cursor))
     rows = list(session.scalars(statement).all())
     has_more = len(rows) > limit
     items = rows[:limit]

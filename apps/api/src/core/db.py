@@ -45,7 +45,7 @@ async def limit_connections() -> AsyncIterator[None]:
 
     Async so a request waiting for a slot parks on the event loop instead of
     taking a thread from FastAPI's 40-thread pool; otherwise enough waiters
-    leave no thread to release a connection (S1). FastAPI reads the whole
+    leave no thread to release a connection. FastAPI reads the whole
     request body before it runs dependencies, so a client stalled inside its
     body holds no slot.
     """

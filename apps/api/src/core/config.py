@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     # Fernet key material for instance secrets (SMTP password). Kept separate
     # from any other secret so it can be rotated on its own.
     secret_key: str
-    # Optional token for the M1 /setup endpoint. The first registered user
+    # Optional token for the /setup endpoint. The first registered user
     # becomes godmode; empty means no setup token is required.
     setup_token: str | None = None
     # The single browser origin users reach the web app on. Origin checks and
