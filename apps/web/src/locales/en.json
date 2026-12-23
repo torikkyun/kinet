@@ -401,6 +401,8 @@
     "requestPlaceholder": "Paste and press Enter",
     "copyRequestId": "Copy",
     "requestIdCopied": "Request ID copied",
+    "exportCsv": "Export CSV",
+    "exporting": "Exporting…",
     "requestIdCopyFailed": "Could not copy request ID",
     "expandValue": "Show more",
     "collapseValue": "Collapse",

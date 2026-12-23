@@ -401,6 +401,8 @@
     "requestPlaceholder": "Dán rồi nhấn Enter",
     "copyRequestId": "Sao chép",
     "requestIdCopied": "Đã sao chép request ID",
+    "exportCsv": "Xuất CSV",
+    "exporting": "Đang xuất…",
     "requestIdCopyFailed": "Không thể sao chép request ID",
     "expandValue": "Xem thêm",
     "collapseValue": "Thu gọn",

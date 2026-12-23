@@ -64,6 +64,7 @@ function AuditHarness({
       scopeKey="workspace:acme"
       description=""
       projects={projects}
+      exportScope="acme"
       source={source}
       search={search}
       updateSearch={(patch) => setSearch((current) => ({ ...current, ...patch }))}
@@ -92,6 +93,7 @@ describe("AuditLogView filtering", () => {
         ? filteredPage
         : Promise.resolve({ items: [record], names: {}, next_cursor: null })),
       listActors: async () => [],
+      exportLogs: async () => new Blob(),
     }
 
     render(<AuditHarness source={source} />, { wrapper: createWrapper })
@@ -131,6 +133,7 @@ describe("AuditLogView filtering", () => {
         next_cursor: null,
       }),
       listActors: async () => [],
+      exportLogs: async () => new Blob(),
     }
 
     render(<AuditHarness source={source} />, { wrapper: createWrapper })
@@ -162,6 +165,7 @@ describe("AuditLogView filtering", () => {
         next_cursor: null,
       }),
       listActors: async () => [],
+      exportLogs: async () => new Blob(),
     }
 
     render(<AuditHarness source={source} />, { wrapper: createWrapper })
@@ -188,6 +192,7 @@ describe("AuditLogView filtering", () => {
         next_cursor: null,
       })),
       listActors: async () => [],
+      exportLogs: async () => new Blob(),
     }
 
     render(<AuditHarness source={source} />, { wrapper: createWrapper })
@@ -211,6 +216,7 @@ describe("AuditLogView filtering", () => {
     const source: AuditDataSource = {
       listLogs: async () => ({ items: [], names: {}, next_cursor: null }),
       listActors: async () => [],
+      exportLogs: async () => new Blob(),
     }
 
     render(
@@ -246,6 +252,7 @@ describe("AuditLogView filtering", () => {
         next_cursor: null,
       }),
       listActors: async () => [],
+      exportLogs: async () => new Blob(),
     }
     const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard")
     const writeText = vi.fn().mockResolvedValue(undefined)
@@ -280,6 +287,7 @@ describe("AuditLogView filtering", () => {
     const source: AuditDataSource = {
       listLogs: async () => ({ items: [record], names: {}, next_cursor: null }),
       listActors: async () => [],
+      exportLogs: async () => new Blob(),
     }
 
     render(<AuditHarness source={source} />, { wrapper: createWrapper })
@@ -291,6 +299,7 @@ describe("AuditLogView filtering", () => {
     const source: AuditDataSource = {
       listLogs: vi.fn(async () => ({ items: [record], names: {}, next_cursor: null })),
       listActors: async () => [],
+      exportLogs: async () => new Blob(),
     }
     const now = new Date()
     const presets = [
