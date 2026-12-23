@@ -161,6 +161,7 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
                   maxLength={120}
                   pattern=".*\S.*"
                   aria-invalid={fieldErrors.has("name") || undefined}
+                  aria-describedby={fieldErrors.has("name") ? "workspace-settings-name-error" : undefined}
                   onChange={(event) => {
                     setName(event.target.value)
                     updateWorkspace.reset()
@@ -169,7 +170,7 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
                   required
                 />
                 {fieldErrors.has("name") && (
-                  <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                  <FieldError id="workspace-settings-name-error">{t("errors.VALIDATION_FAILED")}</FieldError>
                 )}
               </Field>
               <Field>

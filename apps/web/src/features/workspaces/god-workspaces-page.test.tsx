@@ -240,5 +240,9 @@ describe("GodWorkspacesPage", () => {
 
     expect(await screen.findByText(i18n.t("errors.SLUG_TAKEN"))).not.toBeNull()
     expect(screen.getByLabelText("Slug").getAttribute("aria-invalid")).toBe("true")
+    expect(screen.getByLabelText("Slug").getAttribute("aria-describedby")).toBe("workspace-slug-error")
+    expect(document.getElementById("workspace-slug-error")?.textContent).toBe(
+      i18n.t("errors.SLUG_TAKEN"),
+    )
   })
 })

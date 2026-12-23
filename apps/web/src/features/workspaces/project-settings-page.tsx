@@ -193,6 +193,7 @@ export function ProjectSettingsPage({
                   maxLength={120}
                   pattern=".*\S.*"
                   aria-invalid={fieldErrors.has("name") || undefined}
+                  aria-describedby={fieldErrors.has("name") ? "project-settings-name-error" : undefined}
                   onChange={(event) => {
                     setValues({ ...values, name: event.target.value })
                     updateProject.reset()
@@ -201,7 +202,7 @@ export function ProjectSettingsPage({
                   required
                 />
                 {fieldErrors.has("name") && (
-                  <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                  <FieldError id="project-settings-name-error">{t("errors.VALIDATION_FAILED")}</FieldError>
                 )}
               </Field>
               <Field data-invalid={fieldErrors.has("description") || undefined}>
@@ -213,6 +214,7 @@ export function ProjectSettingsPage({
                   name="description"
                   value={values.description}
                   aria-invalid={fieldErrors.has("description") || undefined}
+                  aria-describedby={fieldErrors.has("description") ? "project-settings-description-error" : undefined}
                   onChange={(event) => {
                     setValues({ ...values, description: event.target.value })
                     updateProject.reset()
@@ -220,7 +222,7 @@ export function ProjectSettingsPage({
                   disabled={!canUpdate}
                 />
                 {fieldErrors.has("description") && (
-                  <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>
+                  <FieldError id="project-settings-description-error">{t("errors.VALIDATION_FAILED")}</FieldError>
                 )}
               </Field>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -242,7 +244,7 @@ export function ProjectSettingsPage({
                     disabled={!canUpdate}
                   />
                   {fieldErrors.has("start_date") && (
-                    <SdkFieldError className="text-sm font-normal text-destructive">
+                    <SdkFieldError id="project-settings-start-date-error" className="text-sm font-normal text-destructive">
                       {t("errors.VALIDATION_FAILED")}
                     </SdkFieldError>
                   )}
@@ -265,7 +267,7 @@ export function ProjectSettingsPage({
                     disabled={!canUpdate}
                   />
                   {fieldErrors.has("target_date") && (
-                    <SdkFieldError className="text-sm font-normal text-destructive">
+                    <SdkFieldError id="project-settings-target-date-error" className="text-sm font-normal text-destructive">
                       {t("errors.VALIDATION_FAILED")}
                     </SdkFieldError>
                   )}

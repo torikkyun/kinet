@@ -84,6 +84,7 @@ function CreateProjectForm({
                 maxLength={120}
                 pattern=".*\S.*"
                 aria-invalid={nameInvalid || undefined}
+                aria-describedby={nameInvalid ? "project-name-error" : undefined}
                 onChange={(event) => {
                   const nextName = event.target.value
                   setName(nextName)
@@ -92,7 +93,9 @@ function CreateProjectForm({
                 }}
                 required
               />
-              {nameInvalid && <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>}
+              {nameInvalid && (
+                <FieldError id="project-name-error">{t("errors.VALIDATION_FAILED")}</FieldError>
+              )}
             </Field>
             <Field data-invalid={keyInvalid || undefined}>
               <FieldLabel htmlFor="project-key">{t("projects.key")}</FieldLabel>
@@ -104,6 +107,7 @@ function CreateProjectForm({
                 pattern="[A-Z][A-Z0-9]{1,9}"
                 autoCapitalize="characters"
                 aria-invalid={keyInvalid || undefined}
+                aria-describedby={keyInvalid ? "project-key-error" : undefined}
                 onChange={(event) => {
                   setKey(event.target.value.toUpperCase())
                   setManualKey(true)
@@ -113,7 +117,7 @@ function CreateProjectForm({
               />
               <FieldDescription>{t("projects.keyDescription")}</FieldDescription>
               {keyInvalid && (
-                <FieldError>
+                <FieldError id="project-key-error">
                   {keyTaken ? t("errors.PROJECT_KEY_TAKEN") : t("errors.VALIDATION_FAILED")}
                 </FieldError>
               )}

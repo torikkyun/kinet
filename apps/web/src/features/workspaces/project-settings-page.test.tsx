@@ -183,6 +183,35 @@ describe("ProjectSettingsPage form refresh (L3)", () => {
     )
   })
 
+  it("links the invalid name and date inputs to their visible errors", () => {
+    state.update.isError = true
+    state.update.error = new ApiError(422, "VALIDATION_FAILED", {
+      errors: [
+        { loc: ["body", "name"], type: "value_error" },
+        { loc: ["body", "start_date"], type: "value_error" },
+      ],
+    })
+    renderSettings()
+
+    const name = document.getElementById("project-settings-name") as HTMLInputElement
+    expect(name.getAttribute("aria-describedby")).toBe("project-settings-name-error")
+    expect(document.getElementById("project-settings-name-error")?.textContent).toBe(
+      i18n.t("errors.VALIDATION_FAILED"),
+    )
+
+    const startDate = screen
+      .getAllByRole("group", { name: i18n.t("projects.startDate") })
+      .find((group) => group.getAttribute("data-slot") === "date-input")
+    expect(startDate?.getAttribute("aria-describedby")).toBe("project-settings-start-date-error")
+    expect(document.getElementById("project-settings-start-date-error")?.textContent).toBe(
+      i18n.t("errors.VALIDATION_FAILED"),
+    )
+    const targetDate = screen
+      .getAllByRole("group", { name: i18n.t("projects.targetDate") })
+      .find((group) => group.getAttribute("data-slot") === "date-input")
+    expect(targetDate?.getAttribute("aria-describedby")).toBeNull()
+  })
+
   it("names each date input and focuses its first segment from the label", () => {
     renderSettings()
 
