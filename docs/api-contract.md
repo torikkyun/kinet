@@ -190,6 +190,9 @@ mutation bên trong trả `409 ARCHIVED`, trừ unarchive và thu hồi membersh
 - `GET /instance/smtp` trả `null` khi instance chưa cấu hình SMTP.
 - `PUT /instance/smtp`: `password` vắng mặt hoặc chuỗi rỗng giữ mật khẩu đã lưu;
   `password: null` xóa mật khẩu đã lưu. API không bao giờ trả mật khẩu, chỉ `has_password`.
+- Khi đang có mật khẩu lưu, đổi `host` hoặc `port`, hoặc tắt `use_tls`, thì phải gửi lại `password`
+  (chuỗi khác rỗng) hoặc `null` để xóa. Thiếu thì `422 VALIDATION_FAILED` với
+  `params.errors: [{"loc": ["body", "password"], "type": "password_required"}]` và không ghi gì.
 
 ## Audit
 

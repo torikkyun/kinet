@@ -88,6 +88,7 @@ def test_sensitive_field_detection():
     assert is_sensitive_field("credential")
     assert is_sensitive_field("private_key")
     assert not is_sensitive_field("title")
+    assert not is_sensitive_field("has_password")
 
 
 def test_strip_and_redact_sensitive_are_recursive():
