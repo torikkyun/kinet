@@ -11,13 +11,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from src.core.errors import AppError, ErrorCode
-from src.core.pagination import CursorParams
+from src.core.pagination import CursorParams, parse_cursor_id
 from src.core.time import utcnow
 from src.modules.access import policy
 from src.modules.access import service as access
 from src.modules.access.deps import CurrentUser
 from src.modules.access.filters import visible_projects, visible_workspaces
 from src.modules.access.models import Role, RoleGrant
+from src.modules.access.schemas import ProjectCan, WorkspaceCan
 from src.modules.audit import service as audit
 from src.modules.identity.models import AppUser
 from src.modules.instance.service import smtp_is_configured
@@ -55,13 +56,6 @@ from src.modules.workspaces.schemas import (
 RESEND_COOLDOWN_MS = 60_000
 
 
-def _cursor_id(cursor: str) -> UUID:
-    try:
-        return UUID(cursor)
-    except ValueError as exc:
-        raise AppError(ErrorCode.BAD_REQUEST) from exc
-
-
 def _workspace_by_slug(session: Session, slug: str) -> Workspace:
     workspace = session.scalars(
         select(Workspace)
@@ -73,10 +67,7 @@ def _workspace_by_slug(session: Session, slug: str) -> Workspace:
     return workspace
 
 
-def _workspace_read(
-    session: Session, actor: CurrentUser, workspace: Workspace
-) -> WorkspaceRead:
-    can = access.can_for_workspaces(session, actor, [workspace])[workspace.id]
+def _workspace_view(workspace: Workspace, can: WorkspaceCan) -> WorkspaceRead:
     return WorkspaceRead(
         id=workspace.id,
         name=workspace.name,
@@ -85,6 +76,29 @@ def _workspace_read(
         can=can,
         created_at=workspace.created_at,
         updated_at=workspace.updated_at,
+    )
+
+
+def _workspace_read(
+    session: Session, actor: CurrentUser, workspace: Workspace
+) -> WorkspaceRead:
+    can = access.can_for_workspaces(session, actor, [workspace])[workspace.id]
+    return _workspace_view(workspace, can)
+
+
+def _project_view(project: Project, can: ProjectCan) -> ProjectRead:
+    return ProjectRead(
+        id=project.id,
+        workspace_id=project.workspace_id,
+        key=project.key,
+        name=project.name,
+        description=project.description,
+        start_date=project.start_date,
+        target_date=project.target_date,
+        archived_at=project.archived_at,
+        can=can,
+        created_at=project.created_at,
+        updated_at=project.updated_at,
     )
 
 
@@ -100,19 +114,21 @@ def _project_read(
         [project],
         workspace_archived=workspace.archived_at is not None,
     )[project.id]
-    return ProjectRead(
-        id=project.id,
-        workspace_id=project.workspace_id,
-        key=project.key,
-        name=project.name,
-        description=project.description,
-        start_date=project.start_date,
-        target_date=project.target_date,
-        archived_at=project.archived_at,
-        can=can,
-        created_at=project.created_at,
-        updated_at=project.updated_at,
+    return _project_view(project, can)
+
+
+def _caller_project_grants(
+    session: Session, actor: CurrentUser, project: Project
+) -> tuple[RoleGrant, ...]:
+    """The caller's effective grants in the project; none means it is not visible."""
+    grants = (
+        ()
+        if actor.is_godmode
+        else access.project_grants(session, actor.id, [project.id]).get(project.id)
     )
+    if grants is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+    return grants
 
 
 def _visible_project(
@@ -170,7 +186,7 @@ def list_workspaces(
     if not include_archived:
         statement = statement.where(Workspace.archived_at.is_(None))
     if pagination.cursor:
-        statement = statement.where(Workspace.id < _cursor_id(pagination.cursor))
+        statement = statement.where(Workspace.id < parse_cursor_id(pagination.cursor))
 
     rows = list(
         session.scalars(
@@ -181,18 +197,7 @@ def list_workspaces(
     items = rows[: pagination.limit]
     can = access.can_for_workspaces(session, actor, items)
     return WorkspaceList(
-        items=[
-            WorkspaceRead(
-                id=workspace.id,
-                name=workspace.name,
-                slug=workspace.slug,
-                archived_at=workspace.archived_at,
-                can=can[workspace.id],
-                created_at=workspace.created_at,
-                updated_at=workspace.updated_at,
-            )
-            for workspace in items
-        ],
+        items=[_workspace_view(workspace, can[workspace.id]) for workspace in items],
         next_cursor=str(items[-1].id) if has_more else None,
     )
 
@@ -238,15 +243,7 @@ def get_workspace(
     can = access.can_for_workspaces(session, actor, [workspace])[workspace.id]
     if not can.read:
         raise AppError(ErrorCode.NOT_FOUND)
-    return WorkspaceRead(
-        id=workspace.id,
-        name=workspace.name,
-        slug=workspace.slug,
-        archived_at=workspace.archived_at,
-        can=can,
-        created_at=workspace.created_at,
-        updated_at=workspace.updated_at,
-    )
+    return _workspace_view(workspace, can)
 
 
 def update_workspace(
@@ -373,7 +370,7 @@ def list_projects(
     if not include_archived:
         statement = statement.where(Project.archived_at.is_(None))
     if pagination.cursor:
-        statement = statement.where(Project.id < _cursor_id(pagination.cursor))
+        statement = statement.where(Project.id < parse_cursor_id(pagination.cursor))
     rows = list(
         session.scalars(
             statement.order_by(Project.id.desc()).limit(pagination.limit + 1)
@@ -388,22 +385,7 @@ def list_projects(
         workspace_archived=workspace.archived_at is not None,
     )
     return ProjectList(
-        items=[
-            ProjectRead(
-                id=project.id,
-                workspace_id=project.workspace_id,
-                key=project.key,
-                name=project.name,
-                description=project.description,
-                start_date=project.start_date,
-                target_date=project.target_date,
-                archived_at=project.archived_at,
-                can=can[project.id],
-                created_at=project.created_at,
-                updated_at=project.updated_at,
-            )
-            for project in items
-        ],
+        items=[_project_view(project, can[project.id]) for project in items],
         next_cursor=str(items[-1].id) if has_more else None,
     )
 
@@ -482,13 +464,7 @@ def update_project(
     candidate = _workspace_by_slug(session, workspace_slug)
     workspace, _ = access.lock_workspace_access(session, candidate.id, actor)
     project = _visible_project(session, actor, workspace, project_key)
-    grants = (
-        ()
-        if actor.is_godmode
-        else access.project_grants(session, actor.id, [project.id]).get(project.id)
-    )
-    if grants is None:
-        raise AppError(ErrorCode.NOT_FOUND)
+    grants = _caller_project_grants(session, actor, project)
     _require_permission(
         grants,
         actor,
@@ -532,13 +508,7 @@ def archive_project(
     candidate = _workspace_by_slug(session, workspace_slug)
     workspace, _ = access.lock_workspace_access(session, candidate.id, actor)
     project = _visible_project(session, actor, workspace, project_key)
-    grants = (
-        ()
-        if actor.is_godmode
-        else access.project_grants(session, actor.id, [project.id]).get(project.id)
-    )
-    if grants is None:
-        raise AppError(ErrorCode.NOT_FOUND)
+    grants = _caller_project_grants(session, actor, project)
     _require_permission(
         grants,
         actor,
@@ -568,13 +538,7 @@ def unarchive_project(
     candidate = _workspace_by_slug(session, workspace_slug)
     workspace, _ = access.lock_workspace_access(session, candidate.id, actor)
     project = _visible_project(session, actor, workspace, project_key)
-    grants = (
-        ()
-        if actor.is_godmode
-        else access.project_grants(session, actor.id, [project.id]).get(project.id)
-    )
-    if grants is None:
-        raise AppError(ErrorCode.NOT_FOUND)
+    grants = _caller_project_grants(session, actor, project)
     _require_permission(
         grants,
         actor,
@@ -658,6 +622,27 @@ def _check_change(
         godmode=actor.is_godmode,
     ):
         raise AppError(ErrorCode.ESCALATION_FORBIDDEN)
+
+
+def _invite_status(
+    invitation: Invitation, job: Outbox | None
+) -> MemberInviteStatus | None:
+    """The activation email state, or None when there is nothing to show."""
+    if job is not None and job.status == "pending":
+        status = "sending"
+    elif job is not None and job.status == "failed":
+        status = "failed"
+    elif invitation.token_hash is not None:
+        status = "sent"
+    else:
+        return None
+    return MemberInviteStatus(
+        status=status,
+        sent_at=invitation.expires_at - timedelta(days=7)
+        if invitation.expires_at
+        else None,
+        expires_at=invitation.expires_at,
+    )
 
 
 def _member_reads(
@@ -747,22 +732,7 @@ def _member_reads(
         invite = None
         invitation = invitations.get(member.user_id)
         if member.status == "invited" and invitation is not None:
-            job = jobs.get(str(invitation.id))
-            status = None
-            if job is not None and job.status == "pending":
-                status = "sending"
-            elif job is not None and job.status == "failed":
-                status = "failed"
-            elif invitation.token_hash is not None:
-                status = "sent"
-            if status is not None:
-                invite = MemberInviteStatus(
-                    status=status,
-                    sent_at=invitation.expires_at - timedelta(days=7)
-                    if invitation.expires_at
-                    else None,
-                    expires_at=invitation.expires_at,
-                )
+            invite = _invite_status(invitation, jobs.get(str(invitation.id)))
         workspace_role = roles.get(member.membership.role_id)
         workspace_role_grants = role_grants.get(member.membership.role_id, ())
         project_rows = []
@@ -1039,7 +1009,7 @@ def list_members(
     statement = _member_query(workspace.id)
     if pagination.cursor:
         statement = statement.where(
-            WorkspaceMembership.user_id < _cursor_id(pagination.cursor)
+            WorkspaceMembership.user_id < parse_cursor_id(pagination.cursor)
         )
     rows = session.execute(
         statement.order_by(WorkspaceMembership.user_id.desc()).limit(
@@ -1249,7 +1219,7 @@ def list_project_members(
     statement = _project_member_rows(session, workspace, project)
     if pagination.cursor:
         statement = statement.where(
-            WorkspaceMembership.user_id < _cursor_id(pagination.cursor)
+            WorkspaceMembership.user_id < parse_cursor_id(pagination.cursor)
         )
     rows = session.execute(
         statement.order_by(WorkspaceMembership.user_id.desc()).limit(
