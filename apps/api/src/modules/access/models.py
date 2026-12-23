@@ -83,7 +83,7 @@ class RoleGrant(SQLModel, table=True):
             name="fk_role_grant_catalog",
         ),
         # Which resource/action pairs may use own/assigned scopes and field
-        # groups is catalog data (spec 4.1); the service validates it and
+        # groups is catalog data; the service validates it and
         # returns GRANT_INVALID, so the DB must not hard-code resource names.
         CheckConstraint(
             "scope IN ('all', 'own', 'assigned')",

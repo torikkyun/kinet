@@ -1,8 +1,8 @@
 """`where` conditions that filter lists to what the caller may read.
 
-Workspace, project and audit lists use these directly (spec project 5.3). The
-own/assigned scope translation for work items belongs to M2 (plan P2), when the
-work_item tables exist.
+Workspace, project and audit lists use these directly. The own/assigned scope
+translation for work items is not here: it needs the work_item tables, which do
+not exist yet.
 """
 
 from typing import Protocol
@@ -22,6 +22,8 @@ from src.modules.workspaces.models import (
 
 
 class Actor(Protocol):
+    """A resolved caller; `access.deps.CurrentUser` satisfies it."""
+
     id: UUID
     is_godmode: bool
 
@@ -30,9 +32,9 @@ class Actor(Protocol):
 # table: a caller may already join WorkspaceMembership/ProjectMembership, and
 # without correlate_except SQLAlchemy would drop the FROM and fail to compile.
 def _workspace_grant_exists(
-    workspace, user_id: UUID, resource: str, action: str
+    workspace_id: UUID, user_id: UUID, resource: str, action: str
 ) -> ColumnElement[bool]:
-    """A grant in the workspace role of `user_id` for that `workspace`."""
+    """A grant in the workspace role of `user_id` for that workspace."""
     return exists(
         select(1)
         .select_from(WorkspaceMembership)
@@ -40,7 +42,7 @@ def _workspace_grant_exists(
         .correlate_except(WorkspaceMembership)
         .where(
             WorkspaceMembership.user_id == user_id,
-            WorkspaceMembership.workspace_id == workspace,
+            WorkspaceMembership.workspace_id == workspace_id,
             RoleGrant.resource == resource,
             RoleGrant.action == action,
             RoleGrant.scope == "all",
@@ -49,9 +51,9 @@ def _workspace_grant_exists(
 
 
 def _override_grant_exists(
-    project, user_id: UUID, resource: str, action: str
+    project_id: UUID, user_id: UUID, resource: str, action: str
 ) -> ColumnElement[bool]:
-    """A grant in the override role of `user_id` in that `project`."""
+    """A grant in the override role of `user_id` in that project."""
     return exists(
         select(1)
         .select_from(ProjectMembership)
@@ -59,7 +61,7 @@ def _override_grant_exists(
         .correlate_except(ProjectMembership)
         .where(
             ProjectMembership.user_id == user_id,
-            ProjectMembership.project_id == project,
+            ProjectMembership.project_id == project_id,
             RoleGrant.resource == resource,
             RoleGrant.action == action,
             RoleGrant.scope == "all",
@@ -67,14 +69,14 @@ def _override_grant_exists(
     )
 
 
-def _has_override(project, user_id: UUID) -> ColumnElement[bool]:
+def _has_override(project_id: UUID, user_id: UUID) -> ColumnElement[bool]:
     return exists(
         select(1)
         .select_from(ProjectMembership)
         .correlate_except(ProjectMembership)
         .where(
             ProjectMembership.user_id == user_id,
-            ProjectMembership.project_id == project,
+            ProjectMembership.project_id == project_id,
         )
     )
 
@@ -116,7 +118,7 @@ def _audit_projects(actor: Actor, workspace_id: UUID):
 
 
 def visible_workspaces(actor: Actor) -> ColumnElement[bool]:
-    """Membership, including a member with an empty role (spec M1 3.2, K5)."""
+    """Membership, including a member with an empty role."""
     if actor.is_godmode:
         return true()
     return exists(
@@ -152,7 +154,7 @@ def visible_projects(actor: Actor, workspace_id: UUID) -> ColumnElement[bool]:
 def visible_audit(
     actor: Actor, workspace_id: UUID | None = None
 ) -> ColumnElement[bool]:
-    """Audit rows the caller may read (spec project 5.3).
+    """Audit rows the caller may read.
 
     Project rows use the effective role in the project; workspace rows use the
     workspace role; instance rows (no workspace) are godmode-only.
