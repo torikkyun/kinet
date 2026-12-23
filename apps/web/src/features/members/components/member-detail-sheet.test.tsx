@@ -149,3 +149,60 @@ describe("MemberDetailSheet close button (S7)", () => {
     expect(projectRow?.textContent).not.toContain("Role workspace")
   })
 })
+
+describe("MemberDetailSheet in an archived workspace (F5-A)", () => {
+  const archivedWorkspace: components["schemas"]["WorkspaceRead"] = {
+    ...workspace,
+    archived_at: "2026-12-18T03:00:00Z",
+    can: { ...workspace.can, delete_member: true, update_member: false },
+  }
+
+  it("keeps the revoke action for a member who can be removed", () => {
+    i18n.changeLanguage("en")
+    render(
+      <MemberDetailSheet
+        workspaceSlug="acme"
+        workspace={archivedWorkspace}
+        projects={[]}
+        roles={[]}
+        rolesLoading={false}
+        rolesError={null}
+        onRetryRoles={() => {}}
+        member={{ ...member, can: { ...member.can, delete: true } }}
+        resendPending={false}
+        resendError={null}
+        resendErrorUserId={undefined}
+        onResend={() => {}}
+        onClose={() => {}}
+      />,
+      { wrapper: createWrapper },
+    )
+
+    const revoke = screen.getByRole("button", { name: i18n.t("members.revoke") })
+    expect(revoke).toHaveProperty("disabled", false)
+  })
+
+  it("does not offer a workspace role change when can.update_member is false", () => {
+    i18n.changeLanguage("en")
+    const { container } = render(
+      <MemberDetailSheet
+        workspaceSlug="acme"
+        workspace={archivedWorkspace}
+        projects={[]}
+        roles={[]}
+        rolesLoading={false}
+        rolesError={null}
+        onRetryRoles={() => {}}
+        member={{ ...member, can: { ...member.can, delete: true } }}
+        resendPending={false}
+        resendError={null}
+        resendErrorUserId={undefined}
+        onResend={() => {}}
+        onClose={() => {}}
+      />,
+      { wrapper: createWrapper },
+    )
+
+    expect(container.querySelector("#member-workspace-role")).toBeNull()
+  })
+})

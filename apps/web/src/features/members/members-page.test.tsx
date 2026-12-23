@@ -3,6 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
   members: [] as unknown[],
+  workspace: {
+    archived_at: null as string | null,
+    can: { create_member: false, delete_member: false, read_members: true, update_member: false },
+  },
   resend: {
     error: null as unknown,
     isPending: true,
@@ -13,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/hooks/use-current-workspace", () => ({
   useCurrentWorkspace: () => ({
     workspace: {
-      can: { create_member: false, read_members: true, update_member: false },
+      ...mocks.workspace,
       name: "Acme",
       slug: "acme",
     },
@@ -78,10 +82,41 @@ const members: WorkspaceMember[] = [
   },
 ]
 
+describe("MembersPage invite in an archived workspace (F5-A)", () => {
+  beforeEach(() => {
+    i18n.changeLanguage("en")
+    mocks.members = members
+    mocks.workspace = {
+      archived_at: "2026-12-18T03:00:00Z",
+      can: { create_member: false, delete_member: false, read_members: true, update_member: false },
+    }
+  })
+
+  it("hides the invite action when can.create_member is false", () => {
+    render(<MembersPage workspaceSlug="acme" />)
+
+    expect(screen.queryByRole("button", { name: i18n.t("members.invite") })).toBeNull()
+  })
+
+  it("shows the invite action when can.create_member is true", () => {
+    mocks.workspace = {
+      archived_at: null,
+      can: { create_member: true, delete_member: false, read_members: true, update_member: false },
+    }
+    render(<MembersPage workspaceSlug="acme" />)
+
+    expect(screen.getByRole("button", { name: i18n.t("members.invite") })).toBeTruthy()
+  })
+})
+
 describe("MembersPage resend pending state (L5)", () => {
   beforeEach(() => {
     i18n.changeLanguage("en")
     mocks.members = members
+    mocks.workspace = {
+      archived_at: null,
+      can: { create_member: false, delete_member: false, read_members: true, update_member: false },
+    }
     mocks.resend = {
       error: null,
       isPending: true,
