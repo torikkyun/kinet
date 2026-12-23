@@ -12,7 +12,7 @@ from src.core.schemas import ActorType
 class AuditResourceType(StrEnum):
     """resource_type values written to audit_log (docs/api-contract.md).
 
-    Add a name here when a module starts writing audit rows.
+    M2/M3 add their own names here when they start writing audit rows.
     """
 
     USER = "user"

@@ -43,7 +43,7 @@ RoleDescription = Annotated[
 
 
 class WorkspaceCan(BaseModel):
-    """Once archived, every write is false except archive (unarchive) and member removal."""
+    """spec M1 3.6: every write key is false once the workspace is archived."""
 
     read: bool = False
     update: bool = False
