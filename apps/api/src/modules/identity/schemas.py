@@ -21,7 +21,7 @@ Name = Annotated[
 ]
 Token = Annotated[str, StringConstraints(min_length=1, max_length=512)]
 # Login only needs a non-empty value: a too-short guess must still reach the
-# throttle/password check and come back as INVALID_CREDENTIALS (spec 3.1, K7).
+# throttle/password check and come back as INVALID_CREDENTIALS.
 LoginPassword = Annotated[str, StringConstraints(min_length=1, max_length=128)]
 
 
