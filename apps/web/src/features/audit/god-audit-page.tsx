@@ -12,9 +12,8 @@ import {
 } from "@/api/endpoints/audit"
 import { listProjects } from "@/api/endpoints/projects"
 import { listWorkspaces } from "@/api/endpoints/workspaces"
-import { ErrorAlert } from "@/components/error-alert"
+import { ErrorRetry } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
-import { Button } from "@/components/ui/button"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -71,12 +70,10 @@ export function GodAuditPage() {
       return <NotFound />
     }
     return (
-      <div className="flex flex-col items-start gap-3">
-        <ErrorAlert error={workspacesQuery.error} />
-        <Button variant="outline" onClick={() => void workspacesQuery.refetch()}>
-          {t("common.retry")}
-        </Button>
-      </div>
+      <ErrorRetry
+        error={workspacesQuery.error}
+        onRetry={() => void workspacesQuery.refetch()}
+      />
     )
   }
   if (!workspacesQuery.data) return <Skeleton className="h-72 w-full" />
@@ -90,12 +87,10 @@ export function GodAuditPage() {
   }
   if (workspaceSlug && projectsQuery.isError) {
     return (
-      <div className="flex flex-col items-start gap-3">
-        <ErrorAlert error={projectsQuery.error} />
-        <Button variant="outline" onClick={() => void projectsQuery.refetch()}>
-          {t("common.retry")}
-        </Button>
-      </div>
+      <ErrorRetry
+        error={projectsQuery.error}
+        onRetry={() => void projectsQuery.refetch()}
+      />
     )
   }
 

@@ -29,7 +29,7 @@ import {
   type AuditLogFilters,
 } from "@/api/endpoints/audit"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { ErrorAlert } from "@/components/error-alert"
+import { ErrorAlert, ErrorRetry } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
 import { PageHeader } from "@/components/page-header"
 import { Badge } from "@/components/ui/badge"
@@ -765,11 +765,15 @@ export function AuditLogView({
   }
   if (search.project) {
     const selectedProject = projects.find((project) => project.key === search.project)
+    let projectText = search.project
+    if (selectedProject) {
+      projectText = selectedProject.archived
+        ? `${selectedProject.key} · ${t("audit.archivedProject")}`
+        : selectedProject.key
+    }
     activeFilterChips.push({
       key: "project",
-      label: `${t("audit.project")}: ${selectedProject
-        ? `${selectedProject.key}${selectedProject.archived ? ` · ${t("audit.archivedProject")}` : ""}`
-        : search.project}`,
+      label: `${t("audit.project")}: ${projectText}`,
       clear: { project: undefined },
     })
   }
@@ -1056,10 +1060,7 @@ export function AuditLogView({
             })}
           </ul>
           {logs.isFetchNextPageError && (
-            <div className="flex flex-col items-start gap-3">
-              <ErrorAlert error={logError} />
-              <Button variant="outline" onClick={onNext}>{t("common.retry")}</Button>
-            </div>
+            <ErrorRetry error={logError} onRetry={onNext} />
           )}
           {logs.hasNextPage && (
             <div className="flex justify-center">
@@ -1189,10 +1190,7 @@ export function AuditPage() {
   if (projectsQuery.isLoading) return <Skeleton className="h-72 w-full" />
   if (projectsQuery.isError) {
     return (
-      <div className="flex flex-col items-start gap-3">
-        <ErrorAlert error={projectsQuery.error} />
-        <Button variant="outline" onClick={() => void projectsQuery.refetch()}>{t("common.retry")}</Button>
-      </div>
+      <ErrorRetry error={projectsQuery.error} onRetry={() => void projectsQuery.refetch()} />
     )
   }
   if (!projectsQuery.data) return <Skeleton className="h-72 w-full" />

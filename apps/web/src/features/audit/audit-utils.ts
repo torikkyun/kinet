@@ -30,7 +30,7 @@ export type AuditSearch = {
   request_id?: string
 }
 
-export type AuditScope = "instance" | `workspace:${string}`
+type AuditScope = "instance" | `workspace:${string}`
 
 const ACTOR_TYPES: readonly AuditActorType[] = ["user", "system", "agent"]
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -45,14 +45,14 @@ function isActorType(value: unknown): value is AuditActorType {
   return typeof value === "string" && ACTOR_TYPES.some((type) => type === value)
 }
 
-export function isLocalDate(value: unknown): value is string {
+function isLocalDate(value: unknown): value is string {
   if (typeof value !== "string" || !DATE_PATTERN.test(value)) return false
   const [year, month, day] = value.split("-").map(Number)
   const date = new Date(year, month - 1, day)
   return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
 }
 
-export type AuditDatePreset = "today" | "last7Days" | "last30Days"
+type AuditDatePreset = "today" | "last7Days" | "last30Days"
 
 export function auditDatePresetRange(
   preset: AuditDatePreset,
@@ -168,7 +168,7 @@ export function auditFiltersFromSearch(search: AuditSearch): AuditLogFilters {
   }
 }
 
-export type AuditRequestGroup = {
+type AuditRequestGroup = {
   key: string
   records: AuditLog[]
   requestCount: number
@@ -201,7 +201,7 @@ export function mergeAuditPages(pages: AuditLogList[]): {
   return { items: pages.flatMap((page) => page.items), names }
 }
 
-export type AuditDiffChange = { before: unknown; after: unknown }
+type AuditDiffChange = { before: unknown; after: unknown }
 
 function isAuditObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
