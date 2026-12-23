@@ -20,6 +20,7 @@ from src.modules.workspaces.models import (
     Workspace,
     WorkspaceMembership,
 )
+from tests.invitations import backdate_invitation
 from tests.mailpit import MAILPIT_HOST
 
 PASSWORD = "correct horse battery"
@@ -203,7 +204,7 @@ def test_invalid_activation_reasons_have_identical_error_body(client):
 def test_invalidated_invitation_links_have_identical_error_body(client, change):
     admin_id = _create_admin(client)
     token = generate_token()
-    user_id, _ = _add_invitation(
+    user_id, workspace_id = _add_invitation(
         admin_id,
         email=f"{change}@example.com",
         slug="activation",
@@ -237,6 +238,7 @@ def test_invalidated_invitation_links_have_identical_error_body(client, change):
                 )
             )
             session.commit()
+        backdate_invitation(user_id, workspace_id, seconds=61)
         response = client.post(
             f"/api/v1/workspaces/activation/members/{user_id}/resend-invite"
         )

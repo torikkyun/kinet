@@ -908,6 +908,7 @@
     "VALIDATION_FAILED": "The submitted data is invalid. Check the fields.",
     "GRANT_INVALID": "The grant is not valid for the permission catalog.",
     "TEMPLATE_VARIABLE_UNKNOWN": "The email template uses an unsupported variable.",
+    "RESEND_TOO_SOON": "The invitation was just sent. Wait a minute, then resend it.",
     "LOGIN_THROTTLED": "Too many failed attempts. Wait about 15 minutes and try again.",
     "NOT_IMPLEMENTED": "This feature is not available in this build.",
     "SMTP_SEND_FAILED": "The email could not be sent. Check the SMTP settings and try again.",

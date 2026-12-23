@@ -908,6 +908,7 @@
     "VALIDATION_FAILED": "Dữ liệu nhập không hợp lệ. Kiểm tra lại các trường.",
     "GRANT_INVALID": "Grant không hợp lệ với catalog quyền.",
     "TEMPLATE_VARIABLE_UNKNOWN": "Mẫu email dùng biến không được hỗ trợ.",
+    "RESEND_TOO_SOON": "Lời mời vừa được gửi. Chờ một phút rồi gửi lại.",
     "LOGIN_THROTTLED": "Bạn đã nhập sai quá nhiều lần. Chờ khoảng 15 phút rồi thử lại.",
     "NOT_IMPLEMENTED": "Chức năng này chưa có trong bản này.",
     "SMTP_SEND_FAILED": "Không gửi được email. Kiểm tra cấu hình SMTP rồi thử lại.",

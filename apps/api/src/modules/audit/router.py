@@ -28,10 +28,7 @@ def _csv_response(body: AsyncIterator[bytes], filename: str) -> StreamingRespons
     return StreamingResponse(
         body,
         media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
-            "Cache-Control": "no-store",
-        },
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 

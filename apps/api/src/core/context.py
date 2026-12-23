@@ -127,15 +127,15 @@ class RequestContextMiddleware:
 
         async def send_with_request_id(message: Message) -> None:
             if message["type"] == "http.response.start":
-                message = {
-                    **message,
-                    "headers": [
-                        (name, value)
-                        for name, value in message.get("headers", [])
-                        if name.lower() != header_name
-                    ]
-                    + [(header_name, header_value)],
-                }
+                headers = [
+                    (name, value)
+                    for name, value in message.get("headers", [])
+                    if name.lower() != header_name
+                ] + [(header_name, header_value)]
+                # Responses carry session data; a route may still set its own policy.
+                if not any(name.lower() == b"cache-control" for name, _ in headers):
+                    headers.append((b"cache-control", b"no-store"))
+                message = {**message, "headers": headers}
             await send(message)
 
         token = set_request_context(context)

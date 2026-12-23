@@ -24,6 +24,8 @@ MAX_ATTEMPTS = 10
 _BACKOFF_BASE_MINUTES = 1
 _BACKOFF_MAX_MINUTES = 60
 _RESET_JOB_TTL = timedelta(hours=1)
+# Only `done` jobs are removed; failed ones stay for the failed-email page.
+OUTBOX_DONE_RETENTION = timedelta(days=7)
 
 
 def _backoff(attempts: int) -> timedelta:
@@ -121,6 +123,12 @@ def cleanup_expired_rows(session: Session, *, now: datetime | None = None) -> No
         )
     )
     session.execute(delete(UserSession).where(UserSession.expires_at <= moment))
+    session.execute(
+        delete(Outbox).where(
+            Outbox.status == "done",
+            Outbox.created_at < moment - OUTBOX_DONE_RETENTION,
+        )
+    )
 
 
 def _run_cleanup() -> None:

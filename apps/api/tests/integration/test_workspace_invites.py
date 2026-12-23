@@ -36,6 +36,7 @@ from src.modules.workspaces.models import (
     WorkspaceMembership,
 )
 from src.worker import process_once
+from tests.invitations import backdate_invitation
 from tests.mailpit import MAILPIT_HOST
 
 
@@ -69,6 +70,74 @@ def _setup(client, *, smtp=True):
         workspace_id = workspace.id
     client.cookies.set("kinet_session", token)
     return token, workspace_id
+
+
+def test_resend_is_refused_within_a_minute_of_the_last_send(client, monkeypatch):
+    _, workspace_id = _setup(client)
+    sent = []
+    monkeypatch.setattr(
+        invite_email,
+        "send_email",
+        lambda *args, **kwargs: sent.append(args),
+    )
+    created = client.post(
+        "/api/v1/workspaces/example/members",
+        json={"email": "wait@example.com", "locale": "en"},
+    )
+    assert created.status_code == 201, created.text
+    user_id = UUID(created.json()["user_id"])
+    with SessionLocal() as session:
+        assert process_once(session) == 1
+    assert len(sent) == 1
+    token = sent[0][4]["activation_url"].split("#token=", 1)[1]
+    url = f"/api/v1/workspaces/example/members/{user_id}/resend-invite"
+
+    with SessionLocal() as session:
+        before = session.get(Invitation, (user_id, workspace_id))
+        old_id, old_hash = before.id, before.token_hash
+        jobs = len(session.scalars(select(Outbox)).all())
+        audits = len(
+            session.scalars(
+                select(AuditLog).where(AuditLog.action == "invite_resend")
+            ).all()
+        )
+    early = client.post(url)
+    assert early.status_code == 429, early.text
+    assert early.json()["error"]["code"] == "RESEND_TOO_SOON"
+    with SessionLocal() as session:
+        after = session.get(Invitation, (user_id, workspace_id))
+        assert after.id == old_id
+        # The link already sent still works: its hash is still the stored one.
+        assert after.token_hash == old_hash == hash_token(token)
+        assert len(session.scalars(select(Outbox)).all()) == jobs
+        assert (
+            len(
+                session.scalars(
+                    select(AuditLog).where(AuditLog.action == "invite_resend")
+                ).all()
+            )
+            == audits
+        )
+
+    backdate_invitation(user_id, workspace_id, seconds=61)
+    assert client.post(url).status_code == 202
+
+    backdate_invitation(user_id, workspace_id, seconds=61)
+    barrier = threading.Barrier(2)
+
+    def resend():
+        with TestClient(
+            app,
+            base_url="https://testserver",
+            headers={"Origin": "http://localhost:3101"},
+        ) as other:
+            other.cookies.set("kinet_session", client.cookies["kinet_session"])
+            barrier.wait(timeout=10)
+            return other.post(url).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        statuses = list(pool.map(lambda _: resend(), range(2)))
+    assert sorted(statuses) == [202, 429]
 
 
 def test_invite_resend_and_worker_states(client, monkeypatch):
@@ -130,6 +199,7 @@ def test_invite_resend_and_worker_states(client, monkeypatch):
         ]
         == "sent"
     )
+    backdate_invitation(user_id, workspace_id, seconds=61)
     resend = client.post(f"/api/v1/workspaces/example/members/{user_id}/resend-invite")
     assert resend.status_code == 202
     assert resend.json()["invite"]["status"] == "sending"
