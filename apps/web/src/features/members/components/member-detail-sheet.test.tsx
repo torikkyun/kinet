@@ -1,7 +1,9 @@
 import type { PropsWithChildren, ReactNode } from "react"
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { afterEach, describe, expect, it, vi } from "vitest"
+
+const removeMutate = vi.hoisted(() => vi.fn())
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
@@ -17,7 +19,7 @@ vi.mock("../hooks/use-members", () => ({
     error: null,
     isError: false,
     isPending: false,
-    mutateAsync: vi.fn(),
+    mutateAsync: removeMutate,
     reset: vi.fn(),
   }),
   useUpdateMember: () => ({
@@ -180,6 +182,40 @@ describe("MemberDetailSheet in an archived workspace (F5-A)", () => {
 
     const revoke = screen.getByRole("button", { name: i18n.t("members.revoke") })
     expect(revoke).toHaveProperty("disabled", false)
+  })
+
+  it("calls onRevoked before onClose once the revoke succeeds", async () => {
+    i18n.changeLanguage("en")
+    const calls: string[] = []
+    removeMutate.mockImplementation(async () => {
+      calls.push("removed")
+    })
+    render(
+      <MemberDetailSheet
+        workspaceSlug="acme"
+        workspace={archivedWorkspace}
+        projects={[]}
+        roles={[]}
+        rolesLoading={false}
+        rolesError={null}
+        onRetryRoles={() => {}}
+        member={{ ...member, can: { ...member.can, delete: true } }}
+        resendPending={false}
+        resendError={null}
+        resendErrorUserId={undefined}
+        onResend={() => {}}
+        onClose={() => calls.push("closed")}
+        onRevoked={() => calls.push("revoked")}
+      />,
+      { wrapper: createWrapper },
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("members.revoke") }))
+    const dialog = await screen.findByRole("alertdialog")
+    fireEvent.click(within(dialog).getByRole("button", { name: i18n.t("members.revoke") }))
+
+    await vi.waitFor(() => expect(calls).toEqual(["removed", "revoked", "closed"]))
+    removeMutate.mockReset()
   })
 
   it("does not offer a workspace role change when can.update_member is false", () => {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { ChevronRightIcon, EyeOffIcon, SearchIcon, SearchXIcon, UserPlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -273,6 +273,9 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
   const [search, setSearch] = useState("")
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [inviting, setInviting] = useState(false)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const focusAfterRevoke = useRef(false)
 
   const projects = projectsQuery.data?.items ?? []
   const memberList = members.data?.items ?? []
@@ -291,6 +294,14 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
     )
   }, [memberList, search])
   const selectedMember = memberList.find((member) => member.user_id === selectedId)
+
+  // Revoking removes the row and closes the sheet, which would otherwise leave focus on body.
+  useEffect(() => {
+    if (selectedMember || !focusAfterRevoke.current) return
+    focusAfterRevoke.current = false
+    const target = searchRef.current ?? titleRef.current
+    target?.focus()
+  }, [selectedMember])
 
   async function resendInvite(userId: string) {
     resend.reset()
@@ -329,7 +340,11 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
   }
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={t("members.title")} description={t("members.description")}>
+      <PageHeader
+        title={t("members.title")}
+        description={t("members.description")}
+        titleRef={titleRef}
+      >
         {workspace.can.create_member && (
           <Button onClick={() => setInviting(true)}>
             <UserPlusIcon data-icon="inline-start" />
@@ -341,6 +356,7 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
         <div className="relative w-full sm:w-72">
           <SearchIcon className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            ref={searchRef}
             className="pl-9"
             aria-label={t("members.search")}
             placeholder={t("members.search")}
@@ -486,6 +502,9 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
           resendError={resend.error}
           resendErrorUserId={resend.variables}
           onResend={(userId) => void resendInvite(userId)}
+          onRevoked={() => {
+            focusAfterRevoke.current = true
+          }}
           onClose={() => {
             setSelectedId(null)
           }}

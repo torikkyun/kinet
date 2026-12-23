@@ -68,6 +68,7 @@ export function MemberDetailSheet({
   resendErrorUserId,
   onResend,
   onClose,
+  onRevoked,
 }: {
   workspaceSlug: string
   workspace: components["schemas"]["WorkspaceRead"]
@@ -82,6 +83,7 @@ export function MemberDetailSheet({
   resendErrorUserId: string | undefined
   onResend: (userId: string) => void
   onClose: () => void
+  onRevoked?: () => void
 }) {
   const { t } = useTranslation()
   const me = useMe()
@@ -173,6 +175,7 @@ export function MemberDetailSheet({
         t("members.toast.memberRevoked", { name: member.name || member.email }),
       )
       setConfirmRevoke(false)
+      onRevoked?.()
       onClose()
       if (isSelf) await moveAfterSelfChange()
     } catch {

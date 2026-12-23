@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
@@ -48,7 +48,17 @@ vi.mock("@/features/members/hooks/use-members", () => ({
 }))
 
 vi.mock("@/features/members/components/member-detail-sheet", () => ({
-  MemberDetailSheet: () => null,
+  MemberDetailSheet: ({ onClose, onRevoked }: { onClose: () => void; onRevoked: () => void }) => (
+    <button
+      type="button"
+      onClick={() => {
+        onRevoked()
+        onClose()
+      }}
+    >
+      Finish revoke
+    </button>
+  ),
 }))
 
 vi.mock("@/features/members/components/member-invite-dialog", () => ({
@@ -106,6 +116,28 @@ describe("MembersPage invite in an archived workspace (F5-A)", () => {
     render(<MembersPage workspaceSlug="acme" />)
 
     expect(screen.getByRole("button", { name: i18n.t("members.invite") })).toBeTruthy()
+  })
+})
+
+describe("MembersPage focus after revoke (S8)", () => {
+  beforeEach(() => {
+    i18n.changeLanguage("en")
+    mocks.members = members
+    mocks.workspace = {
+      archived_at: null,
+      can: { create_member: false, delete_member: false, read_members: true, update_member: false },
+    }
+  })
+
+  it("moves focus to the member search field when a revoke closes the detail", async () => {
+    render(<MembersPage workspaceSlug="acme" />)
+
+    fireEvent.click(screen.getAllByText("Member A")[0])
+    fireEvent.click(await screen.findByRole("button", { name: "Finish revoke" }))
+
+    expect(document.activeElement).toBe(
+      screen.getByRole("textbox", { name: i18n.t("members.search") }),
+    )
   })
 })
 
