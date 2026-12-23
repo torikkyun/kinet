@@ -218,6 +218,7 @@ export function ProjectSettingsPage({
                 <Textarea
                   id="project-settings-description"
                   name="description"
+                  maxLength={10000}
                   value={values.description}
                   aria-invalid={fieldErrors.has("description") || undefined}
                   aria-describedby={fieldErrors.has("description") ? "project-settings-description-error" : undefined}
