@@ -28,7 +28,7 @@ apps/api/
 
 | Thành phần | Nơi | Trách nhiệm |
 | --- | --- | --- |
-| RequestContext | `core/context.py` | request_id, actor, ip, user_agent, locale qua `contextvars`; header `X-Request-Id` |
+| RequestContext | `core/context.py` | request_id, actor, ip, user_agent, locale qua `contextvars`; header `X-Request-Id` do server sinh, giá trị client gửi bị bỏ qua; user_agent cắt 512 ký tự |
 | Unit of work | `core/db.py` `get_session` | Một transaction mỗi request, commit ở cuối |
 | Lỗi chuẩn | `core/errors.py` | `AppError(code, status, params)`, enum `ErrorCode`, handler đổi 422 sang dạng chuẩn |
 | Thời gian | `core/time.py` | "Hôm nay", tuần bắt đầu thứ Hai theo timezone instance |

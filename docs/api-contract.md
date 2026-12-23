@@ -14,7 +14,8 @@ File này giữ quy ước, mã lỗi và luật nghiệp vụ mà OpenAPI khôn
 - Mọi list phân trang cursor: `?cursor=&limit=` (mặc định 50, tối đa 200) →
   `{"items": [...], "next_cursor": "..." | null}`. Cursor là chuỗi đục, FE trả nguyên giá trị.
 - Mọi response, trừ preflight CORS, có header `X-Request-Id` và đúng một header
-  `Cache-Control: no-store` (trừ khi route tự đặt giá trị khác).
+  `Cache-Control: no-store` (trừ khi route tự đặt giá trị khác). Request id do server sinh cho mỗi
+  request; header `X-Request-Id` client gửi lên bị bỏ qua. Client đọc id từ response.
 - Tài nguyên trả kèm `can`: các boolean server tính, FE chỉ đọc, không suy quyền.
 
 ## Auth
@@ -229,7 +230,7 @@ Bộ lọc dùng chung cho `GET .../audit-logs` và `.csv`:
 - UTF-8 có BOM ở đầu file (Excel đọc đúng tiếng Việt), chỉ một BOM. Không có dòng nào thì file vẫn
   có dòng tiêu đề.
 - Ô bắt đầu bằng `=`, `+`, `-`, `@`, tab, CR hoặc LF được thêm `'` phía trước để Excel không chạy
-  công thức (tên, user agent, request id do người dùng kiểm soát nên áp dụng cho mọi ô).
+  công thức (tên và user agent do người dùng kiểm soát nên áp dụng cho mọi ô).
 - File đọc theo lô 500 dòng (keyset `occurred_at desc, id desc`), mỗi lô một kết nối ngắn: client tải
   chậm không giữ kết nối. Mỗi lô kiểm lại người gọi: user bị vô hiệu hóa/xóa hoặc `is_godmode` thay
   đổi giữa chừng thì lô sau raise và kết nối bị đứt; đăng xuất không cắt lần tải đang chạy (token

@@ -122,18 +122,41 @@ def test_successful_request_commits_one_audit_row():
     _add_route(path, handler)
     try:
         with TestClient(app, headers=_ORIGIN) as client:
-            response = client.post(path, headers={"X-Request-Id": "audit-ok-1"})
+            response = client.post(path)
         assert response.status_code == 200
-        assert response.headers["X-Request-Id"] == "audit-ok-1"
+        request_id = response.headers["X-Request-Id"]
 
         with SessionLocal() as session:
             rows = session.scalars(select(AuditLog)).all()
         assert len(rows) == 1
         row = rows[0]
-        assert row.request_id == "audit-ok-1"
+        assert row.request_id == request_id
         assert row.actor_type == "system"
         assert row.ip is not None
         assert "password" not in row.changes
         assert row.changes["name"] == {"before": None, "after": "kept"}
+    finally:
+        _drop_route(path)
+
+
+def test_user_agent_is_capped_and_empty_is_stored_as_none():
+    path = "/_test/audit-user-agent"
+
+    def handler(session: SessionDep):
+        record(session, "test_resource", "r1", "create", None, {"name": "x"})
+        return {"ok": True}
+
+    _add_route(path, handler)
+    try:
+        with TestClient(app, headers=_ORIGIN) as client:
+            client.post(path, headers={"User-Agent": "a" * 2000})
+            client.post(path, headers={"User-Agent": ""})
+
+        with SessionLocal() as session:
+            rows = session.scalars(
+                select(AuditLog).order_by(AuditLog.occurred_at)
+            ).all()
+        assert [len(row.user_agent or "") for row in rows] == [512, 0]
+        assert rows[1].user_agent is None
     finally:
         _drop_route(path)
