@@ -18,6 +18,11 @@ THROTTLE_LOCK = timedelta(minutes=15)
 # requests still answer 204 (P3).
 RESET_REQUEST_COOLDOWN = timedelta(minutes=5)
 
+# Forgot-password requests allowed per IP in THROTTLE_WINDOW. The counter is a
+# login_throttle row under this key; it has no "@", so no real email can match.
+FORGOT_PASSWORD_MAX_REQUESTS = 30
+FORGOT_PASSWORD_THROTTLE_KEY = "forgot-password"
+
 # IP is a NOT NULL part of the throttle key. Requests with no peer address
 # (tests, internal calls) share one bucket instead of failing (plan 4.3).
 UNKNOWN_IP = "unknown"

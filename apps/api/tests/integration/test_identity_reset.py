@@ -12,7 +12,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-from sqlalchemy import event, select
+from sqlalchemy import event, func, select, update
 
 from src.core.config import settings
 from src.core.db import SessionLocal, engine
@@ -21,7 +21,14 @@ from src.core.time import utcnow
 from src.main import app
 from src.modules.audit.models import AuditLog
 from src.modules.identity import email as identity_email
-from src.modules.identity.models import AppUser, PasswordResetToken, UserSession
+from src.modules.identity import service as identity_service
+from src.modules.identity.models import (
+    AppUser,
+    LoginThrottle,
+    PasswordResetToken,
+    UserSession,
+)
+from src.modules.identity.rules import FORGOT_PASSWORD_THROTTLE_KEY, UNKNOWN_IP
 from src.modules.instance import email as smtp_email
 from src.modules.instance.models import SmtpSettings
 from src.modules.outbox import service as outbox
@@ -655,3 +662,107 @@ def test_concurrent_forgot_requests_queue_jobs_but_worker_sends_once(
     assert len(_rows(PasswordResetToken)) == 1
     assert len(sent) == 1
     assert all(job.status == "done" for job in _rows(Outbox))
+
+
+_FORGOT_URL = "/api/v1/auth/forgot-password"
+
+
+def _reset_job_count() -> int:
+    with SessionLocal() as session:
+        return session.scalar(
+            select(func.count())
+            .select_from(Outbox)
+            .where(Outbox.kind == "password_reset")
+        )
+
+
+def _forgot(client, email: str = "anyone@example.com"):
+    return client.post(_FORGOT_URL, json={"email": email})
+
+
+def _exhaust_forgot_budget(client) -> None:
+    for _ in range(30):
+        assert _forgot(client).status_code == 204
+
+
+def test_the_31st_forgot_password_request_from_one_ip_is_throttled(client):
+    _exhaust_forgot_budget(client)
+    queued = _reset_job_count()
+
+    response = _forgot(client)
+
+    assert response.status_code == 429
+    assert response.json()["error"]["code"] == "TOO_MANY_REQUESTS"
+    assert _reset_job_count() == queued
+
+
+def test_throttled_forgot_password_answers_the_same_for_known_and_unknown_emails(
+    client,
+):
+    _create_user("known-reset@example.com")
+    _exhaust_forgot_budget(client)
+
+    for email in ("known-reset@example.com", "unknown-reset@example.com"):
+        response = _forgot(client, email)
+        assert response.status_code == 429
+        assert response.json()["error"]["code"] == "TOO_MANY_REQUESTS"
+
+
+def test_forgot_password_budget_returns_after_the_window(client):
+    _exhaust_forgot_budget(client)
+    with SessionLocal() as session:
+        session.execute(
+            update(LoginThrottle)
+            .where(LoginThrottle.email == FORGOT_PASSWORD_THROTTLE_KEY)
+            .values(window_started_at=utcnow() - timedelta(minutes=16))
+        )
+        session.commit()
+
+    assert _forgot(client).status_code == 204
+
+
+def test_a_throttled_forgot_password_does_not_block_login(client):
+    _create_user("login-after-reset@example.com")
+    _exhaust_forgot_budget(client)
+    assert _forgot(client).status_code == 429
+
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"email": "login-after-reset@example.com", "password": PASSWORD},
+    )
+
+    assert response.status_code == 200
+
+
+def test_another_ip_has_its_own_forgot_password_budget(client, monkeypatch):
+    _exhaust_forgot_budget(client)
+    monkeypatch.setattr(identity_service, "_request_ip", lambda: "203.0.113.9")
+
+    assert _forgot(client).status_code == 204
+
+
+def test_requests_without_a_peer_address_are_not_throttled(client, monkeypatch):
+    monkeypatch.setattr(identity_service, "_request_ip", lambda: UNKNOWN_IP)
+
+    for _ in range(31):
+        assert _forgot(client).status_code == 204
+
+
+def test_forgot_password_counter_stays_out_of_the_login_ip_total(client):
+    _forgot(client)
+    with SessionLocal() as session:
+        session.execute(
+            update(LoginThrottle)
+            .where(LoginThrottle.email == FORGOT_PASSWORD_THROTTLE_KEY)
+            .values(failed_count=100)
+        )
+        session.commit()
+    _create_user("ip-total@example.com")
+
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"email": "ip-total@example.com", "password": "wrong password"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "INVALID_CREDENTIALS"

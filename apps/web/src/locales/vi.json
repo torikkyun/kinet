@@ -910,6 +910,7 @@
     "TEMPLATE_VARIABLE_UNKNOWN": "Mẫu email dùng biến không được hỗ trợ.",
     "RESEND_TOO_SOON": "Lời mời vừa được gửi. Chờ một phút rồi gửi lại.",
     "LOGIN_THROTTLED": "Bạn đã nhập sai quá nhiều lần. Chờ khoảng 15 phút rồi thử lại.",
+    "TOO_MANY_REQUESTS": "Bạn thao tác quá nhiều lần. Chờ khoảng 15 phút rồi thử lại.",
     "NOT_IMPLEMENTED": "Chức năng này chưa có trong bản này.",
     "SMTP_SEND_FAILED": "Không gửi được email. Kiểm tra cấu hình SMTP rồi thử lại.",
     "INTERNAL_ERROR": "Máy chủ gặp lỗi. Vui lòng thử lại.",

@@ -309,3 +309,63 @@ def test_worker_cleanup_deletes_only_old_done_outbox_jobs():
     with SessionLocal() as session:
         remaining = set(session.scalars(select(Outbox.id)).all())
     assert remaining == {ids["new_done"], ids["old_pending"], ids["old_failed"]}
+
+
+def test_an_invite_queued_after_fifteen_reset_jobs_is_handled_in_the_first_batch(
+    monkeypatch,
+):
+    seen: list[str] = []
+    monkeypatch.setattr(
+        worker,
+        "handlers",
+        lambda: {
+            "password_reset": lambda session, payload: seen.append("reset"),
+            "invite": lambda session, payload: seen.append("invite"),
+        },
+    )
+    with SessionLocal() as session:
+        for index in range(15):
+            enqueue(session, "password_reset", {"email": f"reset{index}@example.com"})
+        enqueue(session, "invite", {"email": "invitee@example.com"})
+        session.commit()
+
+    with SessionLocal() as session:
+        assert process_once(session) == worker.BATCH_SIZE
+
+    assert "invite" in seen
+
+
+def _drive_run_forever(monkeypatch, outcomes: list) -> list[float]:
+    sleeps: list[float] = []
+    queue = list(outcomes)
+
+    def fake_process_once(session, **_):
+        outcome = queue.pop(0)
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(worker, "process_once", fake_process_once)
+    monkeypatch.setattr(worker, "_run_cleanup", lambda: None)
+    monkeypatch.setattr(worker.time, "sleep", sleeps.append)
+    worker.run_forever(interval=7)
+    assert queue == []
+    return sleeps
+
+
+def test_run_forever_runs_a_full_batch_again_without_waiting(monkeypatch):
+    sleeps = _drive_run_forever(
+        monkeypatch,
+        [worker.BATCH_SIZE, worker.BATCH_SIZE, 3, KeyboardInterrupt()],
+    )
+
+    assert sleeps == [7]
+
+
+def test_run_forever_waits_after_a_failed_batch(monkeypatch):
+    sleeps = _drive_run_forever(
+        monkeypatch,
+        [worker.BATCH_SIZE, RuntimeError("boom"), KeyboardInterrupt()],
+    )
+
+    assert sleeps == [7]

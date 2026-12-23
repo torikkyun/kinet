@@ -910,6 +910,7 @@
     "TEMPLATE_VARIABLE_UNKNOWN": "The email template uses an unsupported variable.",
     "RESEND_TOO_SOON": "The invitation was just sent. Wait a minute, then resend it.",
     "LOGIN_THROTTLED": "Too many failed attempts. Wait about 15 minutes and try again.",
+    "TOO_MANY_REQUESTS": "Too many requests. Wait about 15 minutes and try again.",
     "NOT_IMPLEMENTED": "This feature is not available in this build.",
     "SMTP_SEND_FAILED": "The email could not be sent. Check the SMTP settings and try again.",
     "INTERNAL_ERROR": "The server ran into an error. Please try again.",

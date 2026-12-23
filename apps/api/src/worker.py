@@ -54,7 +54,8 @@ def process_once(
         job = session.scalars(
             select(Outbox)
             .where(Outbox.status == "pending", Outbox.next_attempt_at <= moment)
-            .order_by(Outbox.next_attempt_at)
+            # Reset mail goes last so forgot-password floods cannot delay invites.
+            .order_by(Outbox.kind == "password_reset", Outbox.next_attempt_at)
             .limit(1)
             .with_for_update(skip_locked=True)
         ).first()
@@ -150,6 +151,8 @@ def run_forever(interval: float = POLL_INTERVAL_SECONDS) -> None:
     next_cleanup = time.monotonic() + CLEANUP_INTERVAL_SECONDS
     try:
         while True:
+            # A full batch may leave more due work, so it does not wait for the interval.
+            processed = 0
             with SessionLocal() as session:
                 try:
                     processed = process_once(session)
@@ -165,7 +168,8 @@ def run_forever(interval: float = POLL_INTERVAL_SECONDS) -> None:
                 if time.monotonic() >= next_cleanup:
                     _run_cleanup()
                     next_cleanup = time.monotonic() + CLEANUP_INTERVAL_SECONDS
-            time.sleep(interval)
+            if processed < BATCH_SIZE:
+                time.sleep(interval)
     except KeyboardInterrupt:
         logger.info("outbox worker stopped")
 

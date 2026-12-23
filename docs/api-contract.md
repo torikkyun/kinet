@@ -31,10 +31,12 @@ File này giữ quy ước, mã lỗi và luật nghiệp vụ mà OpenAPI khôn
   nhận lỗi để các request đồng thời không vượt ngưỡng.
 - `POST /me/password` đếm password hiện tại sai trên cùng bộ đếm theo email và IP của login: sai đủ 5 lần
   thì `429 LOGIN_THROTTLED` kể cả khi password đúng; đổi thành công thì đặt lại bộ đếm.
-- `POST /auth/forgot-password` luôn trả `204` và chỉ xếp một job `password_reset` với email chuẩn
-  hóa; request không tra user. Worker gửi tối đa một email mỗi user trong 5 phút, chỉ user `active`
-  mới nhận, và bỏ job quá một giờ tuổi.
-
+- `POST /auth/forgot-password` xếp một job `password_reset` với email chuẩn hóa và trả `204`; request
+  không tra user, nên câu trả lời không cho biết email có tồn tại hay không. Mỗi IP được tối đa 30
+  request trong 15 phút, vượt thì `429 TOO_MANY_REQUESTS` và không xếp job. IP `unknown` không bị
+  giới hạn. Bộ đếm này không tính vào giới hạn đăng nhập theo IP. Worker gửi tối đa một email mỗi
+  user trong 5 phút, chỉ user `active` mới nhận, và bỏ job quá một giờ tuổi. Worker xử lý job
+  `password_reset` sau mọi loại job khác.
 ## `can`
 
 Mọi giá trị là boolean. Workspace hoặc project đã archive thì các khóa ghi là `false`, trừ khóa của
@@ -113,6 +115,7 @@ Ví dụ workspace: `{"read": true, "update": false, "archive": false, "create_p
 | 422 | `TEMPLATE_VARIABLE_UNKNOWN` | Template dùng biến không có trong danh sách cho phép |
 | 429 | `LOGIN_THROTTLED` | Vượt ngưỡng đăng nhập sai, hoặc đổi password sai quá ngưỡng (dùng chung bộ đếm với login) |
 | 429 | `RESEND_TOO_SOON` | Gửi lại lời mời khi lần gửi trước chưa tới 60 giây |
+| 429 | `TOO_MANY_REQUESTS` | Vượt 30 request `forgot-password` mỗi IP trong 15 phút |
 | 501 | `NOT_IMPLEMENTED` | Route stub của contract chưa có service |
 | 502 | `SMTP_SEND_FAILED` | SMTP provider báo lỗi khi gửi thử |
 | 500 | `INTERNAL_ERROR` | Lỗi không lường trước |
@@ -265,7 +268,7 @@ tên role sau khi role bị xóa.
 | GET | `/api/v1/setup` | Public | Instance đã đóng thiết lập chưa |
 | POST | `/api/v1/setup` | Public | Tạo godmode đầu tiên; `201`, đóng thiết lập |
 | POST | `/api/v1/auth/login` | Public | `200` + cookie session |
-| POST | `/api/v1/auth/forgot-password` | Public | Luôn `204` |
+| POST | `/api/v1/auth/forgot-password` | Public | `204`; `429 TOO_MANY_REQUESTS` khi vượt 30 request mỗi IP trong 15 phút |
 | POST | `/api/v1/auth/reset-password` | Public | `204` |
 | POST | `/api/v1/auth/activate` | Public | `200` + cookie session |
 | POST | `/api/v1/auth/logout` | Authenticated | `204` |

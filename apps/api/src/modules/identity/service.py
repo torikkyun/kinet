@@ -28,6 +28,8 @@ from src.modules.identity.models import (
     UserSession,
 )
 from src.modules.identity.rules import (
+    FORGOT_PASSWORD_MAX_REQUESTS,
+    FORGOT_PASSWORD_THROTTLE_KEY,
     SESSION_TTL,
     THROTTLE_LOCK,
     THROTTLE_MAX_FAILURES,
@@ -217,6 +219,7 @@ def _open_throttle(session: Session, email: str, now: datetime) -> LoginThrottle
         ip_failures = session.scalar(
             select(func.coalesce(func.sum(LoginThrottle.failed_count), 0)).where(
                 LoginThrottle.ip == ip,
+                LoginThrottle.email != FORGOT_PASSWORD_THROTTLE_KEY,
                 LoginThrottle.window_started_at > now - THROTTLE_WINDOW,
             )
         )
@@ -279,6 +282,17 @@ def login(session: Session, payload: LoginRequest) -> LoginResult:
 
 def request_password_reset(session: Session, payload: ForgotPasswordRequest) -> None:
     """Queue the same normalized-email job regardless of account existence."""
+    # Checked before the job is queued and without reading the user, so the
+    # answer cannot reveal whether the email exists.
+    ip = _request_ip()
+    if ip != UNKNOWN_IP:
+        now = utcnow()
+        counter = _lock_throttle(session, FORGOT_PASSWORD_THROTTLE_KEY, now)
+        if now - counter.window_started_at >= THROTTLE_WINDOW:
+            _reset_throttle(counter, now)
+        if counter.failed_count >= FORGOT_PASSWORD_MAX_REQUESTS:
+            raise AppError(ErrorCode.TOO_MANY_REQUESTS)
+        counter.failed_count += 1
     email = normalize_email(payload.email)
     outbox.enqueue(session, "password_reset", {"email": email})
 
