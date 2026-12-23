@@ -502,6 +502,27 @@ def test_reset_consumes_the_token_once_and_revokes_every_session(client):
     assert again.json()["error"]["code"] == "TOKEN_INVALID"
 
 
+def test_a_password_change_cancels_a_reset_link_issued_before_it(client):
+    user_id = _create_user("changer@example.com")
+    token = generate_token()
+    _add_reset(user_id, token)
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "changer@example.com", "password": PASSWORD},
+    )
+    assert login.status_code == 200
+
+    changed = client.post(
+        "/api/v1/me/password",
+        json={"current_password": PASSWORD, "new_password": "third correct horse"},
+    )
+    assert changed.status_code == 204
+
+    response = _reset(client, token)
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "TOKEN_INVALID"
+
+
 def test_an_expired_reset_token_is_rejected(client):
     user_id = _create_user("user@example.com")
     token = generate_token()

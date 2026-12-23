@@ -281,7 +281,7 @@ tên role sau khi role bị xóa.
 | POST | `/api/v1/auth/logout` | Authenticated | `204` |
 | GET | `/api/v1/me` | Authenticated | Hồ sơ + `is_godmode` |
 | PATCH | `/api/v1/me` | Authenticated | Đổi tên, locale |
-| POST | `/api/v1/me/password` | Authenticated | `204`, hủy session khác; password hiện tại sai đếm chung với login (`429 LOGIN_THROTTLED` khi vượt ngưỡng) |
+| POST | `/api/v1/me/password` | Authenticated | `204`, hủy session khác và mọi link reset còn lại; password hiện tại sai đếm chung với login (`429 LOGIN_THROTTLED` khi vượt ngưỡng) |
 | GET | `/api/v1/users` | Godmode | Danh sách user |
 | PATCH | `/api/v1/users/{user_id}` | Godmode | Đúng một trong email, disabled, is_godmode |
 | GET | `/api/v1/instance/settings` | Godmode | Timezone |

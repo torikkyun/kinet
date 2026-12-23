@@ -488,6 +488,7 @@ def change_password(
     if current_token:
         others = others.where(UserSession.token_hash != hash_token(current_token))
     session.execute(others)
+    _cancel_pending_tokens(session, user.id, now)
     audit.record(session, "user", user.id, "password_change", None, None)
     return None
 
