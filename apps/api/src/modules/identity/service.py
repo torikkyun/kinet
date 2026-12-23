@@ -541,7 +541,6 @@ def _set_disabled(
         )
         return user_read(target)
 
-    _take_godmode_lock(session)
     target = _lock_user(session, target_row.id)
     if target.status == "disabled":
         return user_read(target)
@@ -562,8 +561,6 @@ def _set_godmode(
     if value is False and target_row.id == caller_id:
         raise AppError(ErrorCode.SELF_MODIFY_FORBIDDEN)
 
-    if value is False:
-        _take_godmode_lock(session)
     target = _lock_user(session, target_row.id)
     # N4: the no-op comparison has to run on the locked row. Compared before the
     # lock, two concurrent grants both passed it and each wrote an audit row
@@ -611,6 +608,16 @@ def _change_email(session: Session, target: AppUser, email: str) -> UserRead:
 def update_user(
     session: Session, caller_id: UUID, target_id: UUID, payload: UserPatch
 ) -> UserRead:
+    # Taken before the caller is re-read so a revoke that is still uncommitted
+    # blocks this request instead of letting a revoked caller act on stale state.
+    _take_godmode_lock(session)
+    caller_status, caller_is_godmode = session.execute(
+        select(AppUser.status, AppUser.is_godmode).where(AppUser.id == caller_id)
+    ).one()
+    if caller_status != "active":
+        raise AppError(ErrorCode.UNAUTHENTICATED)
+    if not caller_is_godmode:
+        raise AppError(ErrorCode.NOT_FOUND)
     target = session.get(AppUser, target_id)
     if target is None:
         raise AppError(ErrorCode.NOT_FOUND)

@@ -265,7 +265,7 @@ def test_two_concurrent_godmode_disables_keep_one_active():
     for thread in threads:
         thread.join()
 
-    assert sorted(results) == ["LAST_GODMODE", "ok"]
+    assert sorted(results) == ["UNAUTHENTICATED", "ok"]
     assert _active_godmodes() == 1
 
 
@@ -300,8 +300,98 @@ def test_two_concurrent_godmode_revokes_keep_one_active_godmode():
     for thread in threads:
         thread.join()
 
-    assert sorted(results) == ["LAST_GODMODE", "ok"]
+    assert sorted(results) == ["NOT_FOUND", "ok"]
     assert _active_godmodes() == 1
+
+
+def _is_godmode(user_id: uuid.UUID) -> bool:
+    with SessionLocal() as session:
+        return session.get(AppUser, user_id).is_godmode
+
+
+def _pause_at_audit(
+    monkeypatch, action: str
+) -> tuple[threading.Event, threading.Event]:
+    """Hold the first `action` write at its audit step, with its locks still held."""
+    paused = threading.Event()
+    release = threading.Event()
+    real_record = service.audit.record
+
+    def record(session, resource_type, resource_id, action_name, before, after):
+        if action_name == action and not paused.is_set():
+            paused.set()
+            release.wait(timeout=10)
+        return real_record(
+            session, resource_type, resource_id, action_name, before, after
+        )
+
+    monkeypatch.setattr(service.audit, "record", record)
+    return paused, release
+
+
+def _run_update(outcomes: dict, name: str, caller, target, patch: UserPatch) -> None:
+    with SessionLocal() as session:
+        try:
+            service.update_user(session, caller, target, patch)
+            session.commit()
+            outcomes[name] = "ok"
+        except AppError as exc:
+            session.rollback()
+            outcomes[name] = exc.code.value
+
+
+def test_a_godmode_regrant_waits_for_a_concurrent_revoke(monkeypatch):
+    admin = _make_user("admin-regrant@example.com", is_godmode=True)
+    target = _make_user("target-regrant@example.com", is_godmode=True)
+    paused, release = _pause_at_audit(monkeypatch, "godmode_revoke")
+    outcomes: dict[str, str] = {}
+
+    revoker = threading.Thread(
+        target=_run_update,
+        args=(outcomes, "revoke", admin, target, UserPatch(is_godmode=False)),
+    )
+    revoker.start()
+    assert paused.wait(timeout=10)
+    # The revoked user tries to grant itself back while the revoke is uncommitted.
+    regrant = threading.Thread(
+        target=_run_update,
+        args=(outcomes, "regrant", target, target, UserPatch(is_godmode=True)),
+    )
+    regrant.start()
+    release.set()
+    revoker.join()
+    regrant.join()
+
+    assert outcomes == {"revoke": "ok", "regrant": "NOT_FOUND"}
+    assert _is_godmode(target) is False
+
+
+def test_a_godmode_grant_queued_behind_a_revoke_does_not_apply(monkeypatch):
+    admin = _make_user("admin-queued@example.com", is_godmode=True)
+    granter = _make_user("granter-queued@example.com", is_godmode=True)
+    newcomer = _make_user("newcomer-queued@example.com")
+    paused, release = _pause_at_audit(monkeypatch, "godmode_revoke")
+    outcomes: dict[str, str] = {}
+
+    revoker = threading.Thread(
+        target=_run_update,
+        args=(outcomes, "revoke", admin, granter, UserPatch(is_godmode=False)),
+    )
+    revoker.start()
+    assert paused.wait(timeout=10)
+    # The grant is queued behind the revoke, which still holds the godmode lock.
+    grant = threading.Thread(
+        target=_run_update,
+        args=(outcomes, "grant", granter, newcomer, UserPatch(is_godmode=True)),
+    )
+    grant.start()
+    release.set()
+    revoker.join()
+    grant.join()
+
+    assert outcomes == {"revoke": "ok", "grant": "NOT_FOUND"}
+    assert _is_godmode(newcomer) is False
+    assert _is_godmode(granter) is False
 
 
 def _patch_email_concurrently(
