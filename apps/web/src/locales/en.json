@@ -821,7 +821,6 @@
       "showFull": "Show full",
       "showLess": "Show less",
       "retry": "Retry",
-      "retrying": "Retrying…",
       "retryFor": "Retry email to {{recipient}}",
       "retryQueued": "The email is queued to be sent again.",
       "conflict": "This email was already sent or is already queued for retry. The list has been refreshed.",

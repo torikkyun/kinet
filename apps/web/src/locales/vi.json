@@ -821,7 +821,6 @@
       "showFull": "Xem đủ",
       "showLess": "Thu gọn",
       "retry": "Gửi lại",
-      "retrying": "Đang gửi lại…",
       "retryFor": "Gửi lại email gửi tới {{recipient}}",
       "retryQueued": "Đã đưa thư vào hàng đợi gửi lại.",
       "conflict": "Thư đã gửi xong hoặc đã có trong hàng đợi gửi lại. Danh sách đã được làm mới.",

@@ -8,7 +8,7 @@ import type {
   SmtpSettingsUpdate,
 } from "@/api/endpoints/instance"
 import { getApiFieldErrors } from "@/api/field-errors"
-import { ErrorAlert } from "@/components/error-alert"
+import { ErrorAlert, ErrorRetry } from "@/components/error-alert"
 import { PasswordInput } from "@/components/password-input"
 import {
   AlertDialog,
@@ -129,12 +129,7 @@ export function SmtpSettingsSection() {
   if (settings.data === undefined) {
     if (settings.isError) {
       return (
-        <div className="flex flex-col items-start gap-3">
-          <ErrorAlert error={settings.error} />
-          <Button variant="outline" onClick={() => void settings.refetch()}>
-            {t("common.retry")}
-          </Button>
-        </div>
+        <ErrorRetry error={settings.error} onRetry={() => void settings.refetch()} />
       )
     }
     return <Skeleton className="h-64 w-full" />

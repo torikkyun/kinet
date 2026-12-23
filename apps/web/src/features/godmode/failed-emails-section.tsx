@@ -6,7 +6,7 @@ import { toast } from "sonner"
 import { ApiError } from "@/api/client"
 import type { FailedEmail } from "@/api/endpoints/instance"
 import { apiErrorMessage } from "@/api/error-message"
-import { ErrorAlert } from "@/components/error-alert"
+import { ErrorAlert, ErrorRetry } from "@/components/error-alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -125,8 +125,9 @@ function LastError({ error, clamp }: { error: string | null; clamp: boolean }) {
 
 function StatusBadge({ status }: { status: FailedEmail["status"] }) {
   const { t } = useTranslation()
-  const variant =
-    status === "failed" ? "destructive" : status === "pending" ? "secondary" : "outline"
+  let variant: "destructive" | "secondary" | "outline" = "outline"
+  if (status === "failed") variant = "destructive"
+  else if (status === "pending") variant = "secondary"
 
   return (
     <Badge variant={variant}>
@@ -337,6 +338,30 @@ export function FailedEmailsSection() {
     }
   }
 
+  if (!emails.data) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("godEmail.failedEmails.title")}</CardTitle>
+          <CardDescription>
+            {t("godEmail.failedEmails.cardDescription")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {emails.isError ? (
+            <ErrorRetry error={emails.error} onRetry={() => void emails.refetch()} />
+          ) : (
+            <div className="flex flex-col gap-3">
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    )
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -346,22 +371,7 @@ export function FailedEmailsSection() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {!emails.data ? (
-          emails.isError ? (
-            <div className="flex flex-col items-start gap-3">
-              <ErrorAlert error={emails.error} />
-              <Button variant="outline" onClick={() => void emails.refetch()}>
-                {t("common.retry")}
-              </Button>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3">
-              <Skeleton className="h-16 w-full" />
-              <Skeleton className="h-16 w-full" />
-              <Skeleton className="h-16 w-full" />
-            </div>
-          )
-        ) : items.length === 0 ? (
+        {items.length === 0 ? (
           <Empty>
             <EmptyHeader>
               <EmptyTitle>

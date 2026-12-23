@@ -5,6 +5,7 @@ import {
   type InfiniteData,
 } from "@tanstack/react-query"
 
+import { cursorPageParams } from "@/api/cursor"
 import {
   listEmailTemplates,
   previewEmailTemplate,
@@ -21,8 +22,7 @@ export function useEmailTemplates() {
   return useInfiniteQuery({
     queryKey: queryKeys.instanceEmailTemplates,
     queryFn: ({ pageParam }) => listEmailTemplates(pageParam),
-    initialPageParam: null as string | null,
-    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+    ...cursorPageParams,
   })
 }
 

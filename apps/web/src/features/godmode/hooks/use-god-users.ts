@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 
 import { ApiError } from "@/api/client"
+import { cursorPageParams } from "@/api/cursor"
 import type { Me } from "@/api/endpoints/auth"
 import {
   listGodUsers,
@@ -13,8 +14,7 @@ export function useGodUsers() {
   return useInfiniteQuery({
     queryKey: queryKeys.godUsers,
     queryFn: ({ pageParam }) => listGodUsers(pageParam),
-    initialPageParam: null as string | null,
-    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+    ...cursorPageParams,
   })
 }
 
