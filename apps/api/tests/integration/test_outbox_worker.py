@@ -273,3 +273,39 @@ def test_worker_cleans_expired_rows_before_polling_at_startup(monkeypatch):
     worker.run_forever()
 
     assert events == ["cleanup", "commit", "poll"]
+
+
+def test_worker_cleanup_deletes_only_old_done_outbox_jobs():
+    now = utcnow()
+
+    def job(status: str, age: timedelta) -> Outbox:
+        return Outbox(
+            kind="invite",
+            payload={},
+            status=status,
+            attempts=1,
+            next_attempt_at=now,
+            created_at=now - age,
+        )
+
+    with SessionLocal() as session:
+        old_done = job("done", timedelta(days=8))
+        new_done = job("done", timedelta(days=6))
+        old_pending = job("pending", timedelta(days=30))
+        old_failed = job("failed", timedelta(days=30))
+        session.add_all([old_done, new_done, old_pending, old_failed])
+        session.commit()
+        ids = {
+            "old_done": old_done.id,
+            "new_done": new_done.id,
+            "old_pending": old_pending.id,
+            "old_failed": old_failed.id,
+        }
+
+    with SessionLocal() as session:
+        cleanup_expired_rows(session, now=now)
+        session.commit()
+
+    with SessionLocal() as session:
+        remaining = set(session.scalars(select(Outbox.id)).all())
+    assert remaining == {ids["new_done"], ids["old_pending"], ids["old_failed"]}
