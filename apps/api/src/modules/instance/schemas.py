@@ -21,6 +21,12 @@ def _require_iana_timezone(value: str) -> str:
     return value
 
 
+def _reject_line_breaks(value: str, field: str) -> str:
+    if "\r" in value or "\n" in value:
+        raise ValueError(f"{field} must not contain line breaks")
+    return value
+
+
 class InstanceSettingsRead(BaseModel):
     timezone: str
 
@@ -65,9 +71,7 @@ class SmtpSettingsUpdate(BaseModel):
     @field_validator("from_name")
     @classmethod
     def _from_name_has_no_line_breaks(cls, value: str) -> str:
-        if "\r" in value or "\n" in value:
-            raise ValueError("from_name must not contain line breaks")
-        return value
+        return _reject_line_breaks(value, "from_name")
 
 
 class SmtpTestRequest(BaseModel):
@@ -114,9 +118,7 @@ class EmailTemplateUpdate(BaseModel):
     @field_validator("subject")
     @classmethod
     def _subject_has_no_line_breaks(cls, value: str) -> str:
-        if "\r" in value or "\n" in value:
-            raise ValueError("subject must not contain line breaks")
-        return value
+        return _reject_line_breaks(value, "subject")
 
 
 class EmailTemplatePreviewRequest(BaseModel):
@@ -127,9 +129,7 @@ class EmailTemplatePreviewRequest(BaseModel):
     @field_validator("subject")
     @classmethod
     def _subject_has_no_line_breaks(cls, value: str | None) -> str | None:
-        if value is not None and ("\r" in value or "\n" in value):
-            raise ValueError("subject must not contain line breaks")
-        return value
+        return None if value is None else _reject_line_breaks(value, "subject")
 
 
 class EmailTemplatePreview(BaseModel):
