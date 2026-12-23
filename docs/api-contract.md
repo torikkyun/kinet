@@ -41,6 +41,7 @@ File này giữ quy ước, mã lỗi và luật nghiệp vụ mà OpenAPI khôn
   giới hạn. Bộ đếm này không tính vào giới hạn đăng nhập theo IP. Worker gửi tối đa một email mỗi
   user trong 5 phút, chỉ user `active` mới nhận, và bỏ job quá một giờ tuổi. Worker xử lý job
   `password_reset` sau mọi loại job khác.
+
 ## `can`
 
 Mọi giá trị là boolean. Workspace hoặc project đã archive thì các khóa ghi là `false`, trừ khóa của
