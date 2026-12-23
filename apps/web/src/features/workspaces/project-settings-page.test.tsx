@@ -42,7 +42,7 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock("sonner", () => ({
-  toast: { success: vi.fn() },
+  toast: { error: vi.fn(), success: vi.fn() },
 }))
 
 vi.mock("@/hooks/use-current-workspace", () => ({
@@ -67,6 +67,7 @@ vi.mock("@/hooks/use-projects", () => ({
 
 afterEach(() => {
   cleanup()
+  vi.mocked(toast.error).mockReset()
   vi.mocked(toast.success).mockReset()
 })
 
@@ -389,9 +390,9 @@ describe("ProjectSettingsPage archive card", () => {
     })
   })
 
-  it("shows a 409 ARCHIVED error inside the open archive dialog", async () => {
+  it("shows a failed archive inside the open archive dialog", async () => {
     changeProject({ can: { ...initialProject.can, archive: true } })
-    const error = new ApiError(409, "ARCHIVED")
+    const error = new ApiError(500, "INTERNAL_ERROR")
     state.archive.mutateAsync.mockImplementation(async () => {
       state.archive.error = error
       state.archive.isError = true
@@ -410,7 +411,30 @@ describe("ProjectSettingsPage archive card", () => {
     view.rerender(<ProjectSettingsPage workspaceSlug="acme" projectKey="WEB" />)
 
     const openDialog = screen.getByRole("alertdialog")
-    expect(within(openDialog).getByText(i18n.t("errors.ARCHIVED"))).not.toBeNull()
+    expect(within(openDialog).getByText(i18n.t("errors.INTERNAL_ERROR"))).not.toBeNull()
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it("drops the draft and closes the dialog when someone else archived first", async () => {
+    changeProject({ can: { ...initialProject.can, archive: true } })
+    const view = renderSettings()
+    fireEvent.change(screen.getByLabelText(i18n.t("projects.name")), { target: { value: "Draft" } })
+    // The hook refetches before the mutation rejects, so the page already has the archived version.
+    state.archive.mutateAsync.mockImplementation(async () => {
+      state.project = archivedProject({ name: "Renamed elsewhere" })
+      view.rerender(<ProjectSettingsPage workspaceSlug="acme" projectKey="WEB" />)
+      throw new ApiError(409, "ARCHIVED")
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("archive.archive") }))
+    const dialog = await screen.findByRole("alertdialog")
+    fireEvent.click(within(dialog).getByRole("button", { name: i18n.t("archive.archive") }))
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+    const input = screen.getByLabelText<HTMLInputElement>(i18n.t("projects.name"))
+    expect(input.value).toBe("Renamed elsewhere")
+    expect(input.disabled).toBe(true)
+    expect(toast.error).toHaveBeenCalledWith(i18n.t("errors.ARCHIVED"))
     expect(toast.success).not.toHaveBeenCalled()
   })
 

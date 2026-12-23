@@ -9,7 +9,7 @@ import { WorkspaceSettingsPage } from "@/features/workspaces/workspace-settings-
 import { i18n } from "@/lib/i18n"
 
 vi.mock("sonner", () => ({
-  toast: { success: vi.fn() },
+  toast: { error: vi.fn(), success: vi.fn() },
 }))
 
 type MutationMock = {
@@ -74,6 +74,7 @@ vi.mock("@/features/workspaces/hooks/use-workspace-admin", () => ({
 
 afterEach(() => {
   cleanup()
+  vi.mocked(toast.error).mockReset()
   vi.mocked(toast.success).mockReset()
 })
 
@@ -308,9 +309,9 @@ describe("WorkspaceSettingsPage", () => {
     expect((screen.getByLabelText("Workspace name") as HTMLInputElement).value).toBe("Acme")
   })
 
-  it("shows a 409 ARCHIVED error inside the open archive dialog", async () => {
+  it("shows a failed archive inside the open archive dialog", async () => {
     state.workspace = workspace({ archive: true, update: true })
-    const error = new ApiError(409, "ARCHIVED")
+    const error = new ApiError(500, "INTERNAL_ERROR")
     state.archive.mutateAsync.mockImplementation(async () => {
       state.archive.error = error
       state.archive.isError = true
@@ -329,7 +330,34 @@ describe("WorkspaceSettingsPage", () => {
     view.rerender(<WorkspaceSettingsPage workspaceSlug="acme" />)
 
     const openDialog = screen.getByRole("alertdialog")
-    expect(within(openDialog).getByText(i18n.t("errors.ARCHIVED"))).not.toBeNull()
+    expect(within(openDialog).getByText(i18n.t("errors.INTERNAL_ERROR"))).not.toBeNull()
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it("drops the draft and closes the dialog when someone else archived first", async () => {
+    state.workspace = workspace({ archive: true, update: true })
+    const view = render(<WorkspaceSettingsPage workspaceSlug="acme" />)
+    fireEvent.change(screen.getByLabelText("Workspace name"), { target: { value: "Draft" } })
+    // The hook refetches before the mutation rejects, so the page already has the archived version.
+    state.archive.mutateAsync.mockImplementation(async () => {
+      state.workspace = {
+        ...workspace({ archive: true }, "2026-12-21T03:00:00Z"),
+        name: "Renamed elsewhere",
+        updated_at: "2026-12-21T03:00:00Z",
+      }
+      view.rerender(<WorkspaceSettingsPage workspaceSlug="acme" />)
+      throw new ApiError(409, "ARCHIVED")
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("archive.archive") }))
+    const dialog = await screen.findByRole("alertdialog")
+    fireEvent.click(within(dialog).getByRole("button", { name: i18n.t("archive.archive") }))
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+    const input = screen.getByLabelText<HTMLInputElement>("Workspace name")
+    expect(input.value).toBe("Renamed elsewhere")
+    expect(input.disabled).toBe(true)
+    expect(toast.error).toHaveBeenCalledWith(i18n.t("errors.ARCHIVED"))
     expect(toast.success).not.toHaveBeenCalled()
   })
 

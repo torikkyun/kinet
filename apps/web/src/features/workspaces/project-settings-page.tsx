@@ -9,6 +9,7 @@ import {
 } from "@ui-sdk/react/field"
 
 import { ApiError } from "@/api/client"
+import { apiErrorMessage } from "@/api/error-message"
 import { getApiFieldErrors } from "@/api/field-errors"
 import { DateInput } from "@/components/date-input"
 import { ErrorAlert } from "@/components/error-alert"
@@ -129,8 +130,13 @@ export function ProjectSettingsPage({
       updateProject.reset()
       toast.success(t("archive.projectArchivedToast", { name: updatedProject.name }))
       return true
-    } catch {
-      return false
+    } catch (error) {
+      if (!(error instanceof ApiError && error.code === "ARCHIVED")) return false
+      // Someone else archived it first: drop the draft the user agreed to discard, then resync.
+      previousUpdatedAt.current = undefined
+      if (baselineProject.current) setValues(projectFormValues(baselineProject.current))
+      toast.error(apiErrorMessage(error, t))
+      return true
     }
   }
 

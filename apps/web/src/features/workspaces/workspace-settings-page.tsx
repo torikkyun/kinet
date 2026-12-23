@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { ApiError } from "@/api/client"
+import { apiErrorMessage } from "@/api/error-message"
 import { getApiFieldErrors } from "@/api/field-errors"
 import { ErrorAlert } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
@@ -111,8 +112,13 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
       updateWorkspace.reset()
       toast.success(t("archive.workspaceArchivedToast", { name: updated.name }))
       return true
-    } catch {
-      return false
+    } catch (error) {
+      if (!(error instanceof ApiError && error.code === "ARCHIVED")) return false
+      // Someone else archived it first: drop the draft the user agreed to discard, then resync.
+      previousUpdatedAt.current = undefined
+      setName(baselineName.current ?? "")
+      toast.error(apiErrorMessage(error, t))
+      return true
     }
   }
 
