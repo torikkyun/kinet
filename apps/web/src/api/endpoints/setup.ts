@@ -3,7 +3,7 @@ import type { components } from "@/api/schema.gen"
 
 export type SetupStatus = components["schemas"]["SetupStatus"]
 export type SetupCreate = components["schemas"]["SetupCreate"]
-export type SetupUser = components["schemas"]["MeRead"]
+type SetupUser = components["schemas"]["MeRead"]
 
 export function getSetupStatus() {
   return api<SetupStatus>("/setup")

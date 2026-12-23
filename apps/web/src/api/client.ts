@@ -108,7 +108,7 @@ async function send(path: string, init: RequestInit): Promise<Response> {
       : null
   const requestId = typeof payload?.request_id === "string" ? payload.request_id : null
 
-  // K14: chỉ hết phiên thật mới chuyển trang; login sai là INVALID_CREDENTIALS.
+  // Chỉ hết phiên thật mới chuyển trang; login sai là INVALID_CREDENTIALS.
   if (code === "UNAUTHENTICATED") notifyUnauthorized(code)
   notifyWorkspaceAccessError(path, response.status)
 

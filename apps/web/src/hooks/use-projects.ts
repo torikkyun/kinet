@@ -92,7 +92,7 @@ function invalidateProjectLists(
 ) {
   return Promise.all([
     queryClient.invalidateQueries({
-      queryKey: queryKeys.projectList(workspaceSlug, false),
+      queryKey: queryKeys.projectList(workspaceSlug),
       exact: true,
     }),
     queryClient.invalidateQueries({

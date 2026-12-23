@@ -8,7 +8,7 @@ import {
   type Page,
 } from "@playwright/test"
 
-// One serial flow over the prod stack (spec section 10, AC 1, 3, 9, 12, 13).
+// One serial flow over the prod stack.
 // It drives the UI and reads mail from Mailpit. The worker scans the outbox
 // every 5 seconds, so mail checks poll instead of sleeping.
 

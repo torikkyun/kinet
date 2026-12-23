@@ -1,6 +1,6 @@
-export type CanMap = Record<string, boolean | readonly string[]>
+type CanMap = Record<string, boolean | readonly string[]>
 
-export type CanResource = { can?: CanMap | null } | null | undefined
+type CanResource = { can?: CanMap | null } | null | undefined
 
 // Chỉ đọc `can` server trả về; không tự suy quyền từ role hay trạng thái khác.
 export function canDo(resource: CanResource, action: string, target?: string): boolean {

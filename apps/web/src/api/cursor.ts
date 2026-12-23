@@ -1,4 +1,4 @@
-export type CursorPage<T> = {
+type CursorPage<T> = {
   items: T[]
   next_cursor?: string | null
 }

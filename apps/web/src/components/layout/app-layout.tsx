@@ -17,7 +17,7 @@ export function AppLayout() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const pathname = useLocation({ select: (location) => location.pathname })
-  // D1: giữ cả query khi quay lại trang cũ sau khi hết phiên.
+  // Giữ cả query khi quay lại trang cũ sau khi hết phiên.
   const entryPath = useRef(
     typeof window === "undefined" ? pathname : window.location.pathname + window.location.search
   ).current

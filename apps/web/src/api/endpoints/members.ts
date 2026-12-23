@@ -3,7 +3,7 @@ import { loadAllPages } from "@/api/cursor"
 import type { components } from "@/api/schema.gen"
 
 export type WorkspaceMember = components["schemas"]["MemberRead"]
-export type WorkspaceMemberList = components["schemas"]["MemberList"]
+type WorkspaceMemberList = components["schemas"]["MemberList"]
 export type MemberProjectRead = components["schemas"]["MemberProjectRead"]
 export type MemberInviteInput = components["schemas"]["MemberInvite"]
 export type MemberUpdate = components["schemas"]["MemberUpdate"]
