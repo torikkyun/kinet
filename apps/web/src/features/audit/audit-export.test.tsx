@@ -15,7 +15,7 @@ vi.mock("sonner", () => ({
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { PropsWithChildren } from "react"
 
-import { AuditLogView } from "@/features/audit/audit-page"
+import { AuditLogView } from "@/features/audit/components/audit-log-view"
 import type { AuditDataSource } from "@/features/audit/hooks/use-audit"
 import type { AuditSearch } from "@/features/audit/audit-utils"
 import { i18n } from "@/lib/i18n"

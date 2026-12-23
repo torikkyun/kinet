@@ -18,7 +18,7 @@ import { Field, FieldLabel } from "@/components/ui/field"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 
-import { AuditLogView } from "./audit-page"
+import { AuditLogView } from "./components/audit-log-view"
 import type { AuditDataSource } from "./hooks/use-audit"
 import {
   auditScopeChange,
