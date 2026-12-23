@@ -128,9 +128,12 @@ export function SetupPage() {
                 createSetup.reset()
               }}
               aria-invalid={hasFieldError("name") || undefined}
+              aria-describedby={hasFieldError("name") ? "setup-name-error" : undefined}
               required
             />
-            {hasFieldError("name") && <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>}
+            {hasFieldError("name") && (
+              <FieldError id="setup-name-error">{t("errors.VALIDATION_FAILED")}</FieldError>
+            )}
           </Field>
           <Field data-invalid={hasFieldError("email") || undefined}>
             <FieldLabel htmlFor="email">{t("setup.email")}</FieldLabel>
@@ -145,9 +148,12 @@ export function SetupPage() {
                 createSetup.reset()
               }}
               aria-invalid={hasFieldError("email") || undefined}
+              aria-describedby={hasFieldError("email") ? "setup-email-error" : undefined}
               required
             />
-            {hasFieldError("email") && <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>}
+            {hasFieldError("email") && (
+              <FieldError id="setup-email-error">{t("errors.VALIDATION_FAILED")}</FieldError>
+            )}
           </Field>
           <Field data-invalid={hasFieldError("password") || undefined}>
             <FieldLabel htmlFor="password">{t("setup.password")}</FieldLabel>
@@ -163,10 +169,15 @@ export function SetupPage() {
                 createSetup.reset()
               }}
               aria-invalid={hasFieldError("password") || undefined}
+              aria-describedby={
+                hasFieldError("password") ? "setup-password-hint setup-password-error" : "setup-password-hint"
+              }
               required
             />
-            <FieldDescription>{t("auth.passwordHint")}</FieldDescription>
-            {hasFieldError("password") && <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>}
+            <FieldDescription id="setup-password-hint">{t("auth.passwordHint")}</FieldDescription>
+            {hasFieldError("password") && (
+              <FieldError id="setup-password-error">{t("errors.VALIDATION_FAILED")}</FieldError>
+            )}
           </Field>
           <Field data-invalid={hasFieldError("locale") || undefined}>
             <FieldLabel htmlFor="locale">{t("setup.locale")}</FieldLabel>
@@ -174,13 +185,16 @@ export function SetupPage() {
               id="locale"
               value={locale}
               ariaInvalid={hasFieldError("locale")}
+              ariaDescribedBy={hasFieldError("locale") ? "setup-locale-error" : undefined}
               onValueChange={(next) => {
                 setLocale(next)
                 setLanguage(next)
                 createSetup.reset()
               }}
             />
-            {hasFieldError("locale") && <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>}
+            {hasFieldError("locale") && (
+              <FieldError id="setup-locale-error">{t("errors.VALIDATION_FAILED")}</FieldError>
+            )}
           </Field>
           {requiresToken && (
             <Field data-invalid={hasFieldError("token") || undefined}>
@@ -192,14 +206,19 @@ export function SetupPage() {
                 autoComplete="off"
                 value={token}
                 aria-invalid={hasFieldError("token") || undefined}
+                aria-describedby={
+                  hasFieldError("token") ? "setup-token-hint setup-token-error" : "setup-token-hint"
+                }
                 onChange={(event) => {
                   setToken(event.target.value)
                   createSetup.reset()
                 }}
                 required
               />
-              <FieldDescription>{t("setup.tokenHint")}</FieldDescription>
-              {hasFieldError("token") && <FieldError>{t("errors.VALIDATION_FAILED")}</FieldError>}
+              <FieldDescription id="setup-token-hint">{t("setup.tokenHint")}</FieldDescription>
+              {hasFieldError("token") && (
+                <FieldError id="setup-token-error">{t("errors.VALIDATION_FAILED")}</FieldError>
+              )}
             </Field>
           )}
           {createSetup.isError && !hasVisibleFieldErrors && (

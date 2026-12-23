@@ -15,11 +15,13 @@ export function LocaleSelect({
   value,
   onValueChange,
   ariaInvalid,
+  ariaDescribedBy,
 }: {
   id: string
   value: Language
   onValueChange: (value: Language) => void
   ariaInvalid?: boolean
+  ariaDescribedBy?: string
 }) {
   const { t } = useTranslation()
   const items = LANGUAGES.map((language) => ({
@@ -35,7 +37,12 @@ export function LocaleSelect({
         if (isLanguage(next)) onValueChange(next)
       }}
     >
-      <SelectTrigger id={id} className="w-full" aria-invalid={ariaInvalid || undefined}>
+      <SelectTrigger
+        id={id}
+        className="w-full"
+        aria-invalid={ariaInvalid || undefined}
+        aria-describedby={ariaDescribedBy}
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
