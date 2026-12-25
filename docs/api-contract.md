@@ -25,7 +25,7 @@ File này giữ quy ước, mã lỗi và luật nghiệp vụ mà OpenAPI khôn
   `, ; : < > ( ) [ ] \ "` ở hai bên `@`, và không chứa chuỗi `=?`.
 - Work item (M2): tiêu đề 1–255 ký tự, một dòng; mô tả Markdown tối đa 50.000 ký tự; state và label
   tên 1–50 ký tự, một dòng, không phân biệt hoa thường trong project; comment 1–20.000 ký tự, không chỉ
-  gồm khoảng trắng; `label_ids` tối đa 50; `state_ids` khi xếp thứ tự 1–200 phần tử, không trùng;
+  gồm khoảng trắng; `label_ids` tối đa 50 và không trùng; `state_ids` khi xếp thứ tự 1–200 phần tử, không trùng;
   `estimate` 0–999.999,99 với tối đa 2 số lẻ. Gửi `null` cho `title`, `state_id`, `priority`, `label_ids`
   khi sửa item thì `422`.
 
@@ -165,11 +165,13 @@ commit contract.
 quyền → 403; đã archive mà ghi → 409 `ARCHIVED`.
 
 Audit cấp project yêu cầu role hiệu lực đồng thời có `audit_log:read` và `project:read`.
+Audit cấp workspace chỉ yêu cầu `audit_log:read` trên role workspace.
 
 ## Work item
 
-- `item_key` là `KIN-12`: phần đầu phải là key của project, chữ hoa và số, không có số 0 ở đầu. Sai
-  dạng hoặc khác key project → `404`.
+- `item_key` là `KIN-12`: phần đầu phải là key của project, chữ hoa và số, không có số 0 ở đầu. Số có
+  tối đa 9 chữ số (`KIN-999999999`); dài hơn là sai dạng: `404` trên URL, `422` trong `parent_key`.
+  Sai dạng hoặc khác key project → `404`.
 - Item đọc được khi có `work_item:read` với scope khớp (`all`; `own` = người tạo; `assigned` = đang giao
   cho người gọi). Ngoài ra trả `404`, giống item không tồn tại. Mọi thao tác trên item đều đòi đọc được
   item trước.
@@ -192,10 +194,13 @@ Audit cấp project yêu cầu role hiệu lực đồng thời có `audit_log:r
   `relates` (hai chiều). DB chỉ lưu `blocks` và `relates`; `blocked_by` là cách xem của `blocks` ngược chiều.
 - `parent_key` là key của cha (`KIN-3`); tối đa 2 cấp.
 - Danh sách `GET .../work-items` nhận `state`, `category`, `priority`, `assignee` (UUID hoặc `none` = chưa
-  giao, lặp được), `assignee_unavailable`, `label`, `parent`, `q`. Tham số lặp: `?state=…&state=…`.
+  giao, lặp được; giá trị khác → `422`), `assignee_unavailable`, `label`, `parent`, `q`. Tham số lặp:
+  `?state=…&state=…`.
+- `label_ids` trùng nhau trong cùng một request (tạo hoặc sửa) → `422`, không lưu gì.
+- `GET .../comments` trả `403` khi người gọi đọc được item nhưng thiếu `comment:read`: FE ẩn phần bình luận
+  của item đó, không hiện lỗi.
 - Audit `resource_type` mới của M2: `state`, `label`, `work_item`, `work_item_link`, `comment` (xem bảng
   dưới).
-Audit cấp workspace chỉ yêu cầu `audit_log:read` trên role workspace.
 
 ## Phân trang và lọc
 
@@ -392,7 +397,7 @@ vẫn hiện được tên sau khi đối tượng bị xóa.
 | GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states` | state:read | Danh sách state theo vị trí |
 | POST | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states` | state:create | `201`; state mới nằm cuối |
 | PATCH | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/{state_id}` | state:update | Đổi tên |
-| DELETE | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/{state_id}` | state:delete | `204`; bắt buộc `move_to` (state đích), chuyển mọi item kể cả bị ẩn và đã xóa mềm |
+| DELETE | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/{state_id}` | state:delete | `204`; bắt buộc `move_to` (state đích), chuyển mọi item kể cả bị ẩn và đã xóa mềm; `move_to` trùng state đang xóa, không tồn tại, hoặc thuộc project khác → `404 NOT_FOUND` |
 | PUT | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/order` | state:update | Gửi cả danh sách; khác danh sách hiện tại → `409 CONFLICT` |
 | GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels` | label:read | Danh sách label |
 | POST | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels` | label:create | `201` |
