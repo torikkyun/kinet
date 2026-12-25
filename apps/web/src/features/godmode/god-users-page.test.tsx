@@ -71,6 +71,25 @@ beforeEach(() => {
   vi.stubEnv("VITE_API_URL", "")
 })
 
+describe("GodUsersPage mobile cards (review 9)", () => {
+  it("leaves the default active status and human kind off the card", async () => {
+    i18n.changeLanguage("en")
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === "/api/v1/users?limit=50") {
+        return jsonResponse({ items: [user({ id: TARGET_ID, status: "active", kind: "human" })], next_cursor: null })
+      }
+      return jsonResponse({ error: { code: "NOT_FOUND" } }, 404)
+    }))
+    const { container } = renderPage()
+    await waitFor(() => expect(container.querySelector("article")).not.toBeNull())
+    const card = container.querySelector("article") as HTMLElement
+
+    expect(card.textContent).not.toContain(i18n.t("audit.userStatuses.active"))
+    expect(card.textContent).not.toContain(i18n.t("godUsers.kinds.human"))
+  })
+})
+
 describe("GodUsersPage", () => {
   it("shows user status and kind, disables self-protection actions, and refreshes /me after self email changes", async () => {
     const self = user({

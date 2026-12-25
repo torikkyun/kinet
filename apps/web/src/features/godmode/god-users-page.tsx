@@ -288,9 +288,10 @@ function MobileUserCard({
     <article className="flex min-w-0 items-start justify-between gap-3 rounded-lg border p-4">
       <div className="grid min-w-0 gap-2">
         <UserIdentity user={user} reasonId={reasonId} />
+        {/* The card has no status column, so the default active and human values are left out. */}
         <div className="flex flex-wrap gap-2">
-          <UserStatusBadge user={user} />
-          <UserKindBadge user={user} />
+          {user.status !== "active" && <UserStatusBadge user={user} />}
+          {user.kind !== "human" && <UserKindBadge user={user} />}
           <UserGodmodeBadge user={user} />
         </div>
       </div>

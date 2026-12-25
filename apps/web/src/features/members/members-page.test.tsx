@@ -213,6 +213,14 @@ describe("MembersPage resend pending state (L5)", () => {
 })
 
 describe("MembersPage mobile cards (review 7)", () => {
+  it("leaves the default active status off the card", () => {
+    i18n.changeLanguage("en")
+    mocks.members = [{ ...members[0], status: "active", invite: null, user_id: "member-c", name: "Member C" }]
+    const { container } = render(<MembersPage workspaceSlug="acme" />)
+
+    expect(container.querySelector("article")?.textContent).not.toContain(i18n.t("members.status.active"))
+  })
+
   it("opens the member when the card outside its controls is clicked", () => {
     mocks.members = members
     mocks.sheet = null

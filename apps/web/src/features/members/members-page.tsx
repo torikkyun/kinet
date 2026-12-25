@@ -206,7 +206,7 @@ function MobileMemberCard({
         </span>
         <ChevronRightIcon />
       </Button>
-      <MemberStatus member={member} />
+      {member.status !== "active" && <MemberStatus member={member} />}
       <MemberEmailStatus
         member={member}
         showResend={
