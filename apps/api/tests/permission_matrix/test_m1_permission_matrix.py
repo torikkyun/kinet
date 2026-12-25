@@ -346,6 +346,7 @@ M2_STUB_ROUTES = (
         "",
     ),
     ("DELETE", _ITEM_PATH + "/comments/{comment_id}", ("comment", "delete"), None, ""),
+    ("GET", _PROJECT_PATH + "/assignees", ("project", "read"), None, ""),
 )
 
 
@@ -619,9 +620,25 @@ def test_seeded_catalog_permission_matrix(client, db_session):
             )
 
 
+def test_m2_stub_route_list_matches_the_app_routes():
+    # Every M2 route under the project must be listed above, so a new route
+    # cannot skip the 501 check.
+    prefixes = ("/states", "/labels", "/work-items", "/assignees")
+    app_routes = {
+        (method, route.path)
+        for route in _api_routes(app.routes)
+        if route.path.startswith(tuple(_PROJECT_PATH + p for p in prefixes))
+        for method in route.methods
+    }
+    listed = {(method, path) for method, path, _, _, _ in M2_STUB_ROUTES}
+    assert app_routes == listed
+
+
 def test_m2_stub_routes_answer_501_for_a_full_grant(client, db_session):
     routes = _api_routes(app.routes)
-    assert {pair for _, _, pair, _, _ in M2_STUB_ROUTES} == M2_STUB_PAIRS
+    assert {pair for _, _, pair, _, _ in M2_STUB_ROUTES} == M2_STUB_PAIRS | {
+        ("project", "read")
+    }
 
     for resource, action in sorted(M2_STUB_PAIRS):
         assert any(
