@@ -12,6 +12,14 @@ from src.modules.identity.models import (
 )
 from src.modules.instance.models import EmailTemplate, InstanceSettings, SmtpSettings
 from src.modules.outbox.models import Outbox
+from src.modules.work_items.models import (
+    Comment,
+    Label,
+    State,
+    WorkItem,
+    WorkItemLabel,
+    WorkItemLink,
+)
 from src.modules.workspaces.models import (
     Invitation,
     Project,
@@ -23,9 +31,11 @@ from src.modules.workspaces.models import (
 __all__ = [
     "AppUser",
     "AuditLog",
+    "Comment",
     "EmailTemplate",
     "InstanceSettings",
     "Invitation",
+    "Label",
     "LoginThrottle",
     "Outbox",
     "PasswordResetToken",
@@ -36,7 +46,11 @@ __all__ = [
     "RoleGrant",
     "SQLModel",
     "SmtpSettings",
+    "State",
     "UserSession",
     "Workspace",
     "WorkspaceMembership",
+    "WorkItem",
+    "WorkItemLabel",
+    "WorkItemLink",
 ]
