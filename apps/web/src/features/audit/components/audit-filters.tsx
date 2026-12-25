@@ -158,7 +158,8 @@ export function AuditFilters({
         <Input
           id="audit-request"
           ref={(element) => {
-            if (element && focusRequestOnMount.current) {
+            // Ref chạy ở mỗi lần render; chỉ nhận focus ở lần render đã xóa mã, không phải lần còn mã cũ.
+            if (element && !search.request_id && focusRequestOnMount.current) {
               focusRequestOnMount.current = false
               element.focus()
             }

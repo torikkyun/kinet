@@ -56,4 +56,16 @@ describe("AuditFilters values that match no option", () => {
 
     expect(document.activeElement?.id).toBe("audit-request")
   })
+
+  it("waits for the cleared render before moving focus into the request id field", () => {
+    i18n.changeLanguage("en")
+    const { rerender } = renderFilters({ request_id: "req-1" })
+
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("audit.clearRequestId") }))
+    rerender(filtersElement({ request_id: "req-1" }))
+    expect(document.activeElement?.id).not.toBe("audit-request")
+
+    rerender(filtersElement({}))
+    expect(document.activeElement?.id).toBe("audit-request")
+  })
 })
