@@ -314,7 +314,12 @@
       "project_membership": "Role riêng ở project",
       "instance_settings": "Cài đặt instance",
       "smtp_settings": "Cấu hình SMTP",
-      "email_template": "Mẫu email"
+      "email_template": "Mẫu email",
+      "state": "Trạng thái",
+      "label": "Nhãn",
+      "work_item": "Việc",
+      "work_item_link": "Liên kết việc",
+      "comment": "Bình luận"
     },
     "table": {
       "time": "Thời gian",
@@ -386,6 +391,31 @@
       "email_template": {
         "create": "Tạo mẫu email",
         "update": "Sửa mẫu email"
+      },
+      "state": {
+        "create": "Tạo state",
+        "update": "Sửa state",
+        "delete": "Xóa state"
+      },
+      "label": {
+        "create": "Tạo nhãn",
+        "update": "Sửa nhãn",
+        "delete": "Xóa nhãn"
+      },
+      "work_item": {
+        "create": "Tạo việc",
+        "update": "Sửa việc",
+        "delete": "Xóa việc",
+        "restore": "Khôi phục việc"
+      },
+      "work_item_link": {
+        "create": "Thêm liên kết",
+        "delete": "Gỡ liên kết"
+      },
+      "comment": {
+        "create": "Thêm bình luận",
+        "update": "Sửa bình luận",
+        "delete": "Xóa bình luận"
       }
     },
     "project": "Project",
@@ -898,6 +928,12 @@
     "PROJECT_KEY_TAKEN": "Key project đã được dùng trong workspace này.",
     "ROLE_NAME_TAKEN": "Tên role đã được dùng trong workspace này.",
     "ROLE_IN_USE": "Role đang được gán cho người. Gán lại cho người khác trước khi xoá.",
+    "WORK_ITEM_FIELD_FORBIDDEN": "Vai trò của bạn không được sửa một số trường này.",
+    "WORK_ITEM_STRUCTURE_INVALID": "Thay đổi này làm sai cấu trúc việc. Kiểm tra cha, liên kết và việc đã xóa, rồi thử lại.",
+    "ASSIGNEE_INVALID": "Không thể giao việc cho người này trong project.",
+    "STATE_REQUIRED": "Project cần ít nhất một state ở mỗi nhóm bắt buộc.",
+    "STATE_NAME_TAKEN": "Đã có state cùng tên trong project.",
+    "LABEL_NAME_TAKEN": "Đã có nhãn cùng tên trong project.",
     "ARCHIVED": "Workspace hoặc project đã lưu trữ nên không sửa được.",
     "SMTP_NOT_CONFIGURED": "Chưa cấu hình email nên chưa mời được người chưa có tài khoản. Nhờ godmode cấu hình SMTP.",
     "VALIDATION_FAILED": "Dữ liệu nhập không hợp lệ. Kiểm tra lại các trường.",
