@@ -230,8 +230,16 @@ def list_work_items(
     status_code=201,
     dependencies=[Depends(Can("work_item", "create", any_scope=True))],
 )
-def create_work_item(payload: WorkItemCreate, session: SessionDep) -> WorkItemRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def create_work_item(
+    workspace_slug: str,
+    project_key: str,
+    payload: WorkItemCreate,
+    actor: CurrentUserDep,
+    session: SessionDep,
+) -> WorkItemRead:
+    return service.create_work_item(
+        session, actor, workspace_slug, project_key, payload
+    )
 
 
 @router.get(
@@ -268,9 +276,16 @@ def get_work_item(
     dependencies=[Depends(Can("work_item", "update", any_scope=True))],
 )
 def update_work_item(
-    item_key: str, payload: WorkItemUpdate, session: SessionDep
+    workspace_slug: str,
+    project_key: str,
+    item_key: str,
+    payload: WorkItemUpdate,
+    actor: CurrentUserDep,
+    session: SessionDep,
 ) -> WorkItemRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+    return service.update_work_item(
+        session, actor, workspace_slug, project_key, item_key, payload
+    )
 
 
 @router.delete(
@@ -360,5 +375,13 @@ def delete_comment(item_key: str, comment_id: UUID, session: SessionDep) -> None
     response_model=AssigneeList,
     dependencies=[Depends(Can("project", "read"))],
 )
-def list_assignees(session: SessionDep, pagination: CursorDep) -> AssigneeList:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def list_assignees(
+    workspace_slug: str,
+    project_key: str,
+    actor: CurrentUserDep,
+    session: SessionDep,
+    pagination: CursorDep,
+) -> AssigneeList:
+    return service.list_assignees(
+        session, actor, workspace_slug, project_key, pagination
+    )

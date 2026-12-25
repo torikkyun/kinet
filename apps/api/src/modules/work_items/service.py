@@ -1,10 +1,12 @@
-"""States and labels: reads and mutations. Work items come in a later slice."""
+"""States, labels and work items: reads and writes. Deletes, restores, links and comments come later."""
 
 from collections import defaultdict
 from collections.abc import Iterable
+from datetime import date
+from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import and_, false, func, or_, select, true, tuple_, update
+from sqlalchemy import and_, delete, false, func, or_, select, true, tuple_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
@@ -28,6 +30,7 @@ from src.modules.work_items.models import (
 )
 from src.modules.work_items.schemas import (
     AssigneeFilter,
+    AssigneeList,
     LabelCreate,
     LabelList,
     LabelRead,
@@ -40,11 +43,14 @@ from src.modules.work_items.schemas import (
     StateRead,
     StateUpdate,
     WorkItemAssignee,
+    WorkItemCan,
+    WorkItemCreate,
     WorkItemLinkRead,
     WorkItemList,
     WorkItemRead,
     WorkItemRef,
     WorkItemSummary,
+    WorkItemUpdate,
     WorkItemUser,
 )
 from src.modules.workspaces.models import Project, Workspace
@@ -854,9 +860,7 @@ def get_work_item(
     project_key: str,
     item_key: str,
 ) -> WorkItemRead:
-    """One item with its parent, children and links. Anything the caller cannot
-    read is left out without a trace, and a hidden item answers 404 like a
-    missing one."""
+    """One item the caller reads. Anything hidden is a 404, like a missing item."""
     workspace, project, grants = _readable_project(
         session, actor, workspace_slug, project_key
     )
@@ -874,20 +878,52 @@ def get_work_item(
         ).one_or_none()
     if row is None:
         raise AppError(ErrorCode.NOT_FOUND)
-    item, _ = row
+    return _detail(
+        session,
+        actor,
+        project,
+        grants,
+        archived=_archived(workspace, project),
+        item=row[0],
+        state=row[1],
+    )
+
+
+def _detail(
+    session: Session,
+    actor: CurrentUser,
+    project: Project,
+    grants: tuple[policy.GrantLike, ...],
+    *,
+    archived: bool,
+    item: WorkItem,
+    state: State,
+) -> WorkItemRead:
+    """The full item, with parent, children and links the caller reads.
+
+    Used for reads and for the answer to a write. An item the caller can no
+    longer read still comes back once, with `can` empty (spec 3.4).
+    """
     [summary] = _summaries(
         session,
         actor,
         project,
-        archived=_archived(workspace, project),
+        archived=archived,
         grants=grants,
-        rows=[row],
+        rows=[(item, state)],
         available=access.assignable_user_ids(session, project),
     )
+    if not rules.can_read(
+        grants,
+        actor.id,
+        (item.created_by_id, item.assignee_id),
+        godmode=actor.is_godmode,
+    ):
+        summary = summary.model_copy(update={"can": WorkItemCan()})
     readable = readable_items(actor, grants)
     children = [
-        _ref(project, child, state)
-        for child, state in _ref_rows(
+        _ref(project, child, child_state)
+        for child, child_state in _ref_rows(
             session, project, WorkItem.parent_id == item.id, readable
         )
     ]
@@ -904,8 +940,8 @@ def get_work_item(
         for link in link_rows
     ]
     others = {
-        other.id: _ref(project, other, state)
-        for other, state in _ref_rows(
+        other.id: _ref(project, other, other_state)
+        for other, other_state in _ref_rows(
             session, project, WorkItem.id.in_(other_ids), readable
         )
     }
@@ -926,4 +962,297 @@ def get_work_item(
         description=item.description,
         children=children,
         links=links,
+    )
+
+
+# --- Work item writes (spec 3.4, 3.5, 3.10; K19, K20) ------------------------
+
+# Fields in the audit snapshot. Labels are added as `label_ids`.
+_TRACKED = (
+    "title",
+    "description",
+    "state_id",
+    "priority",
+    "assignee_id",
+    "start_date",
+    "due_date",
+    "estimate",
+    "completed_at",
+)
+
+
+def _plain(value):
+    """Audit form of one value: the same shape for the same kind in every write."""
+    if isinstance(value, UUID):
+        return str(value)
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, Decimal):
+        return f"{value:.2f}"
+    return value
+
+
+def _snapshot(item: WorkItem, label_ids: Iterable[UUID]) -> dict:
+    values = {name: _plain(getattr(item, name)) for name in _TRACKED}
+    values["label_ids"] = sorted(str(label_id) for label_id in label_ids)
+    return values
+
+
+def _label_ids(session: Session, item: WorkItem) -> list[UUID]:
+    return list(
+        session.scalars(
+            select(WorkItemLabel.label_id).where(WorkItemLabel.work_item_id == item.id)
+        )
+    )
+
+
+def _labels_of_project(
+    session: Session, project: Project, label_ids: list[UUID]
+) -> None:
+    """Every id must be a label of this project, or the reference is 404."""
+    found = session.scalars(
+        select(Label.id).where(Label.id.in_(label_ids), Label.project_id == project.id)
+    ).all()
+    if len(found) != len(set(label_ids)):
+        raise AppError(ErrorCode.NOT_FOUND)
+
+
+def _default_state(session: Session, project: Project) -> State:
+    """The first backlog state by position, else the first unstarted one (spec 3.4)."""
+    for category in ("backlog", "unstarted"):
+        state = session.scalars(
+            select(State)
+            .where(State.project_id == project.id, State.category == category)
+            .order_by(State.position, State.id)
+            .limit(1)
+        ).one_or_none()
+        if state is not None:
+            return state
+    raise AppError(ErrorCode.STATE_REQUIRED)
+
+
+def create_work_item(
+    session: Session,
+    actor: CurrentUser,
+    workspace_slug: str,
+    project_key: str,
+    payload: WorkItemCreate,
+) -> WorkItemRead:
+    workspace, project = _authorize_project(
+        session,
+        actor,
+        workspace_slug,
+        project_key,
+        resource="work_item",
+        action="create",
+        write=True,
+    )
+    grants = access.caller_project_grants(session, actor, project)
+    if payload.parent_key is not None:
+        # Structure changes come in slice 4.
+        raise AppError(ErrorCode.NOT_IMPLEMENTED)
+    if payload.state_id is None:
+        state = _default_state(session, project)
+    else:
+        state = _state_of_project(session, project, payload.state_id)
+    if payload.label_ids:
+        _labels_of_project(session, project, payload.label_ids)
+    if payload.assignee_id is not None:
+        if payload.assignee_id not in access.assignable_user_ids(session, project):
+            raise AppError(ErrorCode.ASSIGNEE_INVALID)
+
+    # The workspace lock serialises writes, so max + 1 cannot race (K20).
+    last = session.scalar(
+        select(func.max(WorkItem.number)).where(WorkItem.project_id == project.id)
+    )
+    now = utcnow()
+    item = WorkItem(
+        project_id=project.id,
+        number=1 if last is None else last + 1,
+        title=payload.title,
+        description=payload.description,
+        state_id=state.id,
+        priority=payload.priority,
+        assignee_id=payload.assignee_id,
+        start_date=payload.start_date,
+        due_date=payload.due_date,
+        estimate=payload.estimate,
+        created_by_id=actor.id,
+        completed_at=now if state.category == "completed" else None,
+    )
+    session.add(item)
+    session.flush()
+    session.add_all(
+        [
+            WorkItemLabel(
+                work_item_id=item.id, label_id=label_id, project_id=project.id
+            )
+            for label_id in payload.label_ids
+        ]
+    )
+    session.flush()
+    audit.record(
+        session,
+        "work_item",
+        item.id,
+        "create",
+        None,
+        {"number": item.number, **_snapshot(item, payload.label_ids)},
+        workspace_id=project.workspace_id,
+        project_id=project.id,
+    )
+    return _detail(
+        session,
+        actor,
+        project,
+        grants,
+        archived=_archived(workspace, project),
+        item=item,
+        state=state,
+    )
+
+
+def update_work_item(
+    session: Session,
+    actor: CurrentUser,
+    workspace_slug: str,
+    project_key: str,
+    item_key: str,
+    payload: WorkItemUpdate,
+) -> WorkItemRead:
+    """Checks run in this order: readable (404), update grant (403), sent fields
+    in the allowed groups (403), archive after the lock (409), references (404),
+    assignee (409), then the write. Nothing is saved unless every check passes."""
+    candidate = access.workspace_by_slug(session, workspace_slug)
+    workspace, _ = access.lock_workspace_access(session, candidate.id, actor)
+    project = access.visible_project(session, actor, workspace, project_key)
+    grants = access.caller_project_grants(session, actor, project)
+    number = rules.item_number(item_key, project.key)
+    item = None
+    if number is not None:
+        item = session.scalars(
+            select(WorkItem).where(
+                WorkItem.project_id == project.id,
+                WorkItem.number == number,
+                readable_items(actor, grants),
+            )
+        ).one_or_none()
+    if item is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+
+    holders = (item.created_by_id, item.assignee_id)
+    allowed = rules.update_groups(grants, actor.id, holders, godmode=actor.is_godmode)
+    if not allowed:
+        raise AppError(ErrorCode.FORBIDDEN)
+    sent = payload.model_fields_set
+    blocked = rules.forbidden_fields(allowed, sent)
+    if blocked:
+        raise AppError(ErrorCode.WORK_ITEM_FIELD_FORBIDDEN, params={"fields": blocked})
+    if "parent_key" in sent:
+        # Structure changes come in slice 4; the field is never saved here.
+        raise AppError(ErrorCode.NOT_IMPLEMENTED)
+    if _archived(workspace, project):
+        raise AppError(ErrorCode.ARCHIVED)
+
+    now = utcnow()
+    old_state = session.get(State, item.state_id)
+    before = _snapshot(item, _label_ids(session, item))
+    if "state_id" in sent and payload.state_id != item.state_id:
+        new_state = _state_of_project(session, project, payload.state_id)
+    else:
+        new_state = None
+    if "label_ids" in sent:
+        _labels_of_project(session, project, payload.label_ids)
+    # Dates are checked on the stored values merged with the request (spec 2).
+    start = payload.start_date if "start_date" in sent else item.start_date
+    due = payload.due_date if "due_date" in sent else item.due_date
+    if start is not None and due is not None and due < start:
+        raise AppError(
+            ErrorCode.VALIDATION_FAILED,
+            params={"errors": [{"loc": ["body", "due_date"], "type": "value_error"}]},
+        )
+    if (
+        "assignee_id" in sent
+        and payload.assignee_id is not None
+        and payload.assignee_id != item.assignee_id
+        and payload.assignee_id not in access.assignable_user_ids(session, project)
+    ):
+        raise AppError(ErrorCode.ASSIGNEE_INVALID)
+
+    for field in sent - {"label_ids"}:
+        setattr(item, field, getattr(payload, field))
+    if new_state is not None:
+        item.state_id = new_state.id
+        item.completed_at = rules.completed_at_after_move(
+            old_state.category, new_state.category, item.completed_at, now
+        )
+    if "label_ids" in sent:
+        session.execute(
+            delete(WorkItemLabel).where(WorkItemLabel.work_item_id == item.id)
+        )
+        session.add_all(
+            [
+                WorkItemLabel(
+                    work_item_id=item.id, label_id=label_id, project_id=project.id
+                )
+                for label_id in payload.label_ids
+            ]
+        )
+    session.flush()
+    after = _snapshot(item, _label_ids(session, item))
+    changed = [name for name in after if before[name] != after[name]]
+    if changed:
+        item.updated_at = now
+        audit.record(
+            session,
+            "work_item",
+            item.id,
+            "update",
+            {name: before[name] for name in changed},
+            {name: after[name] for name in changed},
+            workspace_id=project.workspace_id,
+            project_id=project.id,
+        )
+    return _detail(
+        session,
+        actor,
+        project,
+        grants,
+        archived=False,
+        item=item,
+        state=session.get(State, item.state_id),
+    )
+
+
+def list_assignees(
+    session: Session,
+    actor: CurrentUser,
+    workspace_slug: str,
+    project_key: str,
+    pagination: CursorParams,
+) -> AssigneeList:
+    _, project, grants = _readable_project(session, actor, workspace_slug, project_key)
+    if not (actor.is_godmode or rules.can_assign(grants)):
+        raise AppError(ErrorCode.FORBIDDEN)
+    user_ids = list(access.assignable_user_ids(session, project))
+    name_key = func.lower(AppUser.name)
+    statement = select(AppUser.id, AppUser.name).where(AppUser.id.in_(user_ids))
+    if pagination.cursor:
+        anchor_id = parse_cursor_id(pagination.cursor)
+        anchor_key = session.scalar(
+            select(name_key).where(AppUser.id == anchor_id, AppUser.id.in_(user_ids))
+        )
+        if anchor_key is None:
+            raise AppError(ErrorCode.BAD_REQUEST)
+        statement = statement.where(
+            tuple_(name_key, AppUser.id) > (anchor_key, anchor_id)
+        )
+    rows = session.execute(
+        statement.order_by(name_key, AppUser.id).limit(pagination.limit + 1)
+    ).all()
+    has_more = len(rows) > pagination.limit
+    rows = rows[: pagination.limit]
+    return AssigneeList(
+        items=[WorkItemUser(id=row.id, name=row.name) for row in rows],
+        next_cursor=str(rows[-1].id) if has_more else None,
     )

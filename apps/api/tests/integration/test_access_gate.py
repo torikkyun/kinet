@@ -4,7 +4,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi import Depends, FastAPI
@@ -31,7 +31,7 @@ from src.modules.access.service import (
 )
 from src.modules.audit.models import AuditLog
 from src.modules.identity.models import AppUser, UserSession
-from src.modules.work_items.models import State
+from src.modules.work_items.models import State, WorkItem
 from src.modules.work_items.service import seed_project_states
 from src.modules.workspaces.models import (
     Invitation,
@@ -3117,6 +3117,19 @@ def test_member_read_revoked_while_waiting_for_lock(client, db_session, operatio
         )
 
 
+def _race_item(session, project, creator) -> None:
+    session.add(
+        WorkItem(
+            project_id=project.id,
+            number=1,
+            title="Race item",
+            state_id=UUID(_todo_state_id(session, project)),
+            created_by_id=creator.id,
+        )
+    )
+    session.commit()
+
+
 def _todo_state_id(session, project) -> str:
     seed_project_states(session, project)
     session.commit()
@@ -3137,6 +3150,7 @@ def _todo_state_id(session, project) -> str:
         "put_override",
         "delete_override",
         "update_state",
+        "update_work_item",
     ],
 )
 def test_mutations_recheck_actor_rights_after_workspace_lock(
@@ -3165,6 +3179,11 @@ def test_mutations_recheck_actor_rights_after_workspace_lock(
             Grant("member", "delete"),
         ],
         "update_state": [Grant("project", "read"), Grant("state", "update")],
+        "update_work_item": [
+            Grant("project", "read"),
+            Grant("work_item", "read"),
+            Grant("work_item", "update"),
+        ],
     }[operation]
     reduced_grants = {
         "update_workspace": [Grant("workspace", "read")],
@@ -3174,6 +3193,7 @@ def test_mutations_recheck_actor_rights_after_workspace_lock(
         "put_override": [Grant("project", "read"), Grant("member", "read")],
         "delete_override": [Grant("project", "read"), Grant("member", "read")],
         "update_state": [Grant("project", "read")],
+        "update_work_item": [Grant("project", "read"), Grant("work_item", "read")],
     }[operation]
     actor = _user(db_session)
     role = _role(db_session, world.workspace, "Race actor", grants)
@@ -3195,11 +3215,18 @@ def test_mutations_recheck_actor_rights_after_workspace_lock(
         if operation == "update_state"
         else None
     )
+    if operation == "update_work_item":
+        _race_item(db_session, world.project, actor)
     actor_token = _token_for(db_session, actor)
     _login(client, db_session, _user(db_session, is_godmode=True))
 
     def first(local):
         local.headers["Cookie"] = f"{SESSION_COOKIE}={actor_token}"
+        if operation == "update_work_item":
+            return local.patch(
+                "/api/v1/workspaces/acme/projects/KIN/work-items/KIN-1",
+                json={"title": "Changed"},
+            )
         if operation == "update_state":
             return local.patch(
                 f"/api/v1/workspaces/acme/projects/KIN/states/{state_id}",
@@ -3269,6 +3296,8 @@ def test_mutations_recheck_actor_rights_after_workspace_lock(
             assert (
                 session.scalar(select(State.name).where(State.id == state_id)) == "Todo"
             )
+        elif operation == "update_work_item":
+            assert session.scalar(select(WorkItem.title)) == "Race item"
         else:
             assert (
                 session.get(ProjectMembership, (target.id, world.project.id)).role_id
@@ -3284,6 +3313,7 @@ def test_mutations_recheck_actor_rights_after_workspace_lock(
         "update_member",
         "update_role",
         "update_state",
+        "update_work_item",
     ],
 )
 def test_mutations_recheck_archive_state_after_workspace_lock(
@@ -3297,9 +3327,16 @@ def test_mutations_recheck_archive_state_after_workspace_lock(
         if operation == "update_state"
         else None
     )
+    if operation == "update_work_item":
+        _race_item(db_session, world.project, god)
 
     def first(local):
         local.headers["Cookie"] = f"{SESSION_COOKIE}={token}"
+        if operation == "update_work_item":
+            return local.patch(
+                "/api/v1/workspaces/acme/projects/KIN/work-items/KIN-1",
+                json={"title": "Changed"},
+            )
         if operation == "update_state":
             return local.patch(
                 f"/api/v1/workspaces/acme/projects/KIN/states/{state_id}",
@@ -3357,6 +3394,8 @@ def test_mutations_recheck_archive_state_after_workspace_lock(
             )
         elif operation == "update_role":
             assert session.get(Role, world.roles["Viewer"].id).name == "Viewer"
+        elif operation == "update_work_item":
+            assert session.scalar(select(WorkItem.title)) == "Race item"
 
 
 def test_role_grant_updates_wait_for_workspace_mutations(client, db_session):

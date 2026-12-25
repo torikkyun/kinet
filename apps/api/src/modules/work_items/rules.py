@@ -173,6 +173,64 @@ def _deletable(
     )
 
 
+def update_groups(
+    grants: Iterable[policy.GrantLike],
+    actor_id: UUID,
+    holders: Holders,
+    *,
+    godmode: bool = False,
+) -> list[str]:
+    """Field groups the caller may change on this item, in contract order.
+    Judged on the stored holders, before the request's new values (K19)."""
+    if godmode:
+        return list(FIELD_GROUPS)
+    grants = tuple(grants)
+    relations = item_relations(actor_id, *holders)
+    return [
+        group
+        for group in FIELD_GROUPS
+        if _allowed(grants, "update", relations, (group,))
+    ]
+
+
+def forbidden_fields(
+    allowed_groups: Iterable[str], sent_fields: Iterable[str]
+) -> list[str]:
+    """Sent fields whose group is not allowed, sorted for the error params."""
+    allowed = frozenset(allowed_groups)
+    return sorted(
+        field for field in sent_fields if FIELD_GROUP_OF[field] not in allowed
+    )
+
+
+def can_read(
+    grants: Iterable[policy.GrantLike],
+    actor_id: UUID,
+    holders: Holders,
+    *,
+    godmode: bool = False,
+) -> bool:
+    """The caller still reads this item (checked again after a write)."""
+    return godmode or _allowed(
+        tuple(grants), "read", item_relations(actor_id, *holders)
+    )
+
+
+def can_assign(grants: Iterable[policy.GrantLike]) -> bool:
+    """Spec 3.5: create, or update with the assignment group, at any scope."""
+    return any(
+        grant.resource == "work_item"
+        and (
+            grant.action == "create"
+            or (
+                grant.action == "update"
+                and (not grant.field_groups or "assignment" in grant.field_groups)
+            )
+        )
+        for grant in grants
+    )
+
+
 def item_can(
     grants: Iterable[policy.GrantLike],
     actor_id: UUID,
@@ -190,15 +248,10 @@ def item_can(
     """
     if archived:
         return WorkItemCan()
+    update = update_groups(grants, actor_id, holders, godmode=godmode)
     if godmode:
-        return WorkItemCan(update=list(FIELD_GROUPS), delete=True, comment=True)
+        return WorkItemCan(update=update, delete=True, comment=True)
     grants = tuple(grants)
-    relations = item_relations(actor_id, *holders)
-    update = [
-        group
-        for group in FIELD_GROUPS
-        if _allowed(grants, "update", relations, (group,))
-    ]
     return WorkItemCan(
         update=update,
         delete=_deletable(grants, actor_id, holders, children),
