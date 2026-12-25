@@ -20,9 +20,10 @@ apps/web/src/
   api/          client.ts, schema.gen.ts (sinh), endpoints/<feature>.ts, query-keys.ts
   locales/      vi.json, en.json
   components/   ui/ (shadcn), layout/ (sidebar, workspace switcher, user menu), page-header.tsx
-  hooks/        dùng chung: use-me, use-can, use-debounced
+  hooks/        dùng chung: use-me, use-can, use-workspaces, use-projects…
   lib/          tiện ích thuần
-  features/     auth, godmode, workspaces, members, roles, audit, work-items, planning
+  features/     home, auth, account, godmode, workspaces, members, roles, audit,
+                work-items (M2), planning (M3)
   routes/       __root.tsx, login.tsx, _app/ (ssr: false), _app/w/$workspaceSlug/...
 e2e/            Playwright
 ```

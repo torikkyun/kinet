@@ -12,7 +12,7 @@ make web-typecheck    # tsc --noEmit
 make web-build        # vite build
 make web-test         # vitest
 make contract         # sinh src/api/schema.gen.ts từ OpenAPI
-pnpm e2e              # Playwright trên stack prod, xem mục E2E
+cd apps/web && pnpm e2e   # Playwright trên stack prod, xem mục E2E
 ```
 
 Thêm component shadcn: `pnpm exec shadcn add <tên>` trong `apps/web`.
@@ -23,7 +23,7 @@ Thêm component shadcn: `pnpm exec shadcn add <tên>` trong `apps/web`.
 
 ```bash
 docker compose -p kinet-e2e -f docker/compose.prod.yml -f docker/compose.e2e.yml up -d --build --wait
-pnpm e2e
+(cd apps/web && pnpm e2e)
 docker compose -p kinet-e2e -f docker/compose.prod.yml -f docker/compose.e2e.yml down -v
 ```
 

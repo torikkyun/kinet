@@ -16,12 +16,13 @@ get_session: commit cuối request, lỗi thì rollback
 apps/api/
   src/main.py          tạo app, middleware, exception handler, đăng ký router
   src/worker.py        poll bảng outbox mỗi 5 giây, gửi email, thử lại
-  src/core/            config, db, security, context, errors, time, logging
-  src/modules/         identity, workspaces, access, audit, instance, outbox,
+  src/core/            config, db, security, origin, context, errors, pagination,
+                       schemas, time, logging
+  src/modules/         identity, workspaces, access, audit, instance, outbox, health,
                        work_items (M2), planning (M3)
   src/infra/db/        base.py gom model cho Alembic, seed.py
   alembic/versions/
-  tests/{unit,integration,permission_matrix,leak}/
+  tests/{unit,integration,permission_matrix,leak,meta}/
 ```
 
 ## Nền móng dùng chung
@@ -35,22 +36,22 @@ apps/api/
 | Log | `core/logging.py` | JSON kèm request_id; lọc field nhạy cảm |
 | `audit.record()` | `modules/audit` | Diff before/after, bỏ field nhạy cảm, `session.add`, không commit |
 | `outbox.enqueue()` | `modules/outbox` | Ghi việc nền cùng transaction |
-| `policy` | `modules/access/policy.py` | Kiểm tra quyền và chống leo thang (spec 4.4, 4.5), hàm thuần |
+| `policy` | `modules/access/policy.py` | Kiểm tra quyền và chống leo thang hàm thuần |
 | `permission_filter` | `modules/access/filters.py` | Grant + scope → điều kiện `where` cho list và số liệu |
 | `Can` / `Public` / `Authenticated` / `WorkspaceMember` / `Godmode` | `modules/access/deps.py` | Dependency bắt buộc trên mọi route, mỗi route đúng một loại |
 
-Chiều import của `access`: chỉ đọc `models.py` của `identity` và `workspaces` (P6), không import
+Chiều import của `access`: chỉ đọc `models.py` của `identity` và `workspaces`, không import
 `service.py` của chúng. `identity`, `workspaces` và `instance` dùng `access` (gồm `policy.py`) bình
-thường; mọi đường đổi membership phải đi qua hàm chống leo thang trong `access.policy` (K9).
-`instance` được đọc `identity.models` để lấy địa chỉ email của job lỗi (P9), không import
+thường; mọi đường đổi membership phải đi qua hàm chống leo thang trong `access.policy`.
+`instance` được đọc `identity.models` để lấy địa chỉ email của job lỗi, không import
 `identity.service`; `identity` được phép import `workspaces.models` và chỉ được ghi bảng
-`invitation` (P10).
+`invitation`.
 `identity.email` gọi public `instance.service.send_email()`.
 
 Worker dọn `login_throttle` hết cửa sổ và `user_session` hết hạn mỗi giờ một lần, không phải mỗi
 chu kỳ poll 5 giây.
 `audit` chỉ đọc `models.py` của `identity`, `workspaces`, `access` và dùng `access.filters` để lọc
-quyền xem (P9); không import `service.py` của các module đó.
+quyền xem; không import `service.py` của các module đó.
 
 ## DB
 
@@ -71,7 +72,7 @@ có hiệu lực ở request kế tiếp vì mỗi request đọc session và tr
 
 ## Môi trường
 
-- Dev `docker/compose.dev.yml`: `postgres`, `dbx`, `api-dev`, `worker-dev`, `web-dev`, `mailpit`.
-- Test `docker/compose.test.yml`: `postgres-test`, `mailpit`.
+- Dev `docker/compose.dev.yml`: `postgres-dev`, `dbx`, `api-dev`, `worker-dev`, `web-dev`, `mailpit`.
+- Test `docker/compose.test.yml`: `postgres-test`, `api-test`, `mailpit-test`.
 - Prod `docker/compose.prod.yml`: `postgres`, `migrate`, `api`, `worker`, `web`, `caddy`, `backup`.
   `migrate` chạy một lần: `alembic upgrade head` rồi `seed`. `api` và `worker` chờ nó xong.
