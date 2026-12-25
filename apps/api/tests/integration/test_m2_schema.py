@@ -232,7 +232,7 @@ def test_state_and_label_names_are_unique_per_project_ignoring_case(app_engine):
             Label(project_id=graph.project.id, name="bug", color="blue"),
             "ux_label_project_lower_name",
         )
-        # Same names already exist in the other project: _graph committing proves it is allowed.
+        # _graph already commits the same names in the other project.
 
 
 @pytest.mark.parametrize(
