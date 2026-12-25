@@ -8,7 +8,9 @@ import {
   listWorkspaces,
   unarchiveWorkspace,
   updateWorkspace,
+  type Workspace,
   type WorkspaceCreate,
+  type WorkspaceList,
   type WorkspaceUpdate,
 } from "@/api/endpoints/workspaces"
 import { queryKeys } from "@/api/query-keys"
@@ -41,16 +43,26 @@ function invalidateWorkspaceArchiveQueriesOnArchived(
   }
 }
 
+// Thêm workspace vừa tạo vào danh sách đã cache, để điều hướng tới nó không 404 khi refetch lỗi.
+function addCreatedWorkspace(queryClient: QueryClient, workspace: Workspace) {
+  const add = (list: WorkspaceList | undefined) =>
+    list && { ...list, items: [...list.items.filter((item) => item.slug !== workspace.slug), workspace] }
+  queryClient.setQueryData<WorkspaceList>(queryKeys.workspaces, add)
+  queryClient.setQueryData<WorkspaceList>(queryKeys.godWorkspaces, add)
+}
+
 export function useCreateWorkspace() {
   const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: (input: WorkspaceCreate) => createWorkspace(input),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: (workspace) => {
+      addCreatedWorkspace(queryClient, workspace)
+      return Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.godWorkspaces, exact: true }),
         queryClient.invalidateQueries({ queryKey: queryKeys.workspaces, exact: true }),
-      ]),
+      ])
+    },
   })
 }
 

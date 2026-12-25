@@ -17,6 +17,7 @@ import { ApiError } from "@/api/client"
 import { queryKeys } from "@/api/query-keys"
 import {
   useArchiveWorkspace,
+  useCreateWorkspace,
   useUnarchiveWorkspace,
 } from "@/features/workspaces/hooks/use-workspace-admin"
 
@@ -64,6 +65,29 @@ function expectWorkspaceBranchInvalidated(
 
 afterEach(() => {
   vi.clearAllMocks()
+})
+
+describe("create workspace cache (review 14)", () => {
+  it("adds the created workspace to the cached lists before they refetch", async () => {
+    const queryClient = createQueryClient()
+    const existing = { id: "w1", name: "Acme", slug: "acme" }
+    const created = { id: "w2", name: "New", slug: "new" }
+    queryClient.setQueryData(queryKeys.workspaces, { items: [existing], next_cursor: null })
+    queryClient.setQueryData(queryKeys.godWorkspaces, { items: [existing], next_cursor: null })
+    apiMocks.createWorkspace.mockResolvedValueOnce(created)
+    apiMocks.listWorkspaces.mockRejectedValueOnce(new Error("offline"))
+
+    const { result } = renderHook(() => useCreateWorkspace(), { wrapper: createWrapper(queryClient) })
+    await act(async () => {
+      await result.current.mutateAsync({ name: "New", slug: "new" })
+    })
+
+    const slugs = (key: readonly unknown[]) =>
+      (queryClient.getQueryData<{ items: { slug: string }[] }>(key)?.items ?? []).map((item) => item.slug)
+    expect(slugs(queryKeys.workspaces)).toEqual(["acme", "new"])
+    expect(slugs(queryKeys.godWorkspaces)).toEqual(["acme", "new"])
+    queryClient.clear()
+  })
 })
 
 describe("workspace archive mutations", () => {
