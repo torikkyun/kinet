@@ -398,7 +398,7 @@ vẫn hiện được tên sau khi đối tượng bị xóa.
 | POST | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states` | state:create | `201`; state mới nằm cuối |
 | PATCH | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/{state_id}` | state:update | Đổi tên |
 | DELETE | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/{state_id}` | state:delete | `204`; bắt buộc `move_to` (state đích), chuyển mọi item kể cả bị ẩn và đã xóa mềm; `move_to` trùng state đang xóa, không tồn tại, hoặc thuộc project khác → `404 NOT_FOUND` |
-| PUT | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/order` | state:update | Gửi cả danh sách; khác danh sách hiện tại → `409 CONFLICT` |
+| PUT | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/order` | state:update | Gửi cả danh sách; có id của project khác → `404 NOT_FOUND`; khác danh sách hiện tại (kể cả state vừa bị xóa) → `409 CONFLICT` |
 | GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels` | label:read | Danh sách label |
 | POST | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels` | label:create | `201` |
 | PATCH | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels/{label_id}` | label:update | Đổi tên, màu |
@@ -419,5 +419,5 @@ vẫn hiện được tên sau khi đối tượng bị xóa.
 | GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/assignees` | project:read | Người có thể được giao: id và tên, không có email; cần `work_item:create` hoặc `work_item:update` nhóm `assignment` (service xét) |
 
 Route chuẩn bị contract trả `501 NOT_IMPLEMENTED` cho tới khi service của lát tương ứng thay thân hàm.
-Hiện các route state, label, work item, comment và `assignees` (M2) còn là stub `501`; các route khác đã
+Hiện các route work item, comment và `assignees` (M2) còn là stub `501`; các route khác, gồm state và label, đã
 có service. Khi một lát xong, cập nhật mục này và cặp quyền tương ứng trong test ma trận.

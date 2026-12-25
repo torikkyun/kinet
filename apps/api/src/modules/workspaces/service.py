@@ -24,6 +24,7 @@ from src.modules.identity.models import AppUser
 from src.modules.instance.service import smtp_is_configured
 from src.modules.outbox import service as outbox
 from src.modules.outbox.models import Outbox
+from src.modules.work_items.service import seed_project_states
 from src.modules.workspaces.models import (
     Invitation,
     Project,
@@ -390,6 +391,7 @@ def create_project(
         workspace_id=workspace.id,
         project_id=project.id,
     )
+    seed_project_states(session, project)
     return _project_read(session, actor, workspace, project)
 
 

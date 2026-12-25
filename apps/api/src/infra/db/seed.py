@@ -1,6 +1,6 @@
 import logging
 
-from sqlalchemy import text
+from sqlalchemy import exists, select, text
 from sqlalchemy.dialects.postgresql import insert
 
 from src.core.config import settings
@@ -11,6 +11,9 @@ from src.modules.access.catalog import PERMISSION_CATALOG
 from src.modules.access.models import PermissionCatalog
 from src.modules.instance.email import DEFAULT_EMAIL_TEMPLATES
 from src.modules.instance.models import EmailTemplate, InstanceSettings
+from src.modules.work_items.models import State
+from src.modules.work_items.service import seed_project_states
+from src.modules.workspaces.models import Project
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +58,13 @@ def seed() -> None:
                 )
                 .on_conflict_do_nothing(index_elements=["key", "locale"])
             )
+
+        # Projects created before M2 have no states; give them the defaults once.
+        projects_without_states = session.scalars(
+            select(Project).where(~exists().where(State.project_id == Project.id))
+        ).all()
+        for project in projects_without_states:
+            seed_project_states(session, project)
 
         session.execute(
             insert(InstanceSettings)

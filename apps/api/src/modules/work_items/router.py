@@ -5,7 +5,8 @@ from fastapi import APIRouter, Depends, Query
 from src.core.db import SessionDep
 from src.core.errors import AppError, ErrorCode
 from src.core.pagination import CursorDep
-from src.modules.access.deps import Can
+from src.modules.access.deps import Can, CurrentUserDep
+from src.modules.work_items import service
 from src.modules.work_items.schemas import (
     AssigneeFilter,
     AssigneeList,
@@ -47,8 +48,14 @@ _ITEM = _PROJECT + "/work-items/{item_key}"
     response_model=StateList,
     dependencies=[Depends(Can("state", "read"))],
 )
-def list_states(session: SessionDep, pagination: CursorDep) -> StateList:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def list_states(
+    workspace_slug: str,
+    project_key: str,
+    actor: CurrentUserDep,
+    session: SessionDep,
+    pagination: CursorDep,
+) -> StateList:
+    return service.list_states(session, actor, workspace_slug, project_key, pagination)
 
 
 @router.post(
@@ -57,8 +64,14 @@ def list_states(session: SessionDep, pagination: CursorDep) -> StateList:
     status_code=201,
     dependencies=[Depends(Can("state", "create"))],
 )
-def create_state(payload: StateCreate, session: SessionDep) -> StateRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def create_state(
+    workspace_slug: str,
+    project_key: str,
+    payload: StateCreate,
+    actor: CurrentUserDep,
+    session: SessionDep,
+) -> StateRead:
+    return service.create_state(session, actor, workspace_slug, project_key, payload)
 
 
 @router.patch(
@@ -67,9 +80,16 @@ def create_state(payload: StateCreate, session: SessionDep) -> StateRead:
     dependencies=[Depends(Can("state", "update"))],
 )
 def update_state(
-    state_id: UUID, payload: StateUpdate, session: SessionDep
+    workspace_slug: str,
+    project_key: str,
+    state_id: UUID,
+    payload: StateUpdate,
+    actor: CurrentUserDep,
+    session: SessionDep,
 ) -> StateRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+    return service.update_state(
+        session, actor, workspace_slug, project_key, state_id, payload
+    )
 
 
 @router.delete(
@@ -77,8 +97,15 @@ def update_state(
     status_code=204,
     dependencies=[Depends(Can("state", "delete"))],
 )
-def delete_state(state_id: UUID, move_to: UUID, session: SessionDep) -> None:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def delete_state(
+    workspace_slug: str,
+    project_key: str,
+    state_id: UUID,
+    move_to: UUID,
+    actor: CurrentUserDep,
+    session: SessionDep,
+) -> None:
+    service.delete_state(session, actor, workspace_slug, project_key, state_id, move_to)
 
 
 @router.put(
@@ -86,8 +113,14 @@ def delete_state(state_id: UUID, move_to: UUID, session: SessionDep) -> None:
     response_model=StateList,
     dependencies=[Depends(Can("state", "update"))],
 )
-def reorder_states(payload: StateOrder, session: SessionDep) -> StateList:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def reorder_states(
+    workspace_slug: str,
+    project_key: str,
+    payload: StateOrder,
+    actor: CurrentUserDep,
+    session: SessionDep,
+) -> StateList:
+    return service.reorder_states(session, actor, workspace_slug, project_key, payload)
 
 
 @router.get(
@@ -95,8 +128,14 @@ def reorder_states(payload: StateOrder, session: SessionDep) -> StateList:
     response_model=LabelList,
     dependencies=[Depends(Can("label", "read"))],
 )
-def list_labels(session: SessionDep, pagination: CursorDep) -> LabelList:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def list_labels(
+    workspace_slug: str,
+    project_key: str,
+    actor: CurrentUserDep,
+    session: SessionDep,
+    pagination: CursorDep,
+) -> LabelList:
+    return service.list_labels(session, actor, workspace_slug, project_key, pagination)
 
 
 @router.post(
@@ -105,8 +144,14 @@ def list_labels(session: SessionDep, pagination: CursorDep) -> LabelList:
     status_code=201,
     dependencies=[Depends(Can("label", "create"))],
 )
-def create_label(payload: LabelCreate, session: SessionDep) -> LabelRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def create_label(
+    workspace_slug: str,
+    project_key: str,
+    payload: LabelCreate,
+    actor: CurrentUserDep,
+    session: SessionDep,
+) -> LabelRead:
+    return service.create_label(session, actor, workspace_slug, project_key, payload)
 
 
 @router.patch(
@@ -115,9 +160,16 @@ def create_label(payload: LabelCreate, session: SessionDep) -> LabelRead:
     dependencies=[Depends(Can("label", "update"))],
 )
 def update_label(
-    label_id: UUID, payload: LabelUpdate, session: SessionDep
+    workspace_slug: str,
+    project_key: str,
+    label_id: UUID,
+    payload: LabelUpdate,
+    actor: CurrentUserDep,
+    session: SessionDep,
 ) -> LabelRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+    return service.update_label(
+        session, actor, workspace_slug, project_key, label_id, payload
+    )
 
 
 @router.delete(
@@ -125,8 +177,14 @@ def update_label(
     status_code=204,
     dependencies=[Depends(Can("label", "delete"))],
 )
-def delete_label(label_id: UUID, session: SessionDep) -> None:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def delete_label(
+    workspace_slug: str,
+    project_key: str,
+    label_id: UUID,
+    actor: CurrentUserDep,
+    session: SessionDep,
+) -> None:
+    service.delete_label(session, actor, workspace_slug, project_key, label_id)
 
 
 @router.get(
