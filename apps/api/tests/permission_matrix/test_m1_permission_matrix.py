@@ -71,6 +71,7 @@ _M2_ENTITY_CASES = (
     ("label", "create", "POST", "/labels", 201, {"name": "Bug", "color": "red"}, ""),
     ("label", "update", "PATCH", "/labels/{label_id}", 200, {"name": "Bug 2"}, ""),
     ("label", "delete", "DELETE", "/labels/{label_id}", 204, None, ""),
+    ("work_item", "read", "GET", "/work-items", 200, None, ""),
 )
 
 MATRIX_CASES = (
@@ -314,7 +315,7 @@ M2_M3_NO_ENDPOINT_PAIRS = {
 # Pairs whose routes exist but still answer 501. Once a slice implements a route,
 # move its pair out of this set: the test below then fails until it does.
 M2_STUB_PAIRS = {
-    *(("work_item", action) for action in ("read", "create", "update", "delete")),
+    *(("work_item", action) for action in ("create", "update", "delete")),
     *(("comment", action) for action in ("read", "create", "update", "delete")),
 }
 
@@ -323,7 +324,6 @@ _ITEM_PATH = _PROJECT_PATH + "/work-items/{item_key}"
 _SOME_UUID = "0196f0a4-0000-7000-8000-000000000001"
 # (method, path, pair, json body, query string) for every M2 stub route.
 M2_STUB_ROUTES = (
-    ("GET", _PROJECT_PATH + "/work-items", ("work_item", "read"), None, ""),
     (
         "POST",
         _PROJECT_PATH + "/work-items",
@@ -332,7 +332,6 @@ M2_STUB_ROUTES = (
         "",
     ),
     ("GET", _PROJECT_PATH + "/work-items/deleted", ("work_item", "delete"), None, ""),
-    ("GET", _ITEM_PATH, ("work_item", "read"), None, ""),
     ("PATCH", _ITEM_PATH, ("work_item", "update"), {"title": "Stub 2"}, ""),
     ("DELETE", _ITEM_PATH, ("work_item", "delete"), None, ""),
     ("POST", _ITEM_PATH + "/restore", ("work_item", "delete"), None, ""),
@@ -667,7 +666,12 @@ def test_m2_stub_route_list_matches_the_app_routes():
         for method in route.methods
     }
     listed = {(method, path) for method, path, _, _, _ in M2_STUB_ROUTES}
-    assert app_routes == listed
+    # Implemented routes are covered by the matrix and the integration tests.
+    implemented = {
+        ("GET", _PROJECT_PATH + "/work-items"),
+        ("GET", _ITEM_PATH),
+    }
+    assert app_routes == listed | implemented
 
 
 def test_m2_stub_routes_answer_501_for_a_full_grant(client, db_session):

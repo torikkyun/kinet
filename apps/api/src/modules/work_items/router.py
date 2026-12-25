@@ -193,6 +193,9 @@ def delete_label(
     dependencies=[Depends(Can("work_item", "read", any_scope=True))],
 )
 def list_work_items(
+    workspace_slug: str,
+    project_key: str,
+    actor: CurrentUserDep,
     session: SessionDep,
     pagination: CursorDep,
     state: list[UUID] = Query(default=[]),
@@ -204,7 +207,21 @@ def list_work_items(
     parent: str | None = None,
     q: str | None = Query(default=None, max_length=255),
 ) -> WorkItemList:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+    return service.list_work_items(
+        session,
+        actor,
+        workspace_slug,
+        project_key,
+        pagination,
+        state=state,
+        category=category,
+        priority=priority,
+        assignee=assignee,
+        assignee_unavailable=assignee_unavailable,
+        label=label,
+        parent=parent,
+        q=q,
+    )
 
 
 @router.post(
@@ -235,8 +252,14 @@ def list_deleted_work_items(
     response_model=WorkItemRead,
     dependencies=[Depends(Can("work_item", "read", any_scope=True))],
 )
-def get_work_item(item_key: str, session: SessionDep) -> WorkItemRead:
-    raise AppError(ErrorCode.NOT_IMPLEMENTED)
+def get_work_item(
+    workspace_slug: str,
+    project_key: str,
+    item_key: str,
+    actor: CurrentUserDep,
+    session: SessionDep,
+) -> WorkItemRead:
+    return service.get_work_item(session, actor, workspace_slug, project_key, item_key)
 
 
 @router.patch(
