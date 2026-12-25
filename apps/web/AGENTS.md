@@ -53,7 +53,7 @@ Vitest cho logic thuần, Playwright cho luồng chính.
 
 - Khi code: `ponytail`; giao diện: `deslop-ui`, `shadcn`, và `ui-sdk` khi shadcn không có component cần dùng hoặc có nhưng không đáp ứng (xem `DESIGN.md`).
 - Trước khi commit: `tidy`, chỉ trên file vừa sửa.
-- Khi review: `code-review`; thay đổi chạm auth, quyền, token hoặc input từ ngoài thì thêm `security-audit` (chế độ hướng dẫn).
+- Khi review: `code-review`; thay đổi giao diện thì thêm `deslop-ui`, soi trên màn hình thật; thay đổi chạm auth, quyền, token hoặc input từ ngoài thì thêm `security-audit` (chế độ hướng dẫn).
 
 ## Không đụng
 
