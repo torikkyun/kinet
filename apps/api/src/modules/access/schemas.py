@@ -64,6 +64,18 @@ class ProjectCan(BaseModel):
     read_members: bool = False
     update_members: bool = False
     read_audit: bool = False
+    read_work_items: bool = False
+    create_work_item: bool = False
+    assign_work_item: bool = False
+    read_deleted_work_items: bool = False
+    read_states: bool = False
+    read_labels: bool = False
+    create_state: bool = False
+    update_state: bool = False
+    delete_state: bool = False
+    create_label: bool = False
+    update_label: bool = False
+    delete_label: bool = False
 
 
 class MemberCan(BaseModel):

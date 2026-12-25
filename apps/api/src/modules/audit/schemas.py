@@ -12,7 +12,7 @@ from src.core.schemas import ActorType
 class AuditResourceType(StrEnum):
     """resource_type values written to audit_log (docs/api-contract.md).
 
-    M2/M3 add their own names here when they start writing audit rows.
+    M3 adds its own names here when it starts writing audit rows.
     """
 
     USER = "user"
@@ -25,6 +25,11 @@ class AuditResourceType(StrEnum):
     INSTANCE_SETTINGS = "instance_settings"
     SMTP_SETTINGS = "smtp_settings"
     EMAIL_TEMPLATE = "email_template"
+    STATE = "state"
+    LABEL = "label"
+    WORK_ITEM = "work_item"
+    WORK_ITEM_LINK = "work_item_link"
+    COMMENT = "comment"
 
 
 class AuditLogRead(BaseModel):

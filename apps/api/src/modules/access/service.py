@@ -66,6 +66,7 @@ def role_grants(
     rows = session.scalars(
         select(RoleGrant)
         .where(RoleGrant.role_id.in_(ids))
+        .order_by(RoleGrant.role_id, RoleGrant.resource, RoleGrant.action)
         .execution_options(populate_existing=True)
     ).all()
     grouped: dict[UUID, list[RoleGrant]] = {role_id: [] for role_id in ids}
@@ -88,6 +89,7 @@ def workspace_grants(
             WorkspaceMembership.user_id == user_id,
             WorkspaceMembership.workspace_id.in_(ids),
         )
+        .order_by(RoleGrant.role_id, RoleGrant.resource, RoleGrant.action)
         .execution_options(populate_existing=True)
     ).all()
     return _group_grants(rows)
@@ -123,6 +125,7 @@ def project_grants(
             == func.coalesce(ProjectMembership.role_id, WorkspaceMembership.role_id),
         )
         .where(Project.id.in_(ids))
+        .order_by(RoleGrant.role_id, RoleGrant.resource, RoleGrant.action)
         .execution_options(populate_existing=True)
     ).all()
     return _group_grants(rows)
@@ -231,6 +234,7 @@ def _grants_for_users(
             WorkspaceMembership.workspace_id == workspace_id,
             WorkspaceMembership.user_id.in_(user_ids),
         )
+        .order_by(RoleGrant.role_id, RoleGrant.resource, RoleGrant.action)
     ).all()
     return _group_grants(rows)
 
@@ -248,6 +252,7 @@ def _override_grants(
             ProjectMembership.workspace_id == workspace_id,
             ProjectMembership.user_id.in_(user_ids),
         )
+        .order_by(RoleGrant.role_id, RoleGrant.resource, RoleGrant.action)
     ).all()
     grouped: dict[tuple[UUID, UUID], list[RoleGrant]] = {}
     for user_id, project_id, grant in rows:

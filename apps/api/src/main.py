@@ -11,6 +11,7 @@ from src.modules.audit.router import router as audit_router
 from src.modules.health.router import router as health_router
 from src.modules.identity.router import router as identity_router
 from src.modules.instance.router import router as instance_router
+from src.modules.work_items.router import router as work_items_router
 from src.modules.workspaces.router import router as workspaces_router
 
 # FastAPI documents its own HTTPValidationError shape, but every error goes
@@ -74,6 +75,7 @@ def create_app() -> FastAPI:
     app.include_router(access_router)
     app.include_router(identity_router)
     app.include_router(workspaces_router)
+    app.include_router(work_items_router)
     app.include_router(instance_router)
     app.include_router(audit_router)
 

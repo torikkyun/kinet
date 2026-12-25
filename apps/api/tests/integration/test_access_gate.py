@@ -7,16 +7,19 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import event, select
 
+from src.core.context import RequestContextMiddleware
 from src.core.db import SessionLocal, engine
+from src.core.errors import register_exception_handlers
 from src.core.security import generate_token, hash_token
 from src.core.time import utcnow
 from src.main import app
 from src.modules.access import policy
 from src.modules.access.catalog import DEFAULT_ROLE_GRANTS, Grant
-from src.modules.access.deps import SESSION_COOKIE
+from src.modules.access.deps import SESSION_COOKIE, Can
 from src.modules.access.models import PermissionCatalog, Role, RoleGrant
 from src.modules.access.service import (
     can_for_members,
@@ -3482,3 +3485,100 @@ def test_catalog_matrix_has_a_real_route_or_explicitly_future_resource(
     for resource, action, method, url, payload, status in cases:
         response = client.request(method, url, json=payload)
         assert response.status_code == status, (resource, action, response.text)
+
+
+_ITEMS = "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/items"
+
+
+def _scope_gate_app() -> FastAPI:
+    mini = FastAPI()
+    mini.add_middleware(RequestContextMiddleware)
+    register_exception_handlers(mini)
+
+    @mini.get(_ITEMS, dependencies=[Depends(Can("work_item", "read", any_scope=True))])
+    def read_any_scope():
+        return {"ok": True}
+
+    @mini.get(_ITEMS + "/all", dependencies=[Depends(Can("work_item", "read"))])
+    def read_scope_all():
+        return {"ok": True}
+
+    @mini.post(
+        _ITEMS, dependencies=[Depends(Can("work_item", "create", any_scope=True))]
+    )
+    def create_any_scope():
+        return {"ok": True}
+
+    return mini
+
+
+def _scoped_user(session, world, name: str, grants) -> AppUser:
+    user = _user(session)
+    _member(
+        session, user, world.workspace, _role(session, world.workspace, name, grants)
+    )
+    return user
+
+
+def test_any_scope_gate_lets_own_and_assigned_grants_through(db_session):
+    world = _world(db_session)
+    project_read = Grant("project", "read")
+    own = _scoped_user(
+        db_session,
+        world,
+        "Own reader",
+        [project_read, Grant("work_item", "read", scope="own")],
+    )
+    assigned = _scoped_user(
+        db_session,
+        world,
+        "Assigned reader",
+        [project_read, Grant("work_item", "read", scope="assigned")],
+    )
+    ungranted = _scoped_user(db_session, world, "No item grant", [project_read])
+    no_project_read = _scoped_user(
+        db_session,
+        world,
+        "No project read",
+        [Grant("work_item", "read", scope="own")],
+    )
+
+    with TestClient(_scope_gate_app()) as scope_client:
+        for user in (own, assigned):
+            _login(scope_client, db_session, user)
+            assert scope_client.get(_items("KIN")).status_code == 200
+            # Scope all refuses an own or assigned grant, so the gate stays strict.
+            assert scope_client.get(_items("KIN") + "/all").status_code == 403
+
+        _login(scope_client, db_session, ungranted)
+        assert scope_client.get(_items("KIN")).status_code == 403
+
+        _login(scope_client, db_session, no_project_read)
+        assert scope_client.get(_items("KIN")).status_code == 404
+
+
+def test_any_scope_create_gate_is_hidden_on_archived_project(db_session):
+    world = _world(db_session)
+    creator = _scoped_user(
+        db_session,
+        world,
+        "Own creator",
+        [Grant("project", "read"), Grant("work_item", "create")],
+    )
+
+    with TestClient(_scope_gate_app()) as scope_client:
+        _login(scope_client, db_session, creator)
+        assert scope_client.post(_items("KIN")).status_code == 200
+
+        _set_archive_state(
+            db_session,
+            world.workspace,
+            world.project,
+            workspace_archived=False,
+            project_archived=True,
+        )
+        assert scope_client.post(_items("KIN")).status_code == 409
+
+
+def _items(project_key: str) -> str:
+    return _ITEMS.format(workspace_slug="acme", project_key=project_key)

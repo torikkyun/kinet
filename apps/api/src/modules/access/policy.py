@@ -80,7 +80,7 @@ def is_allowed(
     grant. An item that is both `own` and `assigned` is not covered by one
     scope check because the two scopes do not contain each other; call once per
     relation. `Can` is not a substitute for item/comment routes: it only checks
-    scope `all`.
+    scope `all` unless the route passes `any_scope=True`.
     """
     if resource == "comment" and parent_work_item_readable is not True:
         return False
@@ -99,6 +99,14 @@ def is_allowed(
         and _scope_covers(grant.scope, scope)
         and _covers_field_groups(grant, needed_groups)
         for grant in grants
+    )
+
+
+def has_grant(grants: Iterable[GrantLike], resource: str, action: str) -> bool:
+    """A grant of this pair exists at some scope. Only for the `Can(any_scope=True)`
+    gate and the project `can` flags; it is not the final decision."""
+    return any(
+        grant.resource == resource and grant.action == action for grant in grants
     )
 
 
@@ -234,6 +242,18 @@ def project_can(
         return ProjectCan()
     writable = not archived and not workspace_archived
     member_readable = godmode or is_allowed(grants, "member", "read")
+
+    def granted(resource: str, action: str) -> bool:
+        return godmode or has_grant(grants, resource, action)
+
+    def can_assign() -> bool:
+        return granted("work_item", "create") or any(
+            grant.resource == "work_item"
+            and grant.action == "update"
+            and _covers_field_groups(grant, ("assignment",))
+            for grant in grants
+        )
+
     return ProjectCan(
         update=writable and (godmode or is_allowed(grants, "project", "update")),
         archive=(godmode or is_allowed(grants, "project", "delete"))
@@ -247,6 +267,18 @@ def project_can(
             is_allowed(grants, "audit_log", "read")
             and is_allowed(grants, "project", "read")
         ),
+        read_work_items=granted("work_item", "read"),
+        create_work_item=writable and granted("work_item", "create"),
+        assign_work_item=writable and can_assign(),
+        read_deleted_work_items=granted("work_item", "delete"),
+        read_states=granted("state", "read"),
+        read_labels=granted("label", "read"),
+        create_state=writable and granted("state", "create"),
+        update_state=writable and granted("state", "update"),
+        delete_state=writable and granted("state", "delete"),
+        create_label=writable and granted("label", "create"),
+        update_label=writable and granted("label", "update"),
+        delete_label=writable and granted("label", "delete"),
     )
 
 
