@@ -279,7 +279,6 @@ export function MemberInviteDialog({
                       ariaDescribedBy={fieldErrors.has("role_id") ? "member-invite-role-error" : undefined}
                     />
                   )}
-                  <FieldDescription>{t("members.assignableRolesHint")}</FieldDescription>
                   {fieldErrors.has("role_id") && (
                     <FieldError id="member-invite-role-error">{t("errors.VALIDATION_FAILED")}</FieldError>
                   )}
