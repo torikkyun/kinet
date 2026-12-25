@@ -37,6 +37,7 @@ import { MemberDetailSheet } from "./components/member-detail-sheet"
 import { MemberEmailStatus, MemberStatus } from "./components/member-status"
 import { MemberInviteDialog } from "./components/member-invite-dialog"
 import { useMembers, useResendMemberInvite } from "./hooks/use-members"
+import { PageLoading } from "@/components/page-loading"
 
 function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404
@@ -312,7 +313,7 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
     if (workspaces.isError) {
       return <ErrorRetry error={workspaces.error} onRetry={() => void workspaces.refetch()} />
     }
-    return <Skeleton className="h-64 w-full" />
+    return <PageLoading title={t("members.title")} />
   }
   if (!hasWorkspace || !workspace) return <NotFound />
   if (isNotFound(members.error) || isNotFound(projectsQuery.error)) return <NotFound />

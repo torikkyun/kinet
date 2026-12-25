@@ -38,6 +38,7 @@
   },
   "common": {
     "close": "Close",
+    "loading": "Loading…",
     "retry": "Try again",
     "togglePasswordVisibility": "Show or hide password",
     "saving": "Saving…",

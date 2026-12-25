@@ -23,7 +23,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
+import { PageLoading } from "@/components/page-loading"
 import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
 
 import { ArchiveCard } from "./components/archive-card"
@@ -62,7 +62,7 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
       }
       return <ErrorRetry error={workspaces.error} onRetry={() => void workspaces.refetch()} />
     }
-    return <Skeleton className="h-64 w-full" />
+    return <PageLoading title={t("workspaceSettings.title")} />
   }
   if (!currentWorkspace?.can.read) return <NotFound />
   if (updateWorkspace.error instanceof ApiError && updateWorkspace.error.status === 404) {

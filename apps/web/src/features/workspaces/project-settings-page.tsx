@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/card"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
+import { PageLoading } from "@/components/page-loading"
 import { Textarea } from "@/components/ui/textarea"
 import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
 import {
@@ -90,9 +90,9 @@ export function ProjectSettingsPage({
         </div>
       )
     }
-    return <Skeleton className="h-64 w-full" />
+    return <PageLoading />
   }
-  if (!values) return <Skeleton className="h-64 w-full" />
+  if (!values) return <PageLoading title={project.name} />
 
   const canUpdate = project.can.update
   if (updateProject.error instanceof ApiError && updateProject.error.status === 404) {

@@ -454,7 +454,8 @@ describe("AuditLogView filtering", () => {
 
     render(<AuditHarness source={source} />, { wrapper: createWrapper })
 
-    expect((await screen.findByRole("status")).textContent).toBe("All records shown.")
+    const endOfList = await screen.findByText("All records shown.")
+    expect(endOfList.getAttribute("role")).toBe("status")
   })
 
   it("applies each date preset to the audit API filters", async () => {

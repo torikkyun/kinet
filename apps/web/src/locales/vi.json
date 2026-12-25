@@ -38,6 +38,7 @@
   },
   "common": {
     "close": "Đóng",
+    "loading": "Đang tải…",
     "retry": "Thử lại",
     "togglePasswordVisibility": "Hiện hoặc ẩn mật khẩu",
     "saving": "Đang lưu…",

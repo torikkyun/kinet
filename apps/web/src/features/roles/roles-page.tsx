@@ -45,7 +45,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import { Skeleton } from "@/components/ui/skeleton"
 import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
 import type { Workspace } from "@/api/endpoints/workspaces"
 
@@ -71,6 +70,7 @@ import {
   useRoles,
   useUpdateRole,
 } from "./hooks/use-roles"
+import { PageLoading } from "@/components/page-loading"
 
 type RoleDialogMode = RoleFormMode | "delete"
 type DiscardIntent =
@@ -770,6 +770,7 @@ function RolesContent({
 }
 
 export function RolesPage({ workspaceSlug }: { workspaceSlug: string }) {
+  const { t } = useTranslation()
   const { workspace, workspaces } = useCurrentWorkspace()
   const canReadRoles =
     workspace?.slug === workspaceSlug && workspace.can.read_roles
@@ -777,7 +778,7 @@ export function RolesPage({ workspaceSlug }: { workspaceSlug: string }) {
   const catalogQuery = usePermissionCatalog(canReadRoles)
 
   if (!workspace) {
-    if (workspaces.isLoading) return <Skeleton className="h-64 w-full" />
+    if (workspaces.isLoading) return <PageLoading title={t("roles.title")} />
     if (workspaces.isError) {
       return <ErrorRetry error={workspaces.error} onRetry={() => void workspaces.refetch()} />
     }
@@ -800,7 +801,7 @@ export function RolesPage({ workspaceSlug }: { workspaceSlug: string }) {
     )
   }
   if (!rolesQuery.data || !catalogQuery.data)
-    return <Skeleton className="h-64 w-full" />
+    return <PageLoading title={t("roles.title")} />
 
   return (
     <RolesContent

@@ -30,6 +30,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
 import { useCreateProject, useProjects } from "@/hooks/use-projects"
+import { PageLoading } from "@/components/page-loading"
 import { formatDate } from "@/lib/format-date"
 
 import { suggestProjectKey } from "./project-form"
@@ -161,7 +162,7 @@ export function ProjectsPage() {
       if (projects.error instanceof ApiError && projects.error.status === 404) return <NotFound />
       return <ErrorRetry error={projects.error} onRetry={() => void projects.refetch()} />
     }
-    return <Skeleton className="h-64 w-full" />
+    return <PageLoading title={t("projects.title")} />
   }
 
   const canCreate = workspace.can.create_project

@@ -24,7 +24,6 @@ import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { formatDateTime } from "@/lib/format-date"
@@ -45,6 +44,7 @@ import {
 import { AuditDiff } from "./audit-diff"
 import { AuditFilters } from "./audit-filters"
 import { CopyRequestId } from "./copy-request-id"
+import { PageLoading } from "@/components/page-loading"
 
 function actorName(
   record: AuditLog,
@@ -271,7 +271,7 @@ export function AuditLogView({
   if (actors.isError && actorError instanceof ApiError && actorError.status === 404) {
     return <NotFound />
   }
-  if (logs.isLoading || actors.isLoading) return <Skeleton className="h-72 w-full" />
+  if (logs.isLoading || actors.isLoading) return <PageLoading title={t("workspaceNav.audit")} description={description} />
   if ((!logs.data && logs.isError) || actors.isError) {
     const error = logs.isError ? logError : actorError
     return (

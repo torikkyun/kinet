@@ -42,7 +42,6 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
   TableBody,
@@ -54,6 +53,7 @@ import {
 import { useMe } from "@/hooks/use-me"
 
 import { useGodUsers, usePatchGodUser } from "./hooks/use-god-users"
+import { PageLoading } from "@/components/page-loading"
 
 type UserAction = "disable" | "enable" | "grant" | "revoke" | "email"
 
@@ -373,13 +373,7 @@ export function GodUsersPage() {
       }
       return <ErrorRetry error={users.error} onRetry={() => void users.refetch()} />
     }
-    return (
-      <div className="flex flex-col gap-3">
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-      </div>
-    )
+    return <PageLoading title={t("godNav.users")} />
   }
 
   const copy = dialog ? actionCopy(dialog.action, dialog.user.name, t) : null

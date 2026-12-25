@@ -16,7 +16,6 @@ import { ErrorRetry } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
 
 import { AuditLogView } from "./components/audit-log-view"
 import type { AuditDataSource } from "./hooks/use-audit"
@@ -25,6 +24,7 @@ import {
   auditWorkspaceFromScope,
   type AuditSearch,
 } from "./audit-utils"
+import { PageLoading } from "@/components/page-loading"
 
 export function GodAuditPage() {
   const { t } = useTranslation()
@@ -64,7 +64,7 @@ export function GodAuditPage() {
     void navigate({ search: {} })
   }
 
-  if (workspacesQuery.isLoading) return <Skeleton className="h-72 w-full" />
+  if (workspacesQuery.isLoading) return <PageLoading title={t("workspaceNav.audit")} description={t("audit.godDescription")} />
   if (workspacesQuery.isError) {
     if (workspacesQuery.error instanceof ApiError && workspacesQuery.error.status === 404) {
       return <NotFound />
@@ -76,7 +76,7 @@ export function GodAuditPage() {
       />
     )
   }
-  if (!workspacesQuery.data) return <Skeleton className="h-72 w-full" />
+  if (!workspacesQuery.data) return <PageLoading title={t("workspaceNav.audit")} description={t("audit.godDescription")} />
   if (
     workspaceSlug &&
     projectsQuery.isError &&
