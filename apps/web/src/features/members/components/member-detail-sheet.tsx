@@ -225,7 +225,7 @@ export function MemberDetailSheet({
                 <span className="break-all text-xs text-muted-foreground">{member.email}</span>
               )}
             </div>
-            <MemberStatus member={member} />
+            {member.status !== "active" && <MemberStatus member={member} />}
           </div>
         </SheetHeader>
         <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-4">

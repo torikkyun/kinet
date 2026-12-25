@@ -24,8 +24,12 @@ export function MemberStatus({ member }: { member: WorkspaceMember }) {
 
   return (
     <div className="flex flex-col items-start gap-1">
-      <Badge variant={statusVariants[member.status]}>{t(`members.status.${member.status}`)}</Badge>
-      {member.status === "invited" && member.invite && (
+      {member.status === "active" ? (
+        <span>{t("members.status.active")}</span>
+      ) : (
+        <Badge variant={statusVariants[member.status]}>{t(`members.status.${member.status}`)}</Badge>
+      )}
+      {member.status === "invited" && member.invite && member.invite.status !== "sent" && (
         <Badge variant={member.invite.status === "failed" ? "destructive" : "outline"}>
           {t(`members.inviteStatus.${member.invite.status}`)}
         </Badge>

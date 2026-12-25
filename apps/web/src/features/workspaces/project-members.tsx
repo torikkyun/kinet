@@ -92,9 +92,11 @@ export function ProjectMembers({
                           <span className="break-words font-medium">
                             {member.name || member.email}
                           </span>
-                          <Badge variant={statusVariants[member.status]}>
-                            {t(`members.status.${member.status}`)}
-                          </Badge>
+                          {member.status !== "active" && (
+                            <Badge variant={statusVariants[member.status]}>
+                              {t(`members.status.${member.status}`)}
+                            </Badge>
+                          )}
                         </div>
                         {member.name && (
                           <span className="break-all text-sm text-muted-foreground">
@@ -107,13 +109,11 @@ export function ProjectMembers({
                           ) : (
                             <span>{member.role_name}</span>
                           )}
-                          <span className="text-sm text-muted-foreground">
-                            {t(
-                              member.is_override
-                                ? "members.projectOverride"
-                                : "members.workspaceRole",
-                            )}
-                          </span>
+                          {member.is_override && (
+                            <span className="text-sm text-muted-foreground">
+                              {t("members.projectOverride")}
+                            </span>
+                          )}
                         </div>
                       </div>
                       {canManage && (

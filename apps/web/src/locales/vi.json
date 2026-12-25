@@ -505,7 +505,6 @@
     },
     "inviteStatus": {
       "sending": "Đang gửi",
-      "sent": "Đã gửi",
       "failed": "Gửi lỗi",
       "needsResend": "Cần gửi lại"
     },

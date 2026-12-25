@@ -297,9 +297,11 @@ export function GodWorkspacesPage() {
                     {workspace.slug}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={workspace.archived_at ? "secondary" : "outline"}>
-                      {t(workspace.archived_at ? "godWorkspaces.archived" : "godWorkspaces.active")}
-                    </Badge>
+                    {workspace.archived_at ? (
+                      <Badge variant="secondary">{t("godWorkspaces.archived")}</Badge>
+                    ) : (
+                      <span>{t("godWorkspaces.active")}</span>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}

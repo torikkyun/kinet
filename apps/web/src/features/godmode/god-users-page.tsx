@@ -133,18 +133,18 @@ function UserIdentity({
 
 function UserStatusBadge({ user }: { user: GodUser }) {
   const { t } = useTranslation()
+  const label = t(`audit.userStatuses.${user.status}`)
 
-  return (
-    <Badge variant={user.status === "disabled" ? "secondary" : "outline"}>
-      {t(`audit.userStatuses.${user.status}`)}
-    </Badge>
-  )
+  if (user.status === "active") return <span>{label}</span>
+  return <Badge variant={user.status === "disabled" ? "destructive" : "outline"}>{label}</Badge>
 }
 
 function UserKindBadge({ user }: { user: GodUser }) {
   const { t } = useTranslation()
+  const label = t(`godUsers.kinds.${user.kind}`)
 
-  return <Badge variant="secondary">{t(`godUsers.kinds.${user.kind}`)}</Badge>
+  if (user.kind === "human") return <span>{label}</span>
+  return <Badge variant="secondary">{label}</Badge>
 }
 
 function UserGodmodeBadge({ user }: { user: GodUser }) {

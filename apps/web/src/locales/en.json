@@ -505,7 +505,6 @@
     },
     "inviteStatus": {
       "sending": "Sending",
-      "sent": "Sent",
       "failed": "Failed",
       "needsResend": "Needs resend"
     },
