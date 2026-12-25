@@ -42,6 +42,15 @@ describe("ProfileForm save button", () => {
     fireEvent.change(screen.getByLabelText(i18n.t("account.name")), { target: { value: "Renamed" } })
     expect(save.hasAttribute("disabled")).toBe(false)
   })
+
+  it("ignores spaces the server would trim from the name", () => {
+    profileState.error = null
+    render(<ProfileForm me={user} />)
+
+    fireEvent.change(screen.getByLabelText(i18n.t("account.name")), { target: { value: user.name + "   " } })
+
+    expect(screen.getByRole("button", { name: i18n.t("account.save") }).hasAttribute("disabled")).toBe(true)
+  })
 })
 
 describe("ProfileForm field validation", () => {

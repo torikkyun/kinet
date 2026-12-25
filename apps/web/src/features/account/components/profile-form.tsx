@@ -25,7 +25,7 @@ export function ProfileForm({ me }: { me: Me }) {
   const [locale, setLocale] = useState<Language | null>(null)
   const fieldErrors = getApiFieldErrors(updateProfile.error)
   const hasVisibleFieldErrors = fieldErrors.has("name") || fieldErrors.has("locale")
-  const dirty = name !== me.name || (locale !== null && locale !== me.locale)
+  const dirty = name.trim() !== me.name || (locale !== null && locale !== me.locale)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
