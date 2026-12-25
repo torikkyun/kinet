@@ -36,7 +36,7 @@ Python 3.14, FastAPI, SQLModel/SQLAlchemy sync, Alembic, PostgreSQL 18, psycopg,
 - Router mỏng: khai báo quyền → gọi service → `response_model`. Không query trong router.
 - **Mọi route khai báo đúng một trong `Public`, `Authenticated`, `WorkspaceMember`,
   `Can(resource, action)`, `Godmode`.** Test meta fail nếu thiếu hoặc khai báo hai loại.
-- **Service không gọi `commit()`.** Mỗi request một transaction, commit ở cuối request trong `get_session`.
+- **Không file nào trong `modules/` gọi `commit()`.** Mỗi request một transaction, commit ở cuối request trong `get_session`.
   Route luôn dùng `SessionDep` (`Depends(get_session, scope="function")`) để commit xong trước khi gửi response.
 - **Mọi mutation gọi `audit.record()`** cho từng entity bị đổi, cùng transaction.
 - Email và việc nền: `outbox.enqueue()` cùng transaction, worker gửi. Không gọi SMTP trong request (trừ gửi thử SMTP của godmode).

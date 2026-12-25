@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
 
 permissions:
@@ -153,17 +153,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Services must not commit (unit of work owns the transaction)
+      - name: Module files must not commit (unit of work owns the transaction)
         run: |
           if [ ! -d apps/api/src/modules ]; then
             echo "::error::apps/api/src/modules is missing; guard cannot scan it"
             exit 1
           fi
-          if grep -rnE '\.commit[[:space:]]*\(' apps/api/src/modules --include='service.py'; then
-            echo "::error::apps/api/src/modules/**/service.py calls commit(); commit only in get_session"
+          if grep -rnE '\.commit[[:space:]]*\(' apps/api/src/modules --include='*.py'; then
+            echo "::error::apps/api/src/modules/**/*.py calls commit(); commit only in get_session"
             exit 1
           fi
-          echo "ok: no commit() in module services"
+          echo "ok: no commit() in module files"
 
       - name: Permissions must not compare role names
         run: |
