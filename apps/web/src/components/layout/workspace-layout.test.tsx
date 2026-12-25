@@ -40,6 +40,16 @@ afterEach(() => {
 })
 
 describe("WorkspaceLayout", () => {
+  it("shows a titled, busy loading state while workspaces load", () => {
+    const data = state.data
+    state.data = undefined as unknown as typeof data
+    const { container } = render(<WorkspaceLayout />)
+    state.data = data
+
+    expect(container.querySelector("[aria-busy=\"true\"]")).not.toBeNull()
+    expect(screen.getByRole("status", { name: i18n.t("common.loading") })).toBeTruthy()
+  })
+
   it("renders an archived workspace opened from its URL with a read-only notice", () => {
     render(<WorkspaceLayout />)
 

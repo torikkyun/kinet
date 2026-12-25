@@ -6,7 +6,7 @@ import { ErrorAlert } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
+import { PageLoading } from "@/components/page-loading"
 import { useWorkspaces } from "@/hooks/use-workspaces"
 
 export function WorkspaceLayout() {
@@ -25,7 +25,7 @@ export function WorkspaceLayout() {
         </div>
       )
     }
-    return <Skeleton className="h-64 w-full" />
+    return <PageLoading />
   }
 
   const workspace = workspaces.data.items.find((item) => item.slug === workspaceSlug)
