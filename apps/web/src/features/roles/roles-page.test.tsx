@@ -72,6 +72,7 @@ const routerStore = vi.hoisted(() => {
     },
     navigate(options: {
       search?: (previous: Record<string, unknown>) => Record<string, unknown>
+      ignoreBlocker?: boolean
     }) {
       const nextSearch = options.search ? options.search(store.search) : store.search
       const apply = () => {
@@ -85,7 +86,7 @@ const routerStore = vi.hoisted(() => {
         current: { pathname: "/w/acme/roles", search: store.search },
         next: { pathname: "/w/acme/roles", search: nextSearch },
       })
-      if (blocked) {
+      if (blocked && !options.ignoreBlocker) {
         store.pending = apply
         mocks.route.status = "blocked"
         store.notify()
@@ -1393,6 +1394,7 @@ describe("RolesPage", () => {
 
 describe("RolesPage role in the URL (U7)", () => {
   beforeEach(() => {
+    i18n.changeLanguage("en")
     mocks.route.options = null
     routerStore.search = {}
     mocks.catalog = permissions
@@ -1405,6 +1407,18 @@ describe("RolesPage role in the URL (U7)", () => {
       { ...role(0, "Owner"), can: { clone: true, delete: true, update: true } },
       role(1, "Viewer"),
     ]
+  })
+
+  it("reports NOT_FOUND from a dirty save without asking to discard changes", async () => {
+    mocks.mutations.grants.mutateAsync.mockRejectedValueOnce(new ApiError(404, "NOT_FOUND"))
+    routerStore.search = { role: "role-0" }
+    render(<RolesPage workspaceSlug="acme" />)
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Workspace: Read" }))
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+
+    await vi.waitFor(() => expect(screen.getByText("Resource not found.")).toBeTruthy())
+    expect(screen.queryByRole("alertdialog")).toBeNull()
   })
 
   it("selects the role named in the URL", () => {

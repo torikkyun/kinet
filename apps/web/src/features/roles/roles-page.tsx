@@ -246,8 +246,11 @@ function RolesContent({
   // The URL holds the selected role, so Back and Forward move between roles.
   const { role: selectedRoleId } = useSearch({ from: "/_app/w/$workspaceSlug/roles" })
   const navigate = useNavigate({ from: "/w/$workspaceSlug/roles" })
-  function writeRoleToUrl(roleId: string | undefined, replace = true) {
-    void navigate({ search: (previous) => ({ ...previous, role: roleId }), replace })
+  function writeRoleToUrl(
+    roleId: string | undefined,
+    { replace = true, ignoreBlocker = false } = {},
+  ) {
+    void navigate({ search: (previous) => ({ ...previous, role: roleId }), replace, ignoreBlocker })
   }
   const [draftState, setDraftState] = useState<{
     roleId: string
@@ -345,7 +348,7 @@ function RolesContent({
       setPageError(null)
       grantsMutation.reset()
     }
-    writeRoleToUrl(roleId, false)
+    writeRoleToUrl(roleId, { replace: false })
   }
 
   function cancelDiscard() {
@@ -399,7 +402,8 @@ function RolesContent({
   function handleNotFound(error: unknown) {
     if (!isNotFound(error)) return false
     setPageError(error)
-    writeRoleToUrl(undefined)
+    // The role is gone, so this change must not ask about the unsaved draft that is being dropped.
+    writeRoleToUrl(undefined, { ignoreBlocker: true })
     setDraftState(null)
     grantsMutation.reset()
     setDialog(null)
