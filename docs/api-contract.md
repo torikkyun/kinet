@@ -196,7 +196,8 @@ Audit cấp workspace chỉ yêu cầu `audit_log:read` trên role workspace.
   hoặc có mặt trong `PATCH` (kể cả `null`) trả `501 NOT_IMPLEMENTED`, không lưu gì, cho tới lát cấu trúc (lát 4).
 - Danh sách `GET .../work-items` nhận `state`, `category`, `priority`, `assignee` (UUID hoặc `none` = chưa
   giao, lặp được; giá trị khác → `422`), `assignee_unavailable`, `label`, `parent`, `q`. Tham số lặp:
-  `?state=…&state=…`.
+  `?state=…&state=…`. `assignee` và `assignee_unavailable` cùng nói về người nhận, nên gửi cả hai thì
+  ghép bằng HOẶC (item khớp một trong hai); các bộ lọc khác luôn ghép bằng VÀ.
 - `label_ids` trùng nhau trong cùng một request (tạo hoặc sửa) → `422`, không lưu gì.
 - `GET .../comments` trả `403` khi người gọi đọc được item nhưng thiếu `comment:read`: FE ẩn phần bình luận
   của item đó, không hiện lỗi.

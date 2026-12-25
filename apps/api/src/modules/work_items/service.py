@@ -751,7 +751,9 @@ def list_work_items(
     q: str | None,
 ) -> WorkItemList:
     """Newest first (by number). Filters combine with AND; values of one filter
-    combine with OR. Each filter runs in the database."""
+    combine with OR. `assignee` and `assignee_unavailable` both name the
+    assignee, so they combine with OR between them. Each filter runs in the
+    database."""
     workspace, project, grants = _readable_project(
         session, actor, workspace_slug, project_key
     )
@@ -796,6 +798,8 @@ def list_work_items(
                 )
             )
         )
+    # Both filters name the assignee, so one OR covers them (spec 3.3).
+    who: list[ColumnElement[bool]] = []
     if assignee:
         holds = []
         ids = [value for value in assignee if value != "none"]
@@ -803,11 +807,17 @@ def list_work_items(
             holds.append(WorkItem.assignee_id.in_(ids))
         if "none" in assignee:
             holds.append(WorkItem.assignee_id.is_(None))
-        conditions.append(or_(*holds))
+        who.append(or_(*holds))
     if assignee_unavailable:
-        # Spec 3.3: assigned, but no longer able to take work (3.5).
-        conditions.append(WorkItem.assignee_id.is_not(None))
-        conditions.append(~WorkItem.assignee_id.in_(list(available)))
+        # Assigned, but no longer able to take work (spec 3.5).
+        who.append(
+            and_(
+                WorkItem.assignee_id.is_not(None),
+                ~WorkItem.assignee_id.in_(list(available)),
+            )
+        )
+    if who:
+        conditions.append(or_(*who))
     term = rules.search_text(q) if q is not None else ""
     if term:
         if "\x00" in term:
