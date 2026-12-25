@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -11,21 +11,22 @@ import { FieldLabel } from "@/components/ui/field"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAssignableRoles, useUpdateProjectMember } from "@/hooks/use-projects"
 
-// Picks a project role for one member row; nothing is saved until the user presses save.
+// Mounted only while its row is open, so the role list loads on open, not when the sheet opens.
 export function ProjectRoleForm({
   workspaceSlug,
   project,
   member,
   memberProject,
-  disabled,
+  onDone,
 }: {
   workspaceSlug: string
   project: Project
   member: Pick<WorkspaceMember, "user_id" | "name" | "email">
   memberProject: MemberProjectRead
-  disabled: boolean
+  onDone: () => void
 }) {
   const { t } = useTranslation()
+  const selectId = `member-project-role-${project.key}`
   const roles = useAssignableRoles(workspaceSlug, project.key)
   const update = useUpdateProjectMember(workspaceSlug, project.key)
   const [roleId, setRoleId] = useState<string | null>(null)
@@ -33,6 +34,10 @@ export function ProjectRoleForm({
     roles.data?.items.filter(
       (role) => !memberProject.is_override || role.id !== memberProject.role_id,
     ) ?? []
+
+  useEffect(() => {
+    if (!roles.isLoading) document.getElementById(selectId)?.focus()
+  }, [roles.isLoading, selectId])
 
   async function save() {
     if (!roleId || update.isPending) return
@@ -45,23 +50,29 @@ export function ProjectRoleForm({
           project: project.key,
         }),
       )
-      setRoleId(null)
+      onDone()
     } catch {
-      // The mutation error stays visible in this row.
+      // The error stays in this row and the selected role stays put.
     }
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void save()
+      }}
+    >
       <div className="flex flex-wrap items-center gap-2">
-        <FieldLabel htmlFor={`member-project-role-${project.key}`} className="sr-only">
+        <FieldLabel htmlFor={selectId} className="sr-only">
           {t("members.roleFor", { name: member.name || member.email, project: project.name })}
         </FieldLabel>
         {roles.isLoading ? (
           <Skeleton className="h-8 w-full sm:w-56" />
         ) : (
           <RoleSelect
-            id={`member-project-role-${project.key}`}
+            id={selectId}
             roles={options}
             value={roleId}
             onValueChange={(value) => {
@@ -69,19 +80,20 @@ export function ProjectRoleForm({
               update.reset()
             }}
             placeholder={t("members.chooseRole")}
-            disabled={
-              disabled || roles.isError || roles.isFetching || update.isPending || options.length === 0
-            }
+            disabled={roles.isError || roles.isFetching || update.isPending || options.length === 0}
           />
         )}
-        {roleId && (
-          <Button type="button" size="sm" onClick={() => void save()} disabled={update.isPending}>
+        <div className="flex gap-2">
+          <Button type="submit" size="sm" disabled={!roleId || roles.isError || update.isPending}>
             {update.isPending ? t("common.saving") : t("members.saveOverride")}
           </Button>
-        )}
+          <Button type="button" size="sm" variant="outline" onClick={onDone} disabled={update.isPending}>
+            {t("projects.cancel")}
+          </Button>
+        </div>
       </div>
       {roles.isError && <ErrorAlert error={roles.error} />}
       {update.isError && <ErrorAlert error={update.error} />}
-    </div>
+    </form>
   )
 }

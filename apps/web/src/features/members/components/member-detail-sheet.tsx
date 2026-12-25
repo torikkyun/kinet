@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
@@ -107,7 +107,16 @@ export function MemberDetailSheet({
   const updateMember = useUpdateMember(workspaceSlug)
   const removeMember = useRemoveMember(workspaceSlug)
   const [roleId, setRoleId] = useState<string | null>(member.role_id ?? null)
+  const [editingProject, setEditingProject] = useState<string | null>(null)
+  // Set when a row's form closes; the effect below moves focus back to that row's opener.
+  const [focusProject, setFocusProject] = useState<string | null>(null)
   const [removeDialogProject, setRemoveDialogProject] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (focusProject === null) return
+    document.getElementById(`member-project-role-open-${focusProject}`)?.focus()
+    setFocusProject(null)
+  }, [focusProject])
   const [confirmRevoke, setConfirmRevoke] = useState(false)
   // After a revoke the page moves focus itself, so base-ui must not restore it to the removed row.
   const revoked = useRef(false)
@@ -374,8 +383,8 @@ export function MemberDetailSheet({
                     return (
                       <li key={projectMember.project_key} className="flex flex-col gap-3">
                         {index > 0 && <Separator />}
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex min-w-0 flex-col gap-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex min-w-0 flex-1 flex-col gap-1">
                             <span className="flex min-w-0 gap-2">
                               <span className="font-medium">{projectMember.project_key}</span>
                               <span className="truncate font-normal text-muted-foreground">
@@ -393,30 +402,61 @@ export function MemberDetailSheet({
                               )}
                             </div>
                           </div>
-                          {canManageProject && projectMember.is_override && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              disabled={!projectMember.can.delete || !project}
-                              onClick={() =>
-                                setRemoveDialogProject(projectMember.project_key)
-                              }
-                              aria-label={t("members.removeOverrideShort", {
-                                project: projectMember.project_key,
-                              })}
-                            >
-                              {t("members.removeOverride")}
-                            </Button>
+                          {canManageProject && (
+                            <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                              {editingProject !== projectMember.project_key && (
+                                <Button
+                                  id={`member-project-role-open-${projectMember.project_key}`}
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={
+                                    !projectMember.can.update || !project || editingProject !== null
+                                  }
+                                  onClick={() => setEditingProject(projectMember.project_key)}
+                                  aria-label={t(
+                                    projectMember.is_override
+                                      ? "members.changeOverride"
+                                      : "members.setOverride",
+                                    { project: projectMember.project_key },
+                                  )}
+                                >
+                                  {t(
+                                    projectMember.is_override
+                                      ? "members.changeOverrideShort"
+                                      : "members.setOverrideShort",
+                                  )}
+                                </Button>
+                              )}
+                              {projectMember.is_override && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={!projectMember.can.delete || !project}
+                                  onClick={() =>
+                                    setRemoveDialogProject(projectMember.project_key)
+                                  }
+                                  aria-label={t("members.removeOverrideShort", {
+                                    project: projectMember.project_key,
+                                  })}
+                                >
+                                  {t("members.removeOverride")}
+                                </Button>
+                              )}
+                            </div>
                           )}
                         </div>
-                        {canManageProject && project && (
+                        {canManageProject && project && editingProject === projectMember.project_key && (
                           <ProjectRoleForm
                             workspaceSlug={workspaceSlug}
                             project={project}
                             member={member}
                             memberProject={projectMember}
-                            disabled={!projectMember.can.update}
+                            onDone={() => {
+                              setEditingProject(null)
+                              setFocusProject(projectMember.project_key)
+                            }}
                           />
                         )}
                         {rowBlocked && !allRowsBlocked && (
