@@ -30,7 +30,10 @@ const CLIENT = {
   newPassword: "client-new-password",
 }
 const WORKSPACE = { name: "E2E Workspace", slug: "e2e-ws" }
-const PROJECT_A = { name: "Project Alpha", key: "ALPHA" }
+const PROJECT_A = {
+  name: "Project Alpha: long client portal, order management and partner onboarding for all regions and teams",
+  key: "ALPHA",
+}
 const PROJECT_B = { name: "Project Bravo", key: "BRAVO" }
 const ROLE_NAME = "Project reader"
 const NOT_FOUND_TITLE = "Page not found"
