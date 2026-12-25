@@ -42,7 +42,7 @@ export function AuditDateFilter({
     <Field>
       <FieldLabel htmlFor="audit-date">{t("audit.dateRange")}</FieldLabel>
       <Popover>
-        <PopoverTrigger render={<Button id="audit-date" variant="outline" className="justify-between font-normal" />}>
+        <PopoverTrigger render={<Button id="audit-date" variant="outline" className="justify-between border-input font-normal" />}>
           <span className="truncate">{dateLabel}</span>
           <ChevronDownIcon data-icon="inline-end" />
         </PopoverTrigger>
