@@ -51,6 +51,7 @@ LabelName = StateName
 Title = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=255),
+    BeforeValidator(_normalize_name),
     AfterValidator(reject_control_characters),
 ]
 Description = Annotated[

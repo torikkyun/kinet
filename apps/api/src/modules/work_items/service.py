@@ -660,7 +660,7 @@ def _summaries(
         select(WorkItemLabel.work_item_id, Label)
         .join(Label, Label.id == WorkItemLabel.label_id)
         .where(WorkItemLabel.work_item_id.in_(ids))
-        .order_by(Label.name, Label.id)
+        .order_by(func.lower(Label.name), Label.id)
     ):
         labels[item_id].append(_label_view(label))
     parents = {
@@ -802,11 +802,12 @@ def list_work_items(
         # Spec 3.3: assigned, but no longer able to take work (3.5).
         conditions.append(WorkItem.assignee_id.is_not(None))
         conditions.append(~WorkItem.assignee_id.in_(list(available)))
-    if q is not None and q != "":
-        if "\x00" in q:
+    term = rules.search_text(q) if q is not None else ""
+    if term:
+        if "\x00" in term:
             return WorkItemList()
-        holds = [WorkItem.title.ilike(f"%{rules.escape_like(q)}%", escape="\\")]
-        number = rules.search_number(q, project.key)
+        holds = [WorkItem.title.ilike(f"%{rules.escape_like(term)}%", escape="\\")]
+        number = rules.search_number(term, project.key)
         if number is not None:
             holds.append(WorkItem.number == number)
         conditions.append(or_(*holds))

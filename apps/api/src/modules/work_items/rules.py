@@ -1,6 +1,7 @@
 """Pure work item rules: no session, no clock. Service code passes the values in."""
 
 import re
+import unicodedata
 from collections.abc import Iterable
 from datetime import datetime
 from typing import Any
@@ -83,6 +84,11 @@ def search_number(term: str, project_key: str) -> int | None:
     if _NUMBER.fullmatch(term):
         return int(term)
     return item_number(term, project_key)
+
+
+def search_text(term: str) -> str:
+    """NFC and trimmed, as titles are stored. Empty means no title search."""
+    return unicodedata.normalize("NFC", term).strip()
 
 
 def escape_like(text: str) -> str:

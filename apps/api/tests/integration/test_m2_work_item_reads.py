@@ -543,3 +543,92 @@ def test_labels_are_listed_on_visible_items_only(client, world):
         for item in body["items"]
     }
     assert labels == {"KIN-4": [], "KIN-1": ["Bug"]}
+
+
+@pytest.mark.parametrize("who", ["own", "assigned"])
+@pytest.mark.parametrize(
+    "name",
+    ["label", "state", "category", "priority", "assignee", "assignee_unavailable", "q"],
+)
+def test_hidden_item_never_matches_a_filter(client, world, db_session, who, name):
+    project = _project(db_session, world)
+    owner = _user(db_session, world, "owner")
+    gone, _ = _user_session(db_session)
+    gone.status = "disabled"
+    gone_id = gone.id
+    db_session.commit()
+    hidden = _item(
+        db_session,
+        project,
+        _state(db_session, world, "Todo"),
+        30,
+        creator=owner,
+        title="Leakproof item",
+        assignee=gone,
+        priority="urgent",
+    )
+    db_session.add(
+        WorkItemLabel(
+            work_item_id=hidden.id, label_id=world.label_id, project_id=project.id
+        )
+    )
+    db_session.commit()
+    params = {
+        "label": {"label": [str(world.label_id)]},
+        "state": {"state": [str(world.todo_id)]},
+        "category": {"category": ["unstarted"]},
+        "priority": {"priority": ["urgent"]},
+        "assignee": {"assignee": [str(gone_id)]},
+        "assignee_unavailable": {"assignee_unavailable": "true"},
+        "q": {"q": "Leakproof"},
+    }[name]
+    _as(client, world, who)
+    response = client.get(_base(world), params=params)
+    assert "KIN-30" not in _keys(response)
+    assert "Leakproof" not in response.text
+
+
+def test_search_matches_nfc_titles_typed_in_nfd(client, world, db_session):
+    import unicodedata
+
+    project = _project(db_session, world)
+    title = "Đăng nhập lỗi"
+    _item(
+        db_session,
+        project,
+        _state(db_session, world, "Todo"),
+        40,
+        creator=_user(db_session, world, "owner"),
+        title=title,
+    )
+    db_session.commit()
+    _as(client, world, "owner")
+    nfd = unicodedata.normalize("NFD", "  Đăng nhập  ")
+    assert _keys(client.get(_base(world), params={"q": nfd})) == ["KIN-40"]
+    # A blank search is the same as no search.
+    assert len(_keys(client.get(_base(world), params={"q": "   "}))) == 5
+
+
+def test_labels_sort_by_name_ignoring_case(client, world, db_session):
+    project = _project(db_session, world)
+    item = _item(
+        db_session,
+        project,
+        _state(db_session, world, "Todo"),
+        41,
+        creator=_user(db_session, world, "owner"),
+        title="Labels",
+    )
+    for name in ("Beta", "alpha"):
+        label = Label(project_id=project.id, name=name, color="blue")
+        db_session.add(label)
+        db_session.flush()
+        db_session.add(
+            WorkItemLabel(
+                work_item_id=item.id, label_id=label.id, project_id=project.id
+            )
+        )
+    db_session.commit()
+    _as(client, world, "owner")
+    body = client.get(_base(world) + "/KIN-41").json()
+    assert [label["name"] for label in body["labels"]] == ["alpha", "Beta"]
