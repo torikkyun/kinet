@@ -165,7 +165,7 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
                     setName(event.target.value)
                     updateWorkspace.reset()
                   }}
-                  disabled={!canUpdate}
+                  readOnly={!canUpdate}
                   required
                 />
                 {fieldErrors.has("name") && (

@@ -109,7 +109,7 @@ export function ProjectSettingsPage({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!hasChanges) return
+    if (!hasChanges || !canUpdate) return
     updateProject.reset()
     try {
       const updatedProject = await updateProject.mutateAsync(changes)
@@ -204,7 +204,7 @@ export function ProjectSettingsPage({
                     setValues({ ...values, name: event.target.value })
                     updateProject.reset()
                   }}
-                  disabled={!canUpdate}
+                  readOnly={!canUpdate}
                   required
                 />
                 {fieldErrors.has("name") && (
@@ -226,7 +226,7 @@ export function ProjectSettingsPage({
                     setValues({ ...values, description: event.target.value })
                     updateProject.reset()
                   }}
-                  disabled={!canUpdate}
+                  readOnly={!canUpdate}
                 />
                 {fieldErrors.has("description") && (
                   <FieldError id="project-settings-description-error">{t("errors.VALIDATION_FAILED")}</FieldError>
@@ -248,7 +248,7 @@ export function ProjectSettingsPage({
                       setValues({ ...values, start_date: start_date ?? "" })
                       updateProject.reset()
                     }}
-                    disabled={!canUpdate}
+                    readOnly={!canUpdate}
                   />
                   {fieldErrors.has("start_date") && (
                     <SdkFieldError id="project-settings-start-date-error" className="text-sm font-normal text-destructive">
@@ -271,7 +271,7 @@ export function ProjectSettingsPage({
                       setValues({ ...values, target_date: target_date ?? "" })
                       updateProject.reset()
                     }}
-                    disabled={!canUpdate}
+                    readOnly={!canUpdate}
                   />
                   {fieldErrors.has("target_date") && (
                     <SdkFieldError id="project-settings-target-date-error" className="text-sm font-normal text-destructive">
