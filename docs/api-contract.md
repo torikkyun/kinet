@@ -23,6 +23,11 @@ File này giữ quy ước, mã lỗi và luật nghiệp vụ mà OpenAPI khôn
   ký tự; body template email 50.000; SMTP `username` 320, `password` 1.000; `overrides` của lời mời
   200 phần tử. Tên người (`name`) không chứa ký tự điều khiển. Email tối đa 320 ký tự, không chứa
   `, ; : < > ( ) [ ] \ "` ở hai bên `@`, và không chứa chuỗi `=?`.
+- Work item (M2): tiêu đề 1–255 ký tự, một dòng; mô tả Markdown tối đa 50.000 ký tự; state và label
+  tên 1–50 ký tự, một dòng, không phân biệt hoa thường trong project; comment 1–20.000 ký tự, không chỉ
+  gồm khoảng trắng; `label_ids` tối đa 50; `state_ids` khi xếp thứ tự 1–200 phần tử, không trùng;
+  `estimate` 0–999.999,99 với tối đa 2 số lẻ. Gửi `null` cho `title`, `state_id`, `priority`, `label_ids`
+  khi sửa item thì `422`.
 
 ## Auth
 
@@ -46,13 +51,16 @@ File này giữ quy ước, mã lỗi và luật nghiệp vụ mà OpenAPI khôn
 
 ## `can`
 
-Mọi giá trị là boolean. Workspace hoặc project đã archive thì các khóa ghi là `false`, trừ khóa của
-thao tác vẫn được phép (unarchive, thu hồi membership).
+Mọi giá trị là boolean, trừ `work_item.update` là danh sách nhóm field (rỗng nghĩa là không sửa được
+item này). Workspace hoặc project đã archive thì các khóa ghi là `false`, trừ khóa của thao tác vẫn
+được phép (unarchive, thu hồi membership).
 
 | Tài nguyên | Khóa |
 | --- | --- |
 | Workspace (kể cả trong list) | `read`, `update`, `archive`, `create_project`, `read_members`, `create_member`, `update_member`, `delete_member`, `read_roles`, `manage_roles`, `read_audit` |
-| Project (kể cả trong list) | `update`, `archive`, `read_members`, `update_members`, `read_audit` |
+| Project (kể cả trong list) | `update`, `archive`, `read_members`, `update_members`, `read_audit`, `read_work_items`, `create_work_item`, `assign_work_item`, `read_deleted_work_items`, `read_states`, `create_state`, `update_state`, `delete_state`, `read_labels`, `create_label`, `update_label`, `delete_label` |
+| Work item (kể cả trong list) | `update` (danh sách nhóm field), `delete`, `comment` |
+| Comment | `update`, `delete` |
 | Member workspace | `update`, `delete`, `resend_invite` |
 | Override project | `update`, `delete` |
 | Role | `update`, `delete`, `clone` |
@@ -63,6 +71,12 @@ Ví dụ workspace: `{"read": true, "update": false, "archive": false, "create_p
 
 `update_member`, `delete_member` nói người gọi có grant đó ở workspace: false thì FE ẩn nút; true mà
 `can` của member là false thì FE tắt nút và nêu lý do chung.
+
+- `read_work_items`, `read_deleted_work_items`, `read_states`, `read_labels` không bị tắt khi archive.
+  `read_work_items` và `read_deleted_work_items` là true khi có grant tương ứng ở bất kỳ scope nào; đây
+  chỉ là gợi ý cho FE, quyết định trên từng item vẫn ở server.
+- `assign_work_item` là true khi có `work_item:create`, hoặc `work_item:update` có nhóm `assignment`
+  ở bất kỳ scope nào. Field_groups rỗng nghĩa là mọi nhóm.
 
 - `MemberRead.projects` (một dòng mỗi project) **chỉ gồm project mà người gọi đọc được**
   (`project:read`). Mỗi dòng có `project_key`, `project_name`, `role_id`/`role_name` (role hiệu lực
@@ -101,6 +115,7 @@ Ví dụ workspace: `{"read": true, "update": false, "archive": false, "create_p
 | 401 | `INVALID_CREDENTIALS` | Login sai password, user invited hoặc disabled |
 | 403 | `FORBIDDEN` | Đọc được nhưng không được thao tác |
 | 403 | `ORIGIN_FORBIDDEN` | Mutation từ origin không cho phép |
+| 403 | `WORK_ITEM_FIELD_FORBIDDEN` | Sửa item có field ngoài nhóm được phép; `params.fields` liệt kê field, không lưu gì |
 | 403 | `SETUP_TOKEN_INVALID` | `/setup` có `SETUP_TOKEN` nhưng token gửi lên sai |
 | 403 | `SELF_MODIFY_FORBIDDEN` | Người không phải godmode tự đổi role hoặc rời workspace; mọi người dùng bị cấm tự disable hoặc tự đổi cờ godmode |
 | 403 | `ESCALATION_FORBIDDEN` | Gán/đổi/thu hồi role vượt quyền người thao tác |
@@ -115,6 +130,11 @@ Ví dụ workspace: `{"read": true, "update": false, "archive": false, "create_p
 | 409 | `PROJECT_KEY_TAKEN` | Key project đã dùng trong workspace |
 | 409 | `ROLE_NAME_TAKEN` | Tên role đã dùng trong workspace (không phân biệt hoa thường) |
 | 409 | `ROLE_IN_USE` | Xóa role đang được gán |
+| 409 | `STATE_NAME_TAKEN` | Tên state đã dùng trong project (không phân biệt hoa thường) |
+| 409 | `LABEL_NAME_TAKEN` | Tên label đã dùng trong project (không phân biệt hoa thường) |
+| 409 | `STATE_REQUIRED` | Xóa state làm project hết state nhóm `backlog`/`unstarted`, hoặc hết nhóm `completed` |
+| 409 | `ASSIGNEE_INVALID` | Người nhận không có membership đang `active` trong workspace, hoặc không có `project:read`; cùng lỗi khi user không tồn tại |
+| 409 | `WORK_ITEM_STRUCTURE_INVALID` | Quan hệ không hợp lệ: vòng `blocks`, quá 2 cấp, tự nối, trùng, cha cũ bị ẩn, con khi cha còn bị xóa. Không kèm chi tiết |
 | 409 | `ARCHIVED` | Ghi vào workspace/project đã archive |
 | 409 | `SMTP_NOT_CONFIGURED` | Cần gửi email nhưng chưa cấu hình SMTP |
 | 422 | `VALIDATION_FAILED` | Input sai; `params.errors: [{"loc": [...], "type": "..."}]` |
@@ -138,12 +158,43 @@ commit contract.
 | `Authenticated` | Có session hợp lệ của user active |
 | `WorkspaceMember` | Có membership trong workspace trên URL (kể cả role trống), hoặc godmode. Không có → 404 |
 | `Can(resource, action)` | Có grant (resource, action). Cấp workspace xét role workspace; cấp project xét role override của project nếu có, ngược lại role workspace. Godmode luôn qua |
+| `Can(…, any_scope=True)` | Chỉ đòi có grant (resource, action) ở scope nào đó. Dùng cho `work_item` và `comment`: service quyết định theo từng item, nên gate không được từ chối người có scope `own` hoặc `assigned` trước khi service xét |
 | `Godmode` | Không phải godmode → 404; riêng sửa role trả 403 nếu họ có `role:read` |
 
 `Can` xử lý theo thứ tự: chưa đăng nhập → 401; không đọc được tài nguyên → 404; đọc được nhưng thiếu
 quyền → 403; đã archive mà ghi → 409 `ARCHIVED`.
 
 Audit cấp project yêu cầu role hiệu lực đồng thời có `audit_log:read` và `project:read`.
+
+## Work item
+
+- `item_key` là `KIN-12`: phần đầu phải là key của project, chữ hoa và số, không có số 0 ở đầu. Sai
+  dạng hoặc khác key project → `404`.
+- Item đọc được khi có `work_item:read` với scope khớp (`all`; `own` = người tạo; `assigned` = đang giao
+  cho người gọi). Ngoài ra trả `404`, giống item không tồn tại. Mọi thao tác trên item đều đòi đọc được
+  item trước.
+- Nhóm field khi sửa (`work_item:update`, `can.update`):
+
+| Nhóm | Field |
+| --- | --- |
+| `content` | `title`, `description` |
+| `state` | `state_id` |
+| `schedule` | `start_date`, `due_date`, `estimate`, `priority` |
+| `assignment` | `assignee_id` |
+| `classification` | `label_ids` |
+| `structure` | `parent_key`, và thêm/gỡ link |
+
+  Mọi field **được gửi** (kể cả gửi giá trị cũ) phải thuộc nhóm được phép, nếu không thì
+  `WORK_ITEM_FIELD_FORBIDDEN`.
+- `assignee` trên item: `available: false` khi người đó bị vô hiệu, đã rời workspace, hoặc không mở được
+  project. Tên vẫn hiện.
+- `links[].type` nhìn từ item trên URL: `blocks` (item này chặn đích), `blocked_by` (đích chặn item này),
+  `relates` (hai chiều). DB chỉ lưu `blocks` và `relates`; `blocked_by` là cách xem của `blocks` ngược chiều.
+- `parent_key` là key của cha (`KIN-3`); tối đa 2 cấp.
+- Danh sách `GET .../work-items` nhận `state`, `category`, `priority`, `assignee` (UUID hoặc `none` = chưa
+  giao, lặp được), `assignee_unavailable`, `label`, `parent`, `q`. Tham số lặp: `?state=…&state=…`.
+- Audit `resource_type` mới của M2: `state`, `label`, `work_item`, `work_item_link`, `comment` (xem bảng
+  dưới).
 Audit cấp workspace chỉ yêu cầu `audit_log:read` trên role workspace.
 
 ## Phân trang và lọc
@@ -268,9 +319,14 @@ cùng một dạng):
 | project_membership | user_id | có | có |
 | instance_settings, smtp_settings | `1` | null | null |
 | email_template | `key:locale` | null | null |
+| state | state_id | có | có |
+| label | label_id | có | có |
+| work_item | work_item_id | có | có |
+| work_item_link | `source_id:target_id:type` | có | có |
+| comment | `work_item_id:comment_id` | có | có |
 
-Bản ghi `create` và `delete` của role phải có `name` trong `changes` để màn hình audit vẫn hiện được
-tên role sau khi role bị xóa.
+Bản ghi `create` và `delete` của role, state và label phải có `name` trong `changes` để màn hình audit
+vẫn hiện được tên sau khi đối tượng bị xóa.
 
 ## Endpoint
 
@@ -333,5 +389,30 @@ tên role sau khi role bị xóa.
 | GET | `/api/v1/audit-logs.csv` | Godmode | Export CSV, gồm cấp instance |
 | GET | `/api/v1/workspaces/{workspace_slug}/audit-actors` | WorkspaceMember | Người thực hiện trong phạm vi workspace |
 | GET | `/api/v1/audit-actors` | Godmode | Người thực hiện mọi workspace; lọc `workspace` tùy chọn |
+| GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states` | state:read | Danh sách state theo vị trí |
+| POST | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states` | state:create | `201`; state mới nằm cuối |
+| PATCH | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/{state_id}` | state:update | Đổi tên |
+| DELETE | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/{state_id}` | state:delete | `204`; bắt buộc `move_to` (state đích), chuyển mọi item kể cả bị ẩn và đã xóa mềm |
+| PUT | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/order` | state:update | Gửi cả danh sách; khác danh sách hiện tại → `409 CONFLICT` |
+| GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels` | label:read | Danh sách label |
+| POST | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels` | label:create | `201` |
+| PATCH | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels/{label_id}` | label:update | Đổi tên, màu |
+| DELETE | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels/{label_id}` | label:delete | `204`; gỡ label khỏi mọi item |
+| GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items` | work_item:read | Lọc, phân trang; không có mô tả |
+| POST | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items` | work_item:create | `201`, trả item một lần |
+| GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/deleted` | work_item:delete | Item đã xóa mềm mà người gọi xóa được; đọc được cả khi project archive |
+| GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}` | work_item:read | Kèm mô tả, con, link |
+| PATCH | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}` | work_item:update | Chỉ field được gửi; xem nhóm field |
+| DELETE | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}` | work_item:delete | `204`, xóa mềm cùng các con chưa xóa |
+| POST | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}/restore` | work_item:delete | Khôi phục item và các con xóa cùng lần |
+| POST | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}/links` | work_item:update | `201`; nhóm `structure` |
+| DELETE | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}/links/{link_id}` | work_item:update | `204`; nhóm `structure` |
+| GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}/comments` | comment:read | Cũ trước, mới sau |
+| POST | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}/comments` | comment:create | `201` |
+| PATCH | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}/comments/{comment_id}` | comment:update | Đánh dấu "đã sửa" |
+| DELETE | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}/comments/{comment_id}` | comment:delete | `204`, xóa hẳn |
+| GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/assignees` | project:read | Người có thể được giao: id và tên, không có email; cần `work_item:create` hoặc `work_item:update` nhóm `assignment` (service xét) |
 
-Route chuẩn bị contract trả `501 NOT_IMPLEMENTED` cho tới khi service của lát tương ứng thay thân hàm. Hiện mọi route đã có service, không còn route nào trả `501`; mã `NOT_IMPLEMENTED` vẫn giữ trong bảng lỗi.
+Route chuẩn bị contract trả `501 NOT_IMPLEMENTED` cho tới khi service của lát tương ứng thay thân hàm.
+Hiện các route state, label, work item, comment và `assignees` (M2) còn là stub `501`; các route khác đã
+có service. Khi một lát xong, cập nhật mục này và cặp quyền tương ứng trong test ma trận.
