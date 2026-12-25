@@ -150,7 +150,6 @@ export function GodAuditPage() {
       description={t("audit.godDescription")}
       projects={projects}
       projectsLoading={Boolean(workspaceSlug) && projectsQuery.isLoading}
-      workspaces={workspaces}
       source={source}
       search={search}
       updateSearch={updateSearch}

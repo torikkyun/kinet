@@ -372,7 +372,7 @@ export function auditTargetName(
     return undefined
   }
   if (record.resource_type === "email_template" && record.resource_id) {
-    return record.resource_id.replace(":", " · ")
+    return record.resource_id.replace(":", " ")
   }
   const resourceId = record.resource_type === "role_grant"
     ? auditGrantDetails(record)?.roleId ?? record.resource_id?.split(":", 1)[0]

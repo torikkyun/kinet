@@ -5,6 +5,7 @@ import { cn } from "cn"
 import type { AuditLog } from "@/api/endpoints/audit"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { formatDateTime } from "@/lib/format-date"
 
 import { auditDiffChanges, displayAuditValue } from "../audit-utils"
 
@@ -51,7 +52,7 @@ function auditDiffValue(
     ISO_DATE_TIME.test(value) &&
     !Number.isNaN(Date.parse(value))
   ) {
-    return new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "medium" }).format(new Date(value))
+    return formatDateTime(value, language, { seconds: true }) ?? value
   }
   if (typeof value === "boolean") {
     return t(value ? "audit.yes" : "audit.no")

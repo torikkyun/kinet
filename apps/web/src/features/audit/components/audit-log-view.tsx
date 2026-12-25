@@ -1,13 +1,13 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 import type { ReactNode } from "react"
 import {
-  ArrowDownIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   ChevronUpIcon,
   DownloadIcon,
   ListFilterIcon,
   Loader2Icon,
+  ScrollTextIcon,
   SettingsIcon,
   XIcon,
 } from "lucide-react"
@@ -20,7 +20,6 @@ import { ErrorAlert, ErrorRetry } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
 import { PageHeader } from "@/components/page-header"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
@@ -28,6 +27,7 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTi
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useIsMobile } from "@/hooks/use-mobile"
+import { formatDateTime } from "@/lib/format-date"
 import { initials } from "@/lib/initials"
 
 import { useAuditActors, useAuditExport, useAuditLogs, type AuditDataSource } from "../hooks/use-audit"
@@ -37,7 +37,6 @@ import {
   auditTargetName,
   auditTimeParts,
   auditWorkspaceFromScope,
-  formatAuditDate,
   groupAuditRequests,
   mergeAuditPages,
   shortAuditId,
@@ -81,7 +80,6 @@ export function AuditLogView({
   description,
   projects = [],
   projectsLoading = false,
-  workspaces = [],
   source,
   search,
   updateSearch,
@@ -94,7 +92,6 @@ export function AuditLogView({
   description: string
   projects?: { id: string; key: string; name: string; archived?: boolean }[]
   projectsLoading?: boolean
-  workspaces?: { slug: string; name: string }[]
   source: AuditDataSource
   search: AuditSearch
   updateSearch: (patch: Partial<AuditSearch>) => void
@@ -144,7 +141,7 @@ export function AuditLogView({
   // A workspace scope shows the project filter while its project list loads.
   const showProjectFilter = scopeFilter
     ? Boolean(auditWorkspaceFromScope(search.scope))
-    : projects.length > 0
+    : projects.length > 0 || Boolean(search.project)
   const actorError = actors.error
   const logError = logs.error
   const projectName = (record: AuditLog) => {
@@ -208,10 +205,7 @@ export function AuditLogView({
       ? recordTitle(record)
       : auditTargetName(record, merged.names) ?? recordTitle(record)
   const timeLabel = (record: AuditLog) =>
-    new Intl.DateTimeFormat(i18n.language, {
-      dateStyle: "medium",
-      timeStyle: "medium",
-    }).format(new Date(record.occurred_at))
+    formatDateTime(record.occurred_at, i18n.language, { seconds: true }) ?? record.occurred_at
   const shortTimeLabel = (record: AuditLog) => {
     const parts = auditTimeParts(record.occurred_at, i18n.language)
     const day = parts.relativeDay ? t(`audit.${parts.relativeDay}`) : parts.date
@@ -296,72 +290,13 @@ export function AuditLogView({
     )
   }
   const actorItems = actors.data ?? []
-  const activeFilterChips: {
-    key: string
-    label: string
-    clear: Partial<AuditSearch>
-  }[] = []
-  if (search.scope) {
-    const workspaceSlug = auditWorkspaceFromScope(search.scope)
-    const workspaceName = workspaces.find((workspace) => workspace.slug === workspaceSlug)?.name
-    activeFilterChips.push({
-      key: "scope",
-      label: `${t("audit.scope")}: ${search.scope === "instance"
-        ? t("audit.instanceScope")
-        : workspaceName ?? workspaceSlug}`,
-      clear: { scope: undefined, project: undefined },
-    })
-  }
-  if (search.actor_type) {
-    const selectedActor = actorItems.find((actor) =>
-      actor.actor_type === search.actor_type &&
-      (actor.actor_type === "system" || actor.actor_id === search.actor_id),
-    )
-    activeFilterChips.push({
-      key: "actor",
-      label: `${t("audit.actor")}: ${selectedActor?.name ?? t(`audit.actorTypes.${search.actor_type}`)}`,
-      clear: { actor_type: undefined, actor_id: undefined },
-    })
-  }
-  if (search.resource_type) {
-    activeFilterChips.push({
-      key: "resource_type",
-      label: `${t("audit.resourceType")}: ${t(`audit.resourceTypes.${search.resource_type}`)}`,
-      clear: { resource_type: undefined },
-    })
-  }
-  if (search.project) {
-    const selectedProject = projects.find((project) => project.key === search.project)
-    let projectText = search.project
-    if (selectedProject) {
-      projectText = selectedProject.archived
-        ? `${selectedProject.key} · ${t("audit.archivedProject")}`
-        : selectedProject.key
-    }
-    activeFilterChips.push({
-      key: "project",
-      label: `${t("audit.project")}: ${projectText}`,
-      clear: { project: undefined },
-    })
-  }
-  if (search.from || search.to) {
-    const dates = [search.from, search.to].filter((date): date is string => Boolean(date))
-    activeFilterChips.push({
-      key: "date",
-      label: `${t("audit.dateRange")}: ${dates
-        .map((date) => formatAuditDate(date, i18n.language))
-        .join(" – ")}`,
-      clear: { from: undefined, to: undefined },
-    })
-  }
-  if (search.request_id) {
-    activeFilterChips.push({
-      key: "request_id",
-      label: `${t("audit.requestId")}: ${shortAuditId(search.request_id)}`,
-      clear: { request_id: undefined },
-    })
-  }
-
+  const activeFilterCount = [
+    search.actor_type,
+    search.resource_type,
+    search.project,
+    search.from || search.to,
+    search.request_id,
+  ].filter(Boolean).length
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <PageHeader title={t("workspaceNav.audit")} description={description}>
@@ -384,7 +319,7 @@ export function AuditLogView({
             <CollapsibleTrigger render={<Button variant="outline" className="w-full justify-start" />}>
               <ListFilterIcon data-icon="inline-start" />
               {t("audit.filters")}
-              {activeFilterChips.length > 0 && ` (${activeFilterChips.length})`}
+              {activeFilterCount > 0 && ` (${activeFilterCount})`}
               <ChevronDownIcon data-icon="inline-end" className="ml-auto" />
             </CollapsibleTrigger>
             <CollapsibleContent>
@@ -415,20 +350,7 @@ export function AuditLogView({
           />
         )}
         {activeFilters && (
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("audit.activeFilters")}>
-            {activeFilterChips.map((filter) => (
-              <Button
-                key={filter.key}
-                variant="secondary"
-                size="xs"
-                className="max-w-full whitespace-normal break-words"
-                aria-label={t("audit.removeFilter", { filter: filter.label })}
-                onClick={() => changeFilters(filter.clear)}
-              >
-                {filter.label}
-                <XIcon data-icon="inline-end" />
-              </Button>
-            ))}
+          <div>
             <Button variant="ghost" size="xs" onClick={clearAllFilters}>
               {t("audit.clearFilters")}
             </Button>
@@ -439,7 +361,7 @@ export function AuditLogView({
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <ArrowDownIcon />
+              <ScrollTextIcon />
             </EmptyMedia>
             <EmptyTitle>{t(activeFilters ? "audit.noMatchesTitle" : "audit.emptyTitle")}</EmptyTitle>
             <EmptyDescription>
@@ -452,10 +374,7 @@ export function AuditLogView({
         </Empty>
       ) : (
         <div className="flex min-w-0 flex-col gap-4">
-          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <ArrowDownIcon />
-            {t("audit.newestFirst")}
-          </p>
+          <p className="text-sm text-muted-foreground">{t("audit.newestFirst")}</p>
           <div className={cn("hidden min-w-0 md:block", logs.isPlaceholderData && "opacity-60")}>
             <Table className="table-fixed">
               <TableHeader>
@@ -497,7 +416,7 @@ export function AuditLogView({
                             <Avatar size="sm">
                               <AvatarFallback>
                                 {lead.actor_type === "system"
-                                  ? <SettingsIcon aria-hidden="true" />
+                                  ? <SettingsIcon aria-hidden="true" className="size-3" />
                                   : initials(actorName(lead, merged.names, t))}
                               </AvatarFallback>
                             </Avatar>
@@ -578,18 +497,17 @@ export function AuditLogView({
                         <Avatar size="sm">
                           <AvatarFallback>
                             {lead.actor_type === "system"
-                              ? <SettingsIcon aria-hidden="true" />
+                              ? <SettingsIcon aria-hidden="true" className="size-3" />
                               : initials(actorName(lead, merged.names, t))}
                           </AvatarFallback>
                         </Avatar>
                         <span className="min-w-0 break-words">
-                          {actorName(lead, merged.names, t)}&nbsp;<span aria-hidden>·</span>
+                          {actorName(lead, merged.names, t)}
                         </span>
                         <span className="whitespace-nowrap">
                           <time dateTime={lead.occurred_at} title={timeLabel(lead)}>
                             {shortTimeLabel(lead)}
                           </time>
-                          &nbsp;<span aria-hidden>·</span>
                         </span>
                         <span className="min-w-0 break-words" title={location.title}>{location.label}</span>
                       </span>
@@ -609,11 +527,9 @@ export function AuditLogView({
                           <li key={record.id} data-audit-group-record className="flex min-w-0 items-start justify-between gap-2 border-t py-2">
                             <span className="min-w-0 break-words">
                               <span className="font-medium">{actionLabel(record)}</span>
-                              <span className="text-muted-foreground">
-                                {" · "}
-                                {recordTitle(record)}
-                                {" · "}
-                                {locationName(record)}
+                              <span className="flex flex-wrap gap-x-1.5 text-muted-foreground">
+                                <span>{recordTitle(record)}</span>
+                                <span>{locationName(record)}</span>
                               </span>
                             </span>
                             {openButton(record)}
@@ -637,9 +553,7 @@ export function AuditLogView({
             </div>
           )}
           {!logs.hasNextPage && (
-            <p className="text-center text-sm text-muted-foreground" role="status">
-              {t("audit.endOfList")}
-            </p>
+            <p className="sr-only" role="status">{t("audit.endOfList")}</p>
           )}
         </div>
       )}
@@ -687,10 +601,8 @@ export function AuditLogView({
                       {opened.workspace_id
                         ? merged.names[opened.workspace_id] ?? shortAuditId(opened.workspace_id)
                         : t("audit.instance")}
-                      {projectName(opened) && ` · ${projectName(opened)}`}
+                      {projectName(opened) && <span className="block">{projectName(opened)}</span>}
                     </dd>
-                    <dt className="text-muted-foreground">{t("audit.resourceType")}</dt>
-                    <dd><Badge variant="outline">{t(`audit.resourceTypes.${opened.resource_type}`, { defaultValue: opened.resource_type })}</Badge></dd>
                     <dt className="text-muted-foreground">{t("audit.ip")}</dt>
                     <dd>{opened.ip ?? t("audit.notAvailable")}</dd>
                     <dt className="text-muted-foreground">{t("audit.userAgent")}</dt>

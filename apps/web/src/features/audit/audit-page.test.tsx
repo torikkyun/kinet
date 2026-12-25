@@ -23,6 +23,7 @@ import {
   auditFiltersFromSearch,
   type AuditSearch,
 } from "@/features/audit/audit-utils"
+import { formatDateTime } from "@/lib/format-date"
 import { i18n } from "@/lib/i18n"
 
 afterEach(cleanup)
@@ -234,7 +235,7 @@ describe("AuditLogView filtering", () => {
     fireEvent.click(await screen.findByRole("combobox", { name: "Project" }))
 
     expect(await screen.findByRole("option", {
-      name: "ARCH · Archived project · Archived",
+      name: "ARCH Archived project (Archived)",
     })).toBeTruthy()
   })
 
@@ -307,10 +308,7 @@ describe("AuditLogView filtering", () => {
       listActors: async () => [],
       exportLogs: async () => new Blob(),
     }
-    const formatted = new Intl.DateTimeFormat(i18n.language, {
-      dateStyle: "medium",
-      timeStyle: "medium",
-    }).format(new Date("2026-12-21T03:00:00Z"))
+    const formatted = formatDateTime("2026-12-21T03:00:00Z", i18n.language, { seconds: true }) ?? ""
 
     render(<AuditHarness source={source} />, { wrapper: createWrapper })
     fireEvent.click((await screen.findAllByRole("button", { name: /View details/ }))[0])
@@ -352,7 +350,7 @@ describe("AuditLogView filtering", () => {
     expect(within(dialog).getByText("Editors")).not.toBeNull()
   })
 
-  it("keeps each separator dot inside the mobile item before it", async () => {
+  it("separates the mobile item's metadata with spacing, not dots", async () => {
     const source: AuditDataSource = {
       listLogs: async () => ({ items: [record], names: {}, next_cursor: null }),
       listActors: async () => [],
@@ -369,10 +367,7 @@ describe("AuditLogView filtering", () => {
       (dot) => dot.textContent === "·",
     )
 
-    expect(dots).toHaveLength(2)
-    for (const dot of dots) {
-      expect(dot.parentElement?.className).not.toContain("flex-wrap")
-    }
+    expect(dots).toHaveLength(0)
   })
 
   it("shows the project filter while a workspace's projects load and keeps it disabled", async () => {
@@ -491,5 +486,63 @@ describe("AuditLogView filtering", () => {
         )
       })
     }
+  })
+})
+
+describe("AuditLogView filter controls", () => {
+  beforeEach(() => {
+    void i18n.changeLanguage("en")
+  })
+
+  afterEach(() => {
+    void i18n.changeLanguage("vi")
+  })
+
+  it("clears a request ID from its own field", async () => {
+    const source: AuditDataSource = {
+      listLogs: async () => ({ items: [], names: {}, next_cursor: null }),
+      listActors: async () => [],
+      exportLogs: async () => new Blob(),
+    }
+
+    render(<AuditHarness source={source} />, { wrapper: createWrapper })
+    const input = await screen.findByLabelText("Request ID")
+    fireEvent.change(input, { target: { value: "req-123" } })
+    fireEvent.keyDown(input, { key: "Enter" })
+
+    fireEvent.click(await screen.findByRole("button", { name: "Clear request ID" }))
+
+    expect((screen.getByLabelText("Request ID") as HTMLInputElement).value).toBe("")
+    expect(screen.queryByRole("button", { name: "Clear request ID" })).toBeNull()
+  })
+
+  it("lets the project filter be cleared when the URL names a project that is not listed", async () => {
+    const updateSearch = vi.fn()
+    const source: AuditDataSource = {
+      listLogs: async () => ({ items: [], names: {}, next_cursor: null }),
+      listActors: async () => [],
+      exportLogs: async () => new Blob(),
+    }
+
+    render(
+      <AuditLogView
+        scopeKey="workspace:acme"
+        description=""
+        projects={[]}
+        exportScope="acme"
+        source={source}
+        search={{ project: "GONE" }}
+        updateSearch={updateSearch}
+        clearFilters={() => {}}
+      />,
+      { wrapper: createWrapper },
+    )
+    const trigger = await screen.findByRole("combobox", { name: "Project" })
+    expect((trigger as HTMLButtonElement).disabled).toBe(false)
+
+    fireEvent.click(trigger)
+    fireEvent.click(await screen.findByRole("option", { name: i18n.t("audit.allProjects") }))
+
+    expect(updateSearch).toHaveBeenCalledWith({ project: undefined })
   })
 })

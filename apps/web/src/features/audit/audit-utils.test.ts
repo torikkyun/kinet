@@ -243,7 +243,7 @@ describe("audit diff", () => {
     } satisfies AuditLog
 
     expect(auditTargetName(settings, {})).toBeUndefined()
-    expect(auditTargetName(template, {})).toBe("invite · vi")
+    expect(auditTargetName(template, {})).toBe("invite vi")
   })
 
   it("uses the failed login email when the API has no resource ID", () => {

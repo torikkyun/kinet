@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { AuditActor } from "@/api/endpoints/audit"
+import { Button } from "@/components/ui/button"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -51,7 +52,7 @@ export function AuditFilters({
   )
   const projectSelected = projects.find((project) => project.key === search.project)
   const projectLabel = (project: (typeof projects)[number]) =>
-    `${project.key} · ${project.name}${project.archived ? ` · ${t("audit.archivedProject")}` : ""}`
+    `${project.key} ${project.name}${project.archived ? ` (${t("audit.archivedProject")})` : ""}`
   const gridColumns = scopeFilter && showProjectFilter
     ? "xl:grid-cols-6"
     : "xl:grid-cols-5"
@@ -117,7 +118,7 @@ export function AuditFilters({
           <FieldLabel htmlFor="audit-project">{t("audit.project")}</FieldLabel>
           <Select
             value={search.project ?? "all"}
-            disabled={projectsLoading || projects.length === 0}
+            disabled={projectsLoading || (projects.length === 0 && !search.project)}
             onValueChange={(value) => updateSearch({ project: !value || value === "all" ? undefined : value })}
           >
             <SelectTrigger id="audit-project">
@@ -166,6 +167,16 @@ export function AuditFilters({
             }
           }}
         />
+        {search.request_id && (
+          <Button
+            variant="ghost"
+            size="xs"
+            className="justify-self-start"
+            onClick={() => updateSearch({ request_id: undefined })}
+          >
+            {t("audit.clearRequestId")}
+          </Button>
+        )}
       </Field>
     </div>
   )
