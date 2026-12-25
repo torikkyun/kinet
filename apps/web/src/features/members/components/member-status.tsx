@@ -7,17 +7,7 @@ import { ErrorAlert } from "@/components/error-alert"
 import { statusVariants } from "@/components/member-status-variants"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-
-export function formatLocalDate(value: string | null | undefined): string | null {
-  if (!value) return null
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return null
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-")
-}
+import { formatDate } from "@/lib/format-date"
 
 export function MemberStatus({ member }: { member: WorkspaceMember }) {
   const { t } = useTranslation()
@@ -56,11 +46,11 @@ export function MemberEmailStatus({
   error?: unknown
   onResend?: () => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   if (member.status !== "invited" || (!member.invite && !member.can.resend_invite)) return null
 
-  const sentAt = formatLocalDate(member.invite?.sent_at)
-  const expiresAt = formatLocalDate(member.invite?.expires_at)
+  const sentAt = formatDate(member.invite?.sent_at, i18n.language)
+  const expiresAt = formatDate(member.invite?.expires_at, i18n.language)
   const canResend = member.can.resend_invite
   const canResendNow = canResend && member.invite?.status !== "sending"
   const smtpNotConfigured = error instanceof ApiError && error.code === "SMTP_NOT_CONFIGURED"

@@ -11,6 +11,7 @@ import type {
   SmtpTestRequest,
 } from "@/api/endpoints/instance"
 import { GodEmailPage } from "@/features/godmode/god-email-page"
+import { formatDateTime } from "@/lib/format-date"
 import { i18n } from "@/lib/i18n"
 
 vi.mock("sonner", () => ({
@@ -143,10 +144,7 @@ function applyRetry(id: string): Response {
 }
 
 function formatExpectedDateTime(value: string) {
-  return new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: "medium",
-    timeStyle: "medium",
-  }).format(new Date(value))
+  return formatDateTime(value, i18n.language) ?? ""
 }
 
 function applyPut(body: SmtpSettingsUpdate): Response {

@@ -354,8 +354,7 @@ export function MemberDetailSheet({
             ) : (
               <p>
                 {member.role_name ?? t("members.noRole")}
-                <span className="text-muted-foreground">
-                  {" · "}
+                <span className="block text-muted-foreground">
                   {member.role_id
                     ? t("members.workspaceRoleDescription", { role: member.role_name })
                     : t("members.noWorkspaceRoleDescription")}

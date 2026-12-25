@@ -22,6 +22,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
+import { formatDateTime } from "@/lib/format-date"
 import {
   Table,
   TableBody,
@@ -34,20 +35,6 @@ import {
 import { useFailedEmails, useRetryFailedEmail } from "./hooks/use-failed-emails"
 
 const LONG_ERROR_LENGTH = 80
-
-function formatDateTime(
-  value: string | null | undefined,
-  language: string,
-): string | null {
-  if (!value) return null
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return null
-  // Same format as the audit page timestamps.
-  return new Intl.DateTimeFormat(language, {
-    dateStyle: "medium",
-    timeStyle: "medium",
-  }).format(date)
-}
 
 function kindLabel(kind: string, t: ReturnType<typeof useTranslation>["t"]) {
   return t(`godEmail.failedEmails.kinds.${kind}`, { defaultValue: kind })
