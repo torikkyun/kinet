@@ -313,6 +313,32 @@ def _override_grants(
     return {key: tuple(grants) for key, grants in grouped.items()}
 
 
+def assignable_user_ids(session: Session, project: Project) -> set[UUID]:
+    """Users who can take work in the project (spec 3.5): active, a workspace
+    member, and an effective role (override first) with project:read."""
+    user_ids = list(
+        session.scalars(
+            select(WorkspaceMembership.user_id)
+            .join(AppUser, AppUser.id == WorkspaceMembership.user_id)
+            .where(
+                WorkspaceMembership.workspace_id == project.workspace_id,
+                AppUser.status == "active",
+            )
+        )
+    )
+    workspace_roles = _grants_for_users(session, user_ids, project.workspace_id)
+    overrides = _override_grants(session, user_ids, project.workspace_id)
+    return {
+        user_id
+        for user_id in user_ids
+        if policy.is_allowed(
+            overrides.get((user_id, project.id), workspace_roles.get(user_id, ())),
+            "project",
+            "read",
+        )
+    }
+
+
 def _audit_through_project(
     session: Session, user_id: UUID, workspace_ids: Iterable[UUID]
 ) -> set[UUID]:
