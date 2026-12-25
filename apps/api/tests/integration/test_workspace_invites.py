@@ -20,6 +20,7 @@ from src.core.db import SessionLocal, engine
 from src.core.security import hash_token
 from src.core.time import utcnow
 from src.main import app
+from src.modules.access import service as access_service
 from src.modules.access.models import Role, RoleGrant
 from src.modules.audit.models import AuditLog
 from src.modules.identity.models import AppUser, UserSession
@@ -27,7 +28,6 @@ from src.modules.instance import email as smtp_email
 from src.modules.instance.models import InstanceSettings, SmtpSettings
 from src.modules.outbox.models import Outbox
 from src.modules.workspaces import email as invite_email
-from src.modules.workspaces import service as ws_service
 from src.modules.workspaces.models import (
     Invitation,
     Project,
@@ -397,7 +397,7 @@ def test_inviting_member_and_member_inviting_others_do_not_deadlock(
 
     user_locked = threading.Event()
     continue_godmode = threading.Event()
-    original_lookup = ws_service._workspace_by_slug
+    original_lookup = access_service.workspace_by_slug
 
     def pause_after_user_lock(session, slug):
         if not user_locked.is_set():
@@ -405,7 +405,7 @@ def test_inviting_member_and_member_inviting_others_do_not_deadlock(
             assert continue_godmode.wait(timeout=10)
         return original_lookup(session, slug)
 
-    monkeypatch.setattr(ws_service, "_workspace_by_slug", pause_after_user_lock)
+    monkeypatch.setattr(access_service, "workspace_by_slug", pause_after_user_lock)
     results = {}
 
     def send_invite(label, token, email):
