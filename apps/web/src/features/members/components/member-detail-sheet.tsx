@@ -10,7 +10,7 @@ import type { AssignableRole, Project } from "@/api/endpoints/projects"
 import type { components } from "@/api/schema.gen"
 import { queryKeys } from "@/api/query-keys"
 import { ErrorAlert } from "@/components/error-alert"
-import { OverrideDialog, RemoveOverrideDialog } from "@/components/override-dialogs"
+import { RemoveOverrideDialog } from "@/components/override-dialogs"
 import { RoleSelect } from "@/components/role-select"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
@@ -44,6 +44,7 @@ import { useMe } from "@/hooks/use-me"
 
 import { useRemoveMember, useUpdateMember } from "../hooks/use-members"
 import { MemberEmailStatus, MemberStatus } from "./member-status"
+import { ProjectRoleForm } from "./project-role-form"
 
 function projectRoleLabel(
   memberProject: MemberProjectRead,
@@ -59,6 +60,12 @@ function projectRoleLabel(
     <Badge>{memberProject.role_name}</Badge>
   ) : (
     <span>{memberProject.role_name}</span>
+  )
+}
+
+function isRowBlocked(memberProject: MemberProjectRead, canManageProject: boolean) {
+  return (
+    canManageProject && (!memberProject.can.update || (memberProject.is_override && !memberProject.can.delete))
   )
 }
 
@@ -100,7 +107,6 @@ export function MemberDetailSheet({
   const updateMember = useUpdateMember(workspaceSlug)
   const removeMember = useRemoveMember(workspaceSlug)
   const [roleId, setRoleId] = useState<string | null>(member.role_id ?? null)
-  const [roleDialogProject, setRoleDialogProject] = useState<string | null>(null)
   const [removeDialogProject, setRemoveDialogProject] = useState<string | null>(null)
   const [confirmRevoke, setConfirmRevoke] = useState(false)
   // After a revoke the page moves focus itself, so base-ui must not restore it to the removed row.
@@ -119,10 +125,15 @@ export function MemberDetailSheet({
   }
   const currentInviteError = resendErrorUserId === member.user_id ? resendError : null
   const selectedProjectMember = member.projects.find(
-    (projectMember) =>
-      projectMember.project_key === roleDialogProject ||
-      projectMember.project_key === removeDialogProject,
+    (projectMember) => projectMember.project_key === removeDialogProject,
   )
+  const manageableRows = member.projects.filter(
+    (projectMember) => projects.find((project) => project.key === projectMember.project_key)?.can.update_members,
+  )
+  // Say it once above the list when every row is blocked, instead of on each row.
+  const showPermissionAlert = workspace.can.update_member && !member.can.update
+  const allRowsBlocked =
+    manageableRows.length > 0 && manageableRows.every((projectMember) => isRowBlocked(projectMember, true))
   const selectedProjectMemberWithIdentity = selectedProjectMember
     ? {
         ...selectedProjectMember,
@@ -131,7 +142,6 @@ export function MemberDetailSheet({
         email: member.email,
       }
     : undefined
-  const roleDialogProjectData = projects.find((project) => project.key === roleDialogProject)
   const removeDialogProjectData = projects.find((project) => project.key === removeDialogProject)
 
   async function moveAfterSelfChange() {
@@ -235,7 +245,7 @@ export function MemberDetailSheet({
               <AlertDescription>{t("members.selfChangeHint")}</AlertDescription>
             </Alert>
           )}
-          {workspace.can.update_member && !member.can.update && (
+          {showPermissionAlert && (
             <Alert>
               <AlertTitle>{t("members.permissionBlockedTitle")}</AlertTitle>
               <AlertDescription>{t("members.permissionBlocked")}</AlertDescription>
@@ -349,95 +359,82 @@ export function MemberDetailSheet({
             {member.projects.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("members.noVisibleProjects")}</p>
             ) : (
-              <ul className="flex flex-col gap-3">
-                {member.projects.map((projectMember, index) => {
-                  const project = projects.find(
-                    (item) => item.key === projectMember.project_key,
-                  )
-                  const canManageProject = project?.can.update_members ?? false
-                  const blockedUpdate = canManageProject && !projectMember.can.update
-                  const blockedDelete =
-                    canManageProject && projectMember.is_override && !projectMember.can.delete
+              <>
+                {allRowsBlocked && !showPermissionAlert && (
+                  <p className="text-sm text-muted-foreground">{t("members.permissionBlocked")}</p>
+                )}
+                <ul className="flex flex-col gap-3">
+                  {member.projects.map((projectMember, index) => {
+                    const project = projects.find(
+                      (item) => item.key === projectMember.project_key,
+                    )
+                    const canManageProject = project?.can.update_members ?? false
+                    const rowBlocked = isRowBlocked(projectMember, canManageProject)
 
-                  return (
-                    <li key={projectMember.project_key} className="flex flex-col gap-3">
-                      {index > 0 && <Separator />}
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex min-w-0 flex-col gap-1">
-                          <span className="flex min-w-0 gap-2">
-                            <span className="font-medium">{projectMember.project_key}</span>
-                            <span className="truncate font-normal text-muted-foreground">
-                              {projectMember.project_name}
-                            </span>
-                          </span>
-                          <div className="flex flex-wrap items-center gap-2">
-                            {projectRoleLabel(projectMember, t)}
-                            {(projectMember.has_access || projectMember.is_override) && (
-                              <span className="text-xs text-muted-foreground">
-                                {projectMember.is_override
-                                  ? t("members.projectOverride")
-                                  : t("members.workspaceRole")}
+                    return (
+                      <li key={projectMember.project_key} className="flex flex-col gap-3">
+                        {index > 0 && <Separator />}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex min-w-0 flex-col gap-1">
+                            <span className="flex min-w-0 gap-2">
+                              <span className="font-medium">{projectMember.project_key}</span>
+                              <span className="truncate font-normal text-muted-foreground">
+                                {projectMember.project_name}
                               </span>
-                            )}
+                            </span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {projectRoleLabel(projectMember, t)}
+                              {(projectMember.has_access || projectMember.is_override) && (
+                                <span className="text-xs text-muted-foreground">
+                                  {projectMember.is_override
+                                    ? t("members.projectOverride")
+                                    : t("members.workspaceRole")}
+                                </span>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                        {canManageProject && (
-                          <div className="flex flex-wrap gap-2">
+                          {canManageProject && projectMember.is_override && (
                             <Button
                               type="button"
                               size="sm"
                               variant="outline"
-                              disabled={!projectMember.can.update || !project}
-                              onClick={() => setRoleDialogProject(projectMember.project_key)}
-                              aria-label={t(
-                                projectMember.is_override
-                                  ? "members.changeOverride"
-                                  : "members.setOverride",
-                                { project: projectMember.project_key },
-                              )}
+                              disabled={!projectMember.can.delete || !project}
+                              onClick={() =>
+                                setRemoveDialogProject(projectMember.project_key)
+                              }
+                              aria-label={t("members.removeOverrideShort", {
+                                project: projectMember.project_key,
+                              })}
                             >
-                              {t(
-                                projectMember.is_override
-                                  ? "members.changeOverrideShort"
-                                  : "members.setOverrideShort",
-                              )}
+                              {t("members.removeOverride")}
                             </Button>
-                            {projectMember.is_override && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                disabled={!projectMember.can.delete || !project}
-                                onClick={() =>
-                                  setRemoveDialogProject(projectMember.project_key)
-                                }
-                                aria-label={t("members.removeOverrideShort", {
-                                  project: projectMember.project_key,
-                                })}
-                              >
-                                {t("members.removeOverrideShort", {
-                                  project: projectMember.project_key,
-                                })}
-                              </Button>
-                            )}
-                          </div>
+                          )}
+                        </div>
+                        {canManageProject && project && (
+                          <ProjectRoleForm
+                            workspaceSlug={workspaceSlug}
+                            project={project}
+                            member={member}
+                            memberProject={projectMember}
+                            disabled={!projectMember.can.update}
+                          />
                         )}
-                      </div>
-                      {(blockedUpdate || blockedDelete) && (
-                        <p className="text-xs text-muted-foreground">
-                          {t("members.permissionBlocked")}
-                        </p>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
+                        {rowBlocked && !allRowsBlocked && (
+                          <p className="text-xs text-muted-foreground">
+                            {t("members.permissionBlocked")}
+                          </p>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </>
             )}
           </section>
         </div>
         {workspace.can.delete_member && (
           <SheetFooter>
-            {!member.can.delete && (
+            {!member.can.delete && !showPermissionAlert && (
               <p className="text-center text-xs text-muted-foreground">
                 {t("members.permissionBlocked")}
               </p>
@@ -489,14 +486,6 @@ export function MemberDetailSheet({
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      )}
-      {roleDialogProject && roleDialogProjectData && selectedProjectMemberWithIdentity && (
-        <OverrideDialog
-          workspaceSlug={workspaceSlug}
-          project={roleDialogProjectData}
-          member={selectedProjectMemberWithIdentity}
-          onClose={() => setRoleDialogProject(null)}
-        />
       )}
       {removeDialogProject &&
         removeDialogProjectData &&
