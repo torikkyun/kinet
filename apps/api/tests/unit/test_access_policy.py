@@ -856,3 +856,53 @@ def test_project_can_is_all_false_without_project_read():
     can = project_can(grants(("work_item", "read"), ("state", "read")))
 
     assert not any(can.model_dump().values())
+
+
+# The grant pairs that turn each project `can` key on, besides project:read.
+PROJECT_KEY_PAIRS = {
+    "update": {("project", "update")},
+    "archive": {("project", "delete")},
+    "read_members": {("member", "read")},
+    "update_members": {("member", "read"), ("member", "update")},
+    "read_audit": {("audit_log", "read")},
+    "read_work_items": {("work_item", "read")},
+    "create_work_item": {("work_item", "create")},
+    "assign_work_item": {("work_item", "create")},
+    "read_deleted_work_items": {("work_item", "delete")},
+    "read_states": {("state", "read")},
+    "read_labels": {("label", "read")},
+    "create_state": {("state", "create")},
+    "update_state": {("state", "update")},
+    "delete_state": {("state", "delete")},
+    "create_label": {("label", "create")},
+    "update_label": {("label", "update")},
+    "delete_label": {("label", "delete")},
+}
+# Work items, states and labels use has_grant, so any scope counts for them.
+ANY_SCOPE_RESOURCES = {"work_item", "state", "label"}
+
+
+@pytest.mark.parametrize("key", sorted(PROJECT_KEY_PAIRS))
+def test_project_can_key_is_true_for_its_own_grant(key):
+    can = project_can(grants(PROJECT_READ, *PROJECT_KEY_PAIRS[key]))
+    assert getattr(can, key) is True
+
+
+@pytest.mark.parametrize("key", sorted(PROJECT_KEY_PAIRS))
+def test_project_can_key_is_false_for_every_other_keys_grant(key):
+    own = PROJECT_KEY_PAIRS[key]
+    for other, pairs in PROJECT_KEY_PAIRS.items():
+        if pairs & own:
+            # Sharing a pair (e.g. create_work_item and assign_work_item) is not "other".
+            continue
+        can = project_can(grants(PROJECT_READ, *pairs))
+        assert getattr(can, key) is False, (key, other)
+
+
+@pytest.mark.parametrize("key", sorted(PROJECT_KEY_PAIRS))
+def test_project_can_key_scope_own_only_counts_for_any_scope_resources(key):
+    pairs = PROJECT_KEY_PAIRS[key]
+    can = project_can(grants(PROJECT_READ) + grants(*pairs, scope="own"))
+    resource = next(iter(pairs))[0]
+    expected = resource in ANY_SCOPE_RESOURCES
+    assert getattr(can, key) is expected, (key, resource)
