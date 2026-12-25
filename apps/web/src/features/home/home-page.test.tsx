@@ -33,6 +33,15 @@ afterEach(() => {
 })
 
 describe("HomePage", () => {
+  it("shows a titled busy loading state while workspaces load", () => {
+    const data = state.data
+    state.data = undefined as unknown as typeof data
+    const { container } = render(<HomePage />)
+    state.data = data
+
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
+  })
+
   it("redirects to the first active workspace and skips archived ones", () => {
     state.data = {
       items: [

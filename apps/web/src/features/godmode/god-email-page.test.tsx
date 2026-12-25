@@ -255,6 +255,15 @@ afterEach(() => {
   vi.mocked(toast.error).mockReset()
 })
 
+describe("GodEmailPage loading (review 3)", () => {
+  it("shows one loading block per card while settings and failed emails load", () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})))
+    const { container } = renderPage()
+
+    expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(3)
+  })
+})
+
 describe("GodEmailPage SMTP section", () => {
   it("shows a skeleton while settings load", async () => {
     vi.stubGlobal(

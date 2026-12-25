@@ -130,6 +130,23 @@ function renderPage() {
 }
 
 describe("ProjectsPage archived filter", () => {
+  it("keeps one titled busy loading block until archived projects are checked", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes("include_archived=true")
+        ? new Promise<Response>(() => {})
+        : jsonResponse({ items: [], next_cursor: null }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+    const { container } = renderPage()
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("include_archived=true"), expect.anything()),
+    )
+
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
+    expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(1)
+    expect(screen.queryByText(i18n.t("archive.hiddenProjectsTitle"))).toBeNull()
+  })
+
   beforeEach(() => {
     routerStore.search = {}
     i18n.changeLanguage("en")

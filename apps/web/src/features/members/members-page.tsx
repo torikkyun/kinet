@@ -376,7 +376,7 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
         </div>
       )}
       {members.isLoading || projectsQuery.isLoading ? (
-        <Skeleton className="h-64 w-full" />
+        <Skeleton className="h-64 w-full" role="status" aria-busy="true" aria-label={t("common.loading")} />
       ) : filteredMembers.length === 0 ? (
         <Empty>
           <EmptyHeader>

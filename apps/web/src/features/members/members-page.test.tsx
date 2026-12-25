@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { ReactNode } from "react"
 
 const mocks = vi.hoisted(() => ({
+  loading: false,
   members: [] as unknown[],
   sheet: null as null | { onClose: () => void; onRevoked: () => void },
   workspace: {
@@ -46,9 +47,9 @@ vi.mock("@/hooks/use-projects", () => ({
 
 vi.mock("@/features/members/hooks/use-members", () => ({
   useMembers: () => ({
-    data: { items: mocks.members },
+    data: mocks.loading ? undefined : { items: mocks.members },
     isError: false,
-    isLoading: false,
+    isLoading: mocks.loading,
   }),
   useResendMemberInvite: () => ({
     ...mocks.resend,
@@ -208,6 +209,17 @@ describe("MembersPage resend pending state (L5)", () => {
       "disabled",
       false,
     )
+  })
+})
+
+describe("MembersPage loading (review 3)", () => {
+  it("marks the member list loading state as busy and labelled", () => {
+    mocks.loading = true
+    const { container } = render(<MembersPage workspaceSlug="acme" />)
+    mocks.loading = false
+
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
+    expect(screen.getByRole("status", { name: i18n.t("common.loading") })).toBeTruthy()
   })
 })
 

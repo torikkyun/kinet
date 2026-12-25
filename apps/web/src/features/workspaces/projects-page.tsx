@@ -180,10 +180,10 @@ export function ProjectsPage() {
     activeEmpty &&
     (hiddenArchived.data?.items.some((project) => project.archived_at) ?? false)
 
+  if (activeEmpty && hiddenArchived.isPending) return <PageLoading title={t("projects.title")} />
+
   let content
-  if (activeEmpty && hiddenArchived.isPending) {
-    content = <Skeleton className="h-40 w-full" />
-  } else if (activeEmpty && hiddenArchived.isError) {
+  if (activeEmpty && hiddenArchived.isError) {
     content = (
       <ErrorRetry error={hiddenArchived.error} onRetry={() => void hiddenArchived.refetch()} />
     )

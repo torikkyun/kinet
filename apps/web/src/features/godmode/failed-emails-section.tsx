@@ -335,11 +335,7 @@ export function FailedEmailsSection() {
           {emails.isError ? (
             <ErrorRetry error={emails.error} onRetry={() => void emails.refetch()} />
           ) : (
-            <div className="flex flex-col gap-3">
-              <Skeleton className="h-16 w-full" />
-              <Skeleton className="h-16 w-full" />
-              <Skeleton className="h-16 w-full" />
-            </div>
+            <Skeleton className="h-48 w-full" />
           )}
         </CardContent>
       </Card>
