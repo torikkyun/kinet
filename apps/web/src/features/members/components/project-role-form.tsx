@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -9,6 +9,7 @@ import { RoleSelect } from "@/components/role-select"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field"
 import { Skeleton } from "@/components/ui/skeleton"
+import { focusSubmitAfterRender } from "@/lib/focus"
 import { useAssignableRoles, useUpdateProjectMember } from "@/hooks/use-projects"
 
 // Mounted only while its row is open, so the role list loads on open, not when the sheet opens.
@@ -30,6 +31,7 @@ export function ProjectRoleForm({
   const roles = useAssignableRoles(workspaceSlug, project.key)
   const update = useUpdateProjectMember(workspaceSlug, project.key)
   const [roleId, setRoleId] = useState<string | null>(null)
+  const formRef = useRef<HTMLFormElement>(null)
   const options =
     roles.data?.items.filter(
       (role) => !memberProject.is_override || role.id !== memberProject.role_id,
@@ -52,12 +54,14 @@ export function ProjectRoleForm({
       )
       onDone()
     } catch {
-      // The error stays in this row and the selected role stays put.
+      // The error stays in this row and the selected role stays put; focus goes to save to retry.
+      if (formRef.current) focusSubmitAfterRender(formRef.current)
     }
   }
 
   return (
     <form
+      ref={formRef}
       className="flex flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault()

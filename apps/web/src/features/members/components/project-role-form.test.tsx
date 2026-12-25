@@ -169,6 +169,16 @@ describe("ProjectRoleForm", () => {
     expect(screen.getByRole("alert")).toBeTruthy()
   })
 
+  it("moves focus to the save button when saving fails", async () => {
+    state.update.mutateAsync.mockRejectedValueOnce(new Error("boom"))
+    renderForm()
+
+    pickRole("role-editor")
+    fireEvent.click(saveButton())
+
+    await waitFor(() => expect(document.activeElement).toBe(saveButton()))
+  })
+
   it("closes without calling the API on cancel", () => {
     const { onDone } = renderForm()
 
