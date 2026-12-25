@@ -39,7 +39,7 @@ Giữ theme shadcn mặc định cho demo/MVP:
 - Form dùng `FieldGroup` + `Field`; lỗi dùng `data-invalid`/`aria-invalid`.
 - Sidebar dùng `variant="floating"`, `collapsible="icon"`, `SidebarRail`, `tooltip`;
   user menu nằm trong `SidebarFooter` (không dùng context menu chuột phải).
-- Loading dùng `Skeleton`; lỗi dùng `Alert`; rỗng dùng `Empty`; trạng thái dùng `Badge`.
+- Loading dùng `Skeleton`; lỗi dùng `Alert`; rỗng dùng `Empty`; trạng thái cần chú ý dùng `Badge`.
 - Dialog/Sheet luôn có title; control luôn có nhãn hoặc `aria-label`.
 - Icon trong Button dùng `data-icon`, không tự set size.
 - Chữ qua i18n (vi, en), không hardcode; chừa chỗ cho chuỗi tiếng Anh dài hơn.
