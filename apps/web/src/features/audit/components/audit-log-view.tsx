@@ -530,7 +530,6 @@ export function AuditLogView({
                     {isGroup ? groupButton(group, isExpanded) : openButton(lead)}
                   </div>
                   {isGroup && isExpanded && (
-                    {/* The row acts on a click; a click on the panel itself should not collapse the group. */}
                     <div
                       className="flex min-w-0 flex-col gap-2 rounded-lg bg-muted/50 p-3"
                       onClick={(event) => event.stopPropagation()}
