@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { formatAuditDate, shortAuditId } from "../audit-utils"
@@ -7,8 +7,8 @@ import { AuditFilters } from "./audit-filters"
 
 const ACTOR_ID = "00000000-0000-4000-8000-000000000042"
 
-function renderFilters(search: Parameters<typeof AuditFilters>[0]["search"]) {
-  return render(
+function filtersElement(search: Parameters<typeof AuditFilters>[0]["search"]) {
+  return (
     <AuditFilters
       search={search}
       actors={[]}
@@ -18,8 +18,12 @@ function renderFilters(search: Parameters<typeof AuditFilters>[0]["search"]) {
       updateSearch={vi.fn()}
       t={i18n.t}
       language="en"
-    />,
+    />
   )
+}
+
+function renderFilters(search: Parameters<typeof AuditFilters>[0]["search"]) {
+  return render(filtersElement(search))
 }
 
 afterEach(() => {
@@ -41,5 +45,15 @@ describe("AuditFilters values that match no option", () => {
 
     expect(screen.getByText(formatAuditDate("2027-01-31", "en"))).toBeTruthy()
     expect(screen.queryByText(i18n.t("audit.allDates"))).toBeNull()
+  })
+
+  it("keeps focus in the request id field after clearing it", () => {
+    i18n.changeLanguage("en")
+    const { rerender } = renderFilters({ request_id: "req-1" })
+
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("audit.clearRequestId") }))
+    rerender(filtersElement({}))
+
+    expect(document.activeElement?.id).toBe("audit-request")
   })
 })

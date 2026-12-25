@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useRef, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { AuditActor } from "@/api/endpoints/audit"
@@ -53,6 +53,8 @@ export function AuditFilters({
   const projectSelected = projects.find((project) => project.key === search.project)
   const projectLabel = (project: (typeof projects)[number]) =>
     `${project.key} ${project.name}${project.archived ? ` (${t("audit.archivedProject")})` : ""}`
+  // Nút xóa unmount ô mã yêu cầu cùng lúc với việc xóa; ô mới phải nhận focus.
+  const focusRequestOnMount = useRef(false)
   const gridColumns = scopeFilter && showProjectFilter
     ? "xl:grid-cols-6"
     : "xl:grid-cols-5"
@@ -155,6 +157,12 @@ export function AuditFilters({
         <FieldLabel htmlFor="audit-request">{t("audit.requestId")}</FieldLabel>
         <Input
           id="audit-request"
+          ref={(element) => {
+            if (element && focusRequestOnMount.current) {
+              focusRequestOnMount.current = false
+              element.focus()
+            }
+          }}
           defaultValue={search.request_id}
           key={search.request_id ?? ""}
           placeholder={t("audit.requestPlaceholder")}
@@ -176,7 +184,10 @@ export function AuditFilters({
             variant="ghost"
             size="xs"
             className="justify-self-start"
-            onClick={() => updateSearch({ request_id: undefined })}
+            onClick={() => {
+              focusRequestOnMount.current = true
+              updateSearch({ request_id: undefined })
+            }}
           >
             {t("audit.clearRequestId")}
           </Button>
