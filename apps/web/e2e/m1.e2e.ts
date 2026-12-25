@@ -177,6 +177,7 @@ test("M1 flow on the prod stack", async ({ page, browser }) => {
     await dialog.getByLabel("Name", { exact: true }).fill(CLIENT.name)
     await dialog.getByLabel("Email language", { exact: true }).click()
     await page.getByRole("option", { name: "English", exact: true }).click()
+    await expect(dialog.getByLabel(new RegExp(PROJECT_A.key))).toBeInViewport()
     await dialog.getByLabel(new RegExp(PROJECT_A.key)).click()
     await page.getByRole("option", { name: ROLE_NAME, exact: true }).click()
     await dialog.getByRole("button", { name: "Invite member", exact: true }).click()

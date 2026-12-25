@@ -59,7 +59,7 @@ function InviteProjectRole({
   const roles = useAssignableRoles(workspaceSlug, project.key, project.can.update_members)
 
   return (
-    <Field orientation="responsive">
+    <Field orientation="responsive" className="min-w-0">
       <FieldLabel htmlFor={`invite-project-${project.key}`} className="min-w-0">
         <span className="flex min-w-0 gap-2">
           <span className="font-medium">{project.key}</span>
@@ -181,7 +181,7 @@ export function MemberInviteDialog({
       }}
     >
       <DialogContent
-        className="max-h-[90svh] overflow-y-auto sm:max-w-lg"
+        className="flex max-h-[90svh] flex-col overflow-hidden sm:max-w-lg"
         showCloseButton={false}
       >
         <DialogClose
@@ -197,163 +197,165 @@ export function MemberInviteDialog({
           <XIcon />
         </DialogClose>
         <form onSubmit={submit} className="contents" noValidate>
-          <DialogHeader>
-            <DialogTitle>{t("members.inviteTitle", { workspace: workspaceName })}</DialogTitle>
-            <DialogDescription>{t("members.inviteDescription")}</DialogDescription>
-          </DialogHeader>
-          {smtpNotConfigured && (
-            <Alert variant="destructive">
-              <AlertTitle>{t("members.smtpTitle")}</AlertTitle>
-              <AlertDescription>
-                {me.data?.is_godmode ? (
-                  <Link to="/god/email" className="underline underline-offset-4">
-                    {t("members.smtpGodmodeHint")}
-                  </Link>
-                ) : (
-                  t("members.smtpMemberHint")
-                )}
-              </AlertDescription>
-            </Alert>
-          )}
-          <FieldGroup>
-            <Field data-invalid={fieldErrors.has("email") || undefined}>
-              <FieldLabel htmlFor="member-invite-email">{t("members.email")}</FieldLabel>
-              <Input
-                id="member-invite-email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                aria-invalid={fieldErrors.has("email") || undefined}
-                aria-describedby={emailErrorIds}
-                onChange={(event) => {
-                  setEmail(event.target.value)
-                  invite.reset()
-                }}
-                required
-              />
-              {fieldErrors.has("email") && (
-                <FieldError id="member-invite-email-error">{t("errors.VALIDATION_FAILED")}</FieldError>
-              )}
-              {alreadyMember && (
-                <FieldError id="member-invite-already-member-error">{t("errors.ALREADY_MEMBER")}</FieldError>
-              )}
-            </Field>
-            <Field data-invalid={fieldErrors.has("name") || undefined}>
-              <FieldLabel htmlFor="member-invite-name">{t("members.name")}</FieldLabel>
-              <Input
-                id="member-invite-name"
-                name="name"
-                value={name}
-                maxLength={200}
-                aria-invalid={fieldErrors.has("name") || undefined}
-                aria-describedby={fieldErrors.has("name") ? "member-invite-name-error" : undefined}
-                onChange={(event) => {
-                  setName(event.target.value)
-                  invite.reset()
-                }}
-              />
-              <FieldDescription>{t("members.nameHint")}</FieldDescription>
-              {fieldErrors.has("name") && (
-                <FieldError id="member-invite-name-error">{t("errors.VALIDATION_FAILED")}</FieldError>
-              )}
-            </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field data-invalid={fieldErrors.has("role_id") || undefined}>
-                <FieldLabel htmlFor="member-invite-role">{t("members.workspaceRole")}</FieldLabel>
-                {rolesLoading ? (
-                  <Skeleton className="h-10 w-full" />
-                ) : (
-                  <RoleSelect
-                    id="member-invite-role"
-                    roles={roles}
-                    value={roleId}
-                    nullLabel={t("members.noRole")}
-                    onValueChange={(value) => {
-                      setRoleId(value)
-                      invite.reset()
-                    }}
-                    disabled={invite.isPending || !!rolesError}
-                    ariaInvalid={fieldErrors.has("role_id")}
-                    ariaDescribedBy={fieldErrors.has("role_id") ? "member-invite-role-error" : undefined}
-                  />
-                )}
-                <FieldDescription>{t("members.assignableRolesHint")}</FieldDescription>
-                {fieldErrors.has("role_id") && (
-                  <FieldError id="member-invite-role-error">{t("errors.VALIDATION_FAILED")}</FieldError>
-                )}
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="member-invite-locale">{t("members.emailLocale")}</FieldLabel>
-                <Select
-                  items={[
-                    { value: "vi", label: t("language.vi") },
-                    { value: "en", label: t("language.en") },
-                  ]}
-                  value={locale}
-                  onValueChange={(value) => {
-                    if (value === "vi" || value === "en") setLocale(value)
+          <div className="-mx-1 flex min-h-0 flex-col gap-4 overflow-y-auto px-1">
+            <DialogHeader>
+              <DialogTitle>{t("members.inviteTitle", { workspace: workspaceName })}</DialogTitle>
+              <DialogDescription>{t("members.inviteDescription")}</DialogDescription>
+            </DialogHeader>
+            {smtpNotConfigured && (
+              <Alert variant="destructive">
+                <AlertTitle>{t("members.smtpTitle")}</AlertTitle>
+                <AlertDescription>
+                  {me.data?.is_godmode ? (
+                    <Link to="/god/email" className="underline underline-offset-4">
+                      {t("members.smtpGodmodeHint")}
+                    </Link>
+                  ) : (
+                    t("members.smtpMemberHint")
+                  )}
+                </AlertDescription>
+              </Alert>
+            )}
+            <FieldGroup>
+              <Field data-invalid={fieldErrors.has("email") || undefined}>
+                <FieldLabel htmlFor="member-invite-email">{t("members.email")}</FieldLabel>
+                <Input
+                  id="member-invite-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  aria-invalid={fieldErrors.has("email") || undefined}
+                  aria-describedby={emailErrorIds}
+                  onChange={(event) => {
+                    setEmail(event.target.value)
                     invite.reset()
                   }}
-                >
-                  <SelectTrigger id="member-invite-locale">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value="vi">{t("language.vi")}</SelectItem>
-                      <SelectItem value="en">{t("language.en")}</SelectItem>
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
+                  required
+                />
+                {fieldErrors.has("email") && (
+                  <FieldError id="member-invite-email-error">{t("errors.VALIDATION_FAILED")}</FieldError>
+                )}
+                {alreadyMember && (
+                  <FieldError id="member-invite-already-member-error">{t("errors.ALREADY_MEMBER")}</FieldError>
+                )}
               </Field>
-            </div>
-            {rolesError != null && (
-              <div className="flex flex-col gap-2">
-                <ErrorAlert error={rolesError} />
-                <Button type="button" variant="outline" onClick={onRetryRoles}>
-                  {t("common.retry")}
-                </Button>
-              </div>
-            )}
-            {(editableProjects.length > 0 || hasOverrideFieldError) && (
-              <FieldSet>
-                <FieldLegend variant="label">{t("members.projectOverrides")}</FieldLegend>
-                {editableProjects.map((project) => (
-                  <InviteProjectRole
-                    key={project.key}
-                    workspaceSlug={workspaceSlug}
-                    project={project}
-                    value={overrides[project.key] ?? null}
-                    inheritLabel={inheritLabel}
-                    disabled={invite.isPending}
-                    describedBy={hasOverrideFieldError ? "member-invite-overrides-error" : undefined}
-                    onChange={(value) => {
-                      setOverrides((current) => {
-                        if (value === null) {
-                          const next = { ...current }
-                          delete next[project.key]
-                          return next
-                        }
-                        return { ...current, [project.key]: value }
-                      })
+              <Field data-invalid={fieldErrors.has("name") || undefined}>
+                <FieldLabel htmlFor="member-invite-name">{t("members.name")}</FieldLabel>
+                <Input
+                  id="member-invite-name"
+                  name="name"
+                  value={name}
+                  maxLength={200}
+                  aria-invalid={fieldErrors.has("name") || undefined}
+                  aria-describedby={fieldErrors.has("name") ? "member-invite-name-error" : undefined}
+                  onChange={(event) => {
+                    setName(event.target.value)
+                    invite.reset()
+                  }}
+                />
+                <FieldDescription>{t("members.nameHint")}</FieldDescription>
+                {fieldErrors.has("name") && (
+                  <FieldError id="member-invite-name-error">{t("errors.VALIDATION_FAILED")}</FieldError>
+                )}
+              </Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field data-invalid={fieldErrors.has("role_id") || undefined}>
+                  <FieldLabel htmlFor="member-invite-role">{t("members.workspaceRole")}</FieldLabel>
+                  {rolesLoading ? (
+                    <Skeleton className="h-10 w-full" />
+                  ) : (
+                    <RoleSelect
+                      id="member-invite-role"
+                      roles={roles}
+                      value={roleId}
+                      nullLabel={t("members.noRole")}
+                      onValueChange={(value) => {
+                        setRoleId(value)
+                        invite.reset()
+                      }}
+                      disabled={invite.isPending || !!rolesError}
+                      ariaInvalid={fieldErrors.has("role_id")}
+                      ariaDescribedBy={fieldErrors.has("role_id") ? "member-invite-role-error" : undefined}
+                    />
+                  )}
+                  <FieldDescription>{t("members.assignableRolesHint")}</FieldDescription>
+                  {fieldErrors.has("role_id") && (
+                    <FieldError id="member-invite-role-error">{t("errors.VALIDATION_FAILED")}</FieldError>
+                  )}
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="member-invite-locale">{t("members.emailLocale")}</FieldLabel>
+                  <Select
+                    items={[
+                      { value: "vi", label: t("language.vi") },
+                      { value: "en", label: t("language.en") },
+                    ]}
+                    value={locale}
+                    onValueChange={(value) => {
+                      if (value === "vi" || value === "en") setLocale(value)
                       invite.reset()
                     }}
-                  />
-                ))}
-                {hasOverrideFieldError && (
-                  <FieldError id="member-invite-overrides-error">{t("errors.VALIDATION_FAILED")}</FieldError>
-                )}
-              </FieldSet>
-            )}
-            {invite.isError && !hasVisibleFieldErrors && !smtpNotConfigured && (
-              <ErrorAlert
-                error={invite.error}
-                hint={notImplemented ? t("members.inviteNotImplemented") : undefined}
-              />
-            )}
-          </FieldGroup>
-          <DialogFooter className="sticky bottom-0">
+                  >
+                    <SelectTrigger id="member-invite-locale">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="vi">{t("language.vi")}</SelectItem>
+                        <SelectItem value="en">{t("language.en")}</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </div>
+              {rolesError != null && (
+                <div className="flex flex-col gap-2">
+                  <ErrorAlert error={rolesError} />
+                  <Button type="button" variant="outline" onClick={onRetryRoles}>
+                    {t("common.retry")}
+                  </Button>
+                </div>
+              )}
+              {(editableProjects.length > 0 || hasOverrideFieldError) && (
+                <FieldSet className="min-w-0">
+                  <FieldLegend variant="label">{t("members.projectOverrides")}</FieldLegend>
+                  {editableProjects.map((project) => (
+                    <InviteProjectRole
+                      key={project.key}
+                      workspaceSlug={workspaceSlug}
+                      project={project}
+                      value={overrides[project.key] ?? null}
+                      inheritLabel={inheritLabel}
+                      disabled={invite.isPending}
+                      describedBy={hasOverrideFieldError ? "member-invite-overrides-error" : undefined}
+                      onChange={(value) => {
+                        setOverrides((current) => {
+                          if (value === null) {
+                            const next = { ...current }
+                            delete next[project.key]
+                            return next
+                          }
+                          return { ...current, [project.key]: value }
+                        })
+                        invite.reset()
+                      }}
+                    />
+                  ))}
+                  {hasOverrideFieldError && (
+                    <FieldError id="member-invite-overrides-error">{t("errors.VALIDATION_FAILED")}</FieldError>
+                  )}
+                </FieldSet>
+              )}
+              {invite.isError && !hasVisibleFieldErrors && !smtpNotConfigured && (
+                <ErrorAlert
+                  error={invite.error}
+                  hint={notImplemented ? t("members.inviteNotImplemented") : undefined}
+                />
+              )}
+            </FieldGroup>
+          </div>
+          <DialogFooter>
             <Button
               type="button"
               variant="outline"
