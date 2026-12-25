@@ -4956,7 +4956,7 @@ export interface operations {
                 state?: string[];
                 category?: ("backlog" | "unstarted" | "started" | "completed" | "canceled")[];
                 priority?: ("none" | "low" | "medium" | "high" | "urgent")[];
-                assignee?: string[];
+                assignee?: (string | "none")[];
                 assignee_unavailable?: boolean;
                 label?: string[];
                 parent?: string | null;
