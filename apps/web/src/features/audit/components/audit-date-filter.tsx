@@ -29,13 +29,10 @@ export function AuditDateFilter({
   const from = localDate(search.from)
   const to = localDate(search.to)
   const locale = language.startsWith("vi") ? vi : enUS
-  let dateLabel = t("audit.allDates")
-  if (search.from) {
-    dateLabel = formatAuditDate(search.from, language)
-    if (search.to) {
-      dateLabel += ` – ${formatAuditDate(search.to, language)}`
-    }
-  }
+  const rangeDates = [search.from, search.to].filter((value): value is string => Boolean(value))
+  const dateLabel = rangeDates.length
+    ? rangeDates.map((value) => formatAuditDate(value, language)).join(" – ")
+    : t("audit.allDates")
   const presets = (["today", "last7Days", "last30Days"] as const).map((preset) => ({
     preset,
     range: auditDatePresetRange(preset),

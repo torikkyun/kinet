@@ -72,7 +72,11 @@ export function AuditFilters({
         >
           <SelectTrigger id="audit-actor">
             <SelectValue>
-              {actorSelected ? actorOptionName(actorSelected, t) : t("audit.allActors")}
+              {actorSelected
+                ? actorOptionName(actorSelected, t)
+                : search.actor_id
+                  ? shortAuditId(search.actor_id)
+                  : t("audit.allActors")}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
