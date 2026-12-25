@@ -33,6 +33,7 @@ import {
 import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
 import { useAssignableRoles, useProjects } from "@/hooks/use-projects"
 import { initials } from "@/lib/initials"
+import { handleRowAuxClick, handleRowClick } from "@/lib/row-link"
 
 import { MemberDetailSheet } from "./components/member-detail-sheet"
 import { MemberEmailStatus, MemberStatus } from "./components/member-status"
@@ -181,12 +182,17 @@ function MobileMemberCard({
   const resendErrorForMember = resendErrorUserId === member.user_id ? resendError : null
 
   return (
-    <article className="flex flex-col gap-2 border-b py-3 last:border-b-0">
+    <article
+      className="flex cursor-pointer flex-col gap-2 border-b py-3 last:border-b-0"
+      onClick={handleRowClick}
+      onAuxClick={handleRowAuxClick}
+    >
       <Button
         type="button"
         variant="ghost"
         className="h-auto w-full min-w-0 justify-start gap-2 p-0 text-left whitespace-normal"
         aria-label={t("members.openDetails", { name: displayName })}
+        data-row-open="true"
         onClick={onOpen}
       >
         <Avatar>

@@ -212,6 +212,17 @@ describe("MembersPage resend pending state (L5)", () => {
   })
 })
 
+describe("MembersPage mobile cards (review 7)", () => {
+  it("opens the member when the card outside its controls is clicked", () => {
+    mocks.members = members
+    mocks.sheet = null
+    const { container } = render(<MembersPage workspaceSlug="acme" />)
+    fireEvent.click(container.querySelector("article dl") as HTMLElement)
+
+    expect(mocks.sheet).not.toBeNull()
+  })
+})
+
 describe("MembersPage loading (review 3)", () => {
   it("marks the member list loading state as busy and labelled", () => {
     mocks.loading = true
