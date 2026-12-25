@@ -32,6 +32,7 @@ import { handleRowAuxClick, handleRowClick } from "@/lib/row-link"
 
 import { useAuditActors, useAuditExport, useAuditLogs, type AuditDataSource } from "../hooks/use-audit"
 import {
+  activeAuditFilterCount,
   auditFiltersFromSearch,
   auditGrantDetails,
   auditTargetName,
@@ -292,13 +293,7 @@ export function AuditLogView({
     )
   }
   const actorItems = actors.data ?? []
-  const activeFilterCount = [
-    search.actor_type,
-    search.resource_type,
-    search.project,
-    search.from || search.to,
-    search.request_id,
-  ].filter(Boolean).length
+  const activeFilterCount = activeAuditFilterCount(search)
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <PageHeader title={t("workspaceNav.audit")} description={description}>

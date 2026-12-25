@@ -69,6 +69,18 @@ export function localDateValue(value: Date): string {
   return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`
 }
 
+// Counts the filters the mobile header reports; scope counts too, it is a filter the user set.
+export function activeAuditFilterCount(search: AuditSearch): number {
+  return [
+    search.actor_type,
+    search.resource_type,
+    search.project,
+    search.scope,
+    search.from || search.to,
+    search.request_id,
+  ].filter(Boolean).length
+}
+
 export function validateAuditSearch(
   search: Record<string, unknown>,
 ): AuditSearch {
