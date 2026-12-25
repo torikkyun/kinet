@@ -142,11 +142,109 @@ _EXPECTED: dict[tuple[str, str], Expected] = {
         WORKSPACE_MEMBER, 200
     ),
     ("GET", "/api/v1/audit-actors"): Expected(GODMODE, 200),
+    (
+        "GET",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states",
+    ): Expected(can("state", "read"), 200),
+    (
+        "POST",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states",
+    ): Expected(can("state", "create"), 201),
+    (
+        "PATCH",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/{state_id}",
+    ): Expected(can("state", "update"), 200),
+    (
+        "DELETE",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/{state_id}",
+    ): Expected(can("state", "delete"), 204),
+    (
+        "PUT",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/order",
+    ): Expected(can("state", "update"), 200),
+    (
+        "GET",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels",
+    ): Expected(can("label", "read"), 200),
+    (
+        "POST",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels",
+    ): Expected(can("label", "create"), 201),
+    (
+        "PATCH",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels/{label_id}",
+    ): Expected(can("label", "update"), 200),
+    (
+        "DELETE",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels/{label_id}",
+    ): Expected(can("label", "delete"), 204),
+    (
+        "GET",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items",
+    ): Expected(can("work_item", "read"), 200),
+    (
+        "POST",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items",
+    ): Expected(can("work_item", "create"), 201),
+    (
+        "GET",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/deleted",
+    ): Expected(can("work_item", "delete"), 200),
+    (
+        "GET",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}",
+    ): Expected(can("work_item", "read"), 200),
+    (
+        "PATCH",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}",
+    ): Expected(can("work_item", "update"), 200),
+    (
+        "DELETE",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}",
+    ): Expected(can("work_item", "delete"), 204),
+    (
+        "POST",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}/restore",
+    ): Expected(can("work_item", "delete"), 200),
+    (
+        "POST",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}/links",
+    ): Expected(can("work_item", "update"), 201),
+    (
+        "DELETE",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}/links/{link_id}",
+    ): Expected(can("work_item", "update"), 204),
+    (
+        "GET",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}/comments",
+    ): Expected(can("comment", "read"), 200),
+    (
+        "POST",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}/comments",
+    ): Expected(can("comment", "create"), 201),
+    (
+        "PATCH",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}/comments/{comment_id}",
+    ): Expected(can("comment", "update"), 200),
+    (
+        "DELETE",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}/comments/{comment_id}",
+    ): Expected(can("comment", "delete"), 204),
+    (
+        "GET",
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/assignees",
+    ): Expected(can("project", "read"), 200),
 }
 
 _METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
 
 _LIST_PATHS = {
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states",
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels",
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items",
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/deleted",
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/assignees",
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}/comments",
     "/api/v1/users",
     "/api/v1/workspaces",
     "/api/v1/workspaces/{workspace_slug}/projects",

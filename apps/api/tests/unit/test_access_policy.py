@@ -9,6 +9,7 @@ from src.modules.access.policy import (
     FIELD_GROUPS,
     RoleChange,
     can_change_member,
+    has_grant,
     is_allowed,
     is_member_admin,
     is_subset,
@@ -19,6 +20,7 @@ from src.modules.access.policy import (
     role_is_assignable,
     workspace_can,
 )
+from src.modules.access.schemas import ProjectCan
 
 OWNER = DEFAULT_ROLE_GRANTS["Owner"]
 MEMBER = DEFAULT_ROLE_GRANTS["Member"]
@@ -741,3 +743,166 @@ def test_role_can_is_godmode_only():
     assert role_can(godmode=True).update is True
     assert role_can(godmode=False).update is False
     assert role_can(godmode=True, archived=True).clone is False
+
+
+PROJECT_READ = ("project", "read")
+
+
+def test_has_grant_matches_the_pair_at_any_scope():
+    assert has_grant(grants(("work_item", "read"), scope="own"), "work_item", "read")
+    assert has_grant(
+        grants(("work_item", "read"), scope="assigned"), "work_item", "read"
+    )
+    assert has_grant(grants(("work_item", "read")), "work_item", "read")
+    assert not has_grant(grants(("work_item", "update")), "work_item", "read")
+    assert not has_grant((), "work_item", "read")
+
+
+def test_project_can_work_item_and_taxonomy_keys_follow_their_grants():
+    can = project_can(
+        grants(
+            PROJECT_READ,
+            ("work_item", "read"),
+            ("work_item", "delete"),
+            ("state", "read"),
+            ("state", "update"),
+            ("label", "read"),
+            ("label", "create"),
+            ("label", "delete"),
+        )
+    )
+
+    assert can.read_work_items is True
+    assert can.read_deleted_work_items is True
+    assert can.read_states is True
+    assert can.read_labels is True
+    assert can.update_state is True
+    assert can.create_label is True
+    assert can.delete_label is True
+    assert can.create_work_item is False
+    assert can.assign_work_item is False
+    assert can.create_state is False
+    assert can.delete_state is False
+    assert can.update_label is False
+
+
+def test_project_can_assign_needs_create_or_an_assignment_update_at_any_scope():
+    assert (
+        project_can(grants(PROJECT_READ, ("work_item", "create"))).assign_work_item
+        is True
+    )
+    assignment_only = grants(PROJECT_READ) + grants(
+        ("work_item", "update"),
+        scope="own",
+        field_groups=("assignment",),
+    )
+    assert project_can(assignment_only).assign_work_item is True
+    # An empty field_groups list means every group, which includes assignment.
+    assert (
+        project_can(grants(PROJECT_READ, ("work_item", "update"))).assign_work_item
+        is True
+    )
+    content_only = grants(
+        PROJECT_READ,
+        ("work_item", "update"),
+        field_groups=("content",),
+    )
+    assert project_can(content_only).assign_work_item is False
+
+
+def test_project_can_new_write_keys_are_hidden_when_archived():
+    full = grants(
+        PROJECT_READ,
+        ("work_item", "read"),
+        ("work_item", "create"),
+        ("work_item", "update"),
+        ("state", "create"),
+        ("label", "delete"),
+    )
+    live = project_can(full)
+    project_archived = project_can(full, archived=True)
+    workspace_archived = project_can(full, workspace_archived=True)
+
+    assert live.create_work_item is True
+    assert live.assign_work_item is True
+    assert live.create_state is True
+    assert live.delete_label is True
+    for archived in (project_archived, workspace_archived):
+        assert archived.create_work_item is False
+        assert archived.assign_work_item is False
+        assert archived.create_state is False
+        assert archived.delete_label is False
+        assert archived.read_work_items is True
+
+
+def test_project_can_godmode_has_every_new_key_and_archive_hides_writes():
+    live = project_can((), godmode=True)
+    archived = project_can((), godmode=True, archived=True)
+    read_keys = {
+        "read_work_items",
+        "read_deleted_work_items",
+        "read_states",
+        "read_labels",
+    }
+    other_keys = {"update", "archive", "read_members", "update_members", "read_audit"}
+    write_keys = set(ProjectCan.model_fields) - read_keys - other_keys
+
+    assert all(getattr(live, key) for key in read_keys | write_keys)
+    assert all(getattr(archived, key) for key in read_keys)
+    assert not any(getattr(archived, key) for key in write_keys)
+
+
+def test_project_can_is_all_false_without_project_read():
+    can = project_can(grants(("work_item", "read"), ("state", "read")))
+
+    assert not any(can.model_dump().values())
+
+
+# The grant pairs that turn each project `can` key on, besides project:read.
+PROJECT_KEY_PAIRS = {
+    "update": {("project", "update")},
+    "archive": {("project", "delete")},
+    "read_members": {("member", "read")},
+    "update_members": {("member", "read"), ("member", "update")},
+    "read_audit": {("audit_log", "read")},
+    "read_work_items": {("work_item", "read")},
+    "create_work_item": {("work_item", "create")},
+    "assign_work_item": {("work_item", "create")},
+    "read_deleted_work_items": {("work_item", "delete")},
+    "read_states": {("state", "read")},
+    "read_labels": {("label", "read")},
+    "create_state": {("state", "create")},
+    "update_state": {("state", "update")},
+    "delete_state": {("state", "delete")},
+    "create_label": {("label", "create")},
+    "update_label": {("label", "update")},
+    "delete_label": {("label", "delete")},
+}
+# Work items, states and labels use has_grant, so any scope counts for them.
+ANY_SCOPE_RESOURCES = {"work_item", "state", "label"}
+
+
+@pytest.mark.parametrize("key", sorted(PROJECT_KEY_PAIRS))
+def test_project_can_key_is_true_for_its_own_grant(key):
+    can = project_can(grants(PROJECT_READ, *PROJECT_KEY_PAIRS[key]))
+    assert getattr(can, key) is True
+
+
+@pytest.mark.parametrize("key", sorted(PROJECT_KEY_PAIRS))
+def test_project_can_key_is_false_for_every_other_keys_grant(key):
+    own = PROJECT_KEY_PAIRS[key]
+    for other, pairs in PROJECT_KEY_PAIRS.items():
+        if pairs & own:
+            # Sharing a pair (e.g. create_work_item and assign_work_item) is not "other".
+            continue
+        can = project_can(grants(PROJECT_READ, *pairs))
+        assert getattr(can, key) is False, (key, other)
+
+
+@pytest.mark.parametrize("key", sorted(PROJECT_KEY_PAIRS))
+def test_project_can_key_scope_own_only_counts_for_any_scope_resources(key):
+    pairs = PROJECT_KEY_PAIRS[key]
+    can = project_can(grants(PROJECT_READ) + grants(*pairs, scope="own"))
+    resource = next(iter(pairs))[0]
+    expected = resource in ANY_SCOPE_RESOURCES
+    assert getattr(can, key) is expected, (key, resource)

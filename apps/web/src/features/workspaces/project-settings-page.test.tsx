@@ -72,7 +72,7 @@ afterEach(() => {
 })
 
 const initialProject: Project = {
-  can: { archive: false, read_audit: false, read_members: false, update: true, update_members: false },
+  can: { archive: false, read_audit: false, read_work_items: false, create_work_item: false, assign_work_item: false, read_deleted_work_items: false, read_states: false, create_state: false, update_state: false, delete_state: false, read_labels: false, create_label: false, update_label: false, delete_label: false, read_members: false, update: true, update_members: false },
   created_at: "2026-01-01T00:00:00Z",
   description: "Initial description",
   id: "project-id",

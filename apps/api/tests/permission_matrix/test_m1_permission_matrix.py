@@ -252,13 +252,102 @@ MATRIX_CASES = (
 )
 
 M2_M3_NO_ENDPOINT_PAIRS = {
+    ("timeline", "read"),
+    *(("dashboard", action) for action in ("read", "create", "update", "delete")),
+}
+
+# Pairs whose routes exist but still answer 501. Once a slice implements a route,
+# move its pair out of this set: the test below then fails until it does.
+M2_STUB_PAIRS = {
     *(("work_item", action) for action in ("read", "create", "update", "delete")),
     *(("comment", action) for action in ("read", "create", "update", "delete")),
     *(("state", action) for action in ("read", "create", "update", "delete")),
     *(("label", action) for action in ("read", "create", "update", "delete")),
-    ("timeline", "read"),
-    *(("dashboard", action) for action in ("read", "create", "update", "delete")),
 }
+
+_PROJECT_PATH = "/api/v1/workspaces/{workspace_slug}/projects/{project_key}"
+_ITEM_PATH = _PROJECT_PATH + "/work-items/{item_key}"
+_SOME_UUID = "0196f0a4-0000-7000-8000-000000000001"
+# (method, path, pair, json body, query string) for every M2 stub route.
+M2_STUB_ROUTES = (
+    ("GET", _PROJECT_PATH + "/states", ("state", "read"), None, ""),
+    (
+        "POST",
+        _PROJECT_PATH + "/states",
+        ("state", "create"),
+        {"name": "Stub", "category": "started"},
+        "",
+    ),
+    (
+        "PATCH",
+        _PROJECT_PATH + "/states/{state_id}",
+        ("state", "update"),
+        {"name": "Renamed"},
+        "",
+    ),
+    (
+        "DELETE",
+        _PROJECT_PATH + "/states/{state_id}",
+        ("state", "delete"),
+        None,
+        f"?move_to={_SOME_UUID}",
+    ),
+    (
+        "PUT",
+        _PROJECT_PATH + "/states/order",
+        ("state", "update"),
+        {"state_ids": [_SOME_UUID]},
+        "",
+    ),
+    ("GET", _PROJECT_PATH + "/labels", ("label", "read"), None, ""),
+    (
+        "POST",
+        _PROJECT_PATH + "/labels",
+        ("label", "create"),
+        {"name": "Bug", "color": "red"},
+        "",
+    ),
+    (
+        "PATCH",
+        _PROJECT_PATH + "/labels/{label_id}",
+        ("label", "update"),
+        {"name": "Bug 2"},
+        "",
+    ),
+    ("DELETE", _PROJECT_PATH + "/labels/{label_id}", ("label", "delete"), None, ""),
+    ("GET", _PROJECT_PATH + "/work-items", ("work_item", "read"), None, ""),
+    (
+        "POST",
+        _PROJECT_PATH + "/work-items",
+        ("work_item", "create"),
+        {"title": "Stub"},
+        "",
+    ),
+    ("GET", _PROJECT_PATH + "/work-items/deleted", ("work_item", "delete"), None, ""),
+    ("GET", _ITEM_PATH, ("work_item", "read"), None, ""),
+    ("PATCH", _ITEM_PATH, ("work_item", "update"), {"title": "Stub 2"}, ""),
+    ("DELETE", _ITEM_PATH, ("work_item", "delete"), None, ""),
+    ("POST", _ITEM_PATH + "/restore", ("work_item", "delete"), None, ""),
+    (
+        "POST",
+        _ITEM_PATH + "/links",
+        ("work_item", "update"),
+        {"type": "blocks", "target_key": "KIN-2"},
+        "",
+    ),
+    ("DELETE", _ITEM_PATH + "/links/{link_id}", ("work_item", "update"), None, ""),
+    ("GET", _ITEM_PATH + "/comments", ("comment", "read"), None, ""),
+    ("POST", _ITEM_PATH + "/comments", ("comment", "create"), {"body": "Stub"}, ""),
+    (
+        "PATCH",
+        _ITEM_PATH + "/comments/{comment_id}",
+        ("comment", "update"),
+        {"body": "Stub 2"},
+        "",
+    ),
+    ("DELETE", _ITEM_PATH + "/comments/{comment_id}", ("comment", "delete"), None, ""),
+    ("GET", _PROJECT_PATH + "/assignees", ("project", "read"), None, ""),
+)
 
 
 def _api_routes(routes) -> list[APIRoute]:
@@ -430,7 +519,7 @@ def test_seeded_catalog_permission_matrix(client, db_session):
     for case in MATRIX_CASES:
         cases_by_pair.setdefault((case.resource, case.action), []).append(case)
     matrix_pairs = set(cases_by_pair)
-    assert catalog == matrix_pairs | M2_M3_NO_ENDPOINT_PAIRS
+    assert catalog == matrix_pairs | M2_M3_NO_ENDPOINT_PAIRS | M2_STUB_PAIRS
 
     routes = _api_routes(app.routes)
     future_route_pairs = {
@@ -441,7 +530,7 @@ def test_seeded_catalog_permission_matrix(client, db_session):
     }
     assert future_route_pairs.isdisjoint(M2_M3_NO_ENDPOINT_PAIRS)
 
-    for resource, action in sorted(catalog - M2_M3_NO_ENDPOINT_PAIRS):
+    for resource, action in sorted(catalog - M2_M3_NO_ENDPOINT_PAIRS - M2_STUB_PAIRS):
         cases = cases_by_pair.get((resource, action), [])
         assert cases, f"catalog pair has no M1 endpoint case: {(resource, action)}"
         for case in cases:
@@ -529,3 +618,61 @@ def test_seeded_catalog_permission_matrix(client, db_session):
                 case.path,
                 denied.text,
             )
+
+
+def test_m2_stub_route_list_matches_the_app_routes():
+    # Every M2 route under the project must be listed above, so a new route
+    # cannot skip the 501 check.
+    prefixes = ("/states", "/labels", "/work-items", "/assignees")
+    app_routes = {
+        (method, route.path)
+        for route in _api_routes(app.routes)
+        if route.path.startswith(tuple(_PROJECT_PATH + p for p in prefixes))
+        for method in route.methods
+    }
+    listed = {(method, path) for method, path, _, _, _ in M2_STUB_ROUTES}
+    assert app_routes == listed
+
+
+def test_m2_stub_routes_answer_501_for_a_full_grant(client, db_session):
+    routes = _api_routes(app.routes)
+    assert {pair for _, _, pair, _, _ in M2_STUB_ROUTES} == M2_STUB_PAIRS | {
+        ("project", "read")
+    }
+
+    for resource, action in sorted(M2_STUB_PAIRS):
+        assert any(
+            (rule.resource, rule.action) == (resource, action)
+            for route in routes
+            for rule in _access_rules(route.dependant)
+            if rule.kind == "can"
+        ), (resource, action)
+
+    for method, path, pair, body, query in M2_STUB_ROUTES:
+        case = MatrixCase(
+            pair[0],
+            pair[1],
+            "project",
+            method,
+            path,
+            501,
+            body,
+            helpers=(("project", "read"),),
+        )
+        workspace, project, _target, _target_role, token, _denied, _rid = _world(
+            db_session, case, {pair, ("project", "read")}, set()
+        )
+        client.cookies.set("kinet_session", token)
+        url = path.format(
+            workspace_slug=workspace.slug,
+            project_key=project.key,
+            state_id=uuid4(),
+            label_id=uuid4(),
+            link_id=uuid4(),
+            comment_id=uuid4(),
+            item_key="KIN-1",
+        )
+        response = client.request(method, url + query, json=body)
+
+        assert response.status_code == 501, (method, path, response.text)
+        assert response.json()["error"]["code"] == "NOT_IMPLEMENTED", (method, path)

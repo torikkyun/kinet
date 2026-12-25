@@ -314,7 +314,12 @@
       "project_membership": "Role riêng ở project",
       "instance_settings": "Cài đặt instance",
       "smtp_settings": "Cấu hình SMTP",
-      "email_template": "Mẫu email"
+      "email_template": "Mẫu email",
+      "state": "State",
+      "label": "Label",
+      "work_item": "Việc",
+      "work_item_link": "Liên kết việc",
+      "comment": "Bình luận"
     },
     "table": {
       "time": "Thời gian",
@@ -386,6 +391,31 @@
       "email_template": {
         "create": "Tạo mẫu email",
         "update": "Sửa mẫu email"
+      },
+      "state": {
+        "create": "Tạo state",
+        "update": "Sửa state",
+        "delete": "Xóa state"
+      },
+      "label": {
+        "create": "Tạo label",
+        "update": "Sửa label",
+        "delete": "Xóa label"
+      },
+      "work_item": {
+        "create": "Tạo việc",
+        "update": "Sửa việc",
+        "delete": "Xóa việc",
+        "restore": "Khôi phục việc"
+      },
+      "work_item_link": {
+        "create": "Thêm liên kết",
+        "delete": "Gỡ liên kết"
+      },
+      "comment": {
+        "create": "Thêm bình luận",
+        "update": "Sửa bình luận",
+        "delete": "Xóa bình luận"
       }
     },
     "project": "Project",
@@ -898,6 +928,12 @@
     "PROJECT_KEY_TAKEN": "Key project đã được dùng trong workspace này.",
     "ROLE_NAME_TAKEN": "Tên role đã được dùng trong workspace này.",
     "ROLE_IN_USE": "Role đang được gán cho người. Gán lại cho người khác trước khi xoá.",
+    "WORK_ITEM_FIELD_FORBIDDEN": "Bạn không được sửa một số trường trong lần lưu này. Chưa có thay đổi nào được lưu.",
+    "WORK_ITEM_STRUCTURE_INVALID": "Quan hệ giữa các việc không hợp lệ. Việc chỉ có tối đa 2 cấp cha con, không được chặn nhau thành vòng, không tự liên kết và không lặp liên kết đã có. Nguyên nhân có thể nằm ở việc đã xóa hoặc việc bạn không có quyền xem.",
+    "ASSIGNEE_INVALID": "Không thể giao việc cho người này trong project.",
+    "STATE_REQUIRED": "Project phải còn ít nhất một state thuộc nhóm backlog hoặc unstarted, và ít nhất một state thuộc nhóm completed.",
+    "STATE_NAME_TAKEN": "Đã có state cùng tên trong project.",
+    "LABEL_NAME_TAKEN": "Đã có label cùng tên trong project.",
     "ARCHIVED": "Workspace hoặc project đã lưu trữ nên không sửa được.",
     "SMTP_NOT_CONFIGURED": "Chưa cấu hình email nên chưa mời được người chưa có tài khoản. Nhờ godmode cấu hình SMTP.",
     "VALIDATION_FAILED": "Dữ liệu nhập không hợp lệ. Kiểm tra lại các trường.",

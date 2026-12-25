@@ -79,6 +79,11 @@ const recordedAuditActions = {
   instance_settings: ["update"],
   smtp_settings: ["create", "update"],
   email_template: ["create", "update"],
+  state: ["create", "update", "delete"],
+  label: ["create", "update", "delete"],
+  work_item: ["create", "update", "delete", "restore"],
+  work_item_link: ["create", "delete"],
+  comment: ["create", "update", "delete"],
 } satisfies Record<AuditResourceType, readonly string[]>
 
 describe("audit action translations", () => {
