@@ -7,6 +7,7 @@ from src.core.errors import AppError, ErrorCode
 from src.core.pagination import CursorDep
 from src.modules.access.deps import Can
 from src.modules.work_items.schemas import (
+    AssigneeFilter,
     AssigneeList,
     CommentCreate,
     CommentList,
@@ -139,7 +140,7 @@ def list_work_items(
     state: list[UUID] = Query(default=[]),
     category: list[StateCategory] = Query(default=[]),
     priority: list[Priority] = Query(default=[]),
-    assignee: list[str] = Query(default=[]),
+    assignee: list[AssigneeFilter] = Query(default=[]),
     assignee_unavailable: bool = False,
     label: list[UUID] = Query(default=[]),
     parent: str | None = None,

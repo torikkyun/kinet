@@ -3,10 +3,12 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from src.modules.work_items.schemas import (
+    AssigneeFilter,
     CommentCreate,
+    ItemKey,
     LabelUpdate,
     StateCreate,
     StateOrder,
@@ -99,9 +101,10 @@ def test_required_update_fields_reject_null_but_optional_ones_clear():
 
 
 def test_create_label_ids_are_capped_at_fifty():
-    assert len(WorkItemCreate(title="T", label_ids=[uuid4()] * 50).label_ids) == 50
+    fifty = [uuid4() for _ in range(50)]
+    assert len(WorkItemCreate(title="T", label_ids=fifty).label_ids) == 50
     with pytest.raises(ValidationError):
-        WorkItemCreate(title="T", label_ids=[uuid4()] * 51)
+        WorkItemCreate(title="T", label_ids=[*fifty, uuid4()])
 
 
 def test_parent_key_uses_the_item_key_shape():
@@ -133,3 +136,35 @@ def test_label_update_rejects_null_for_name_and_color():
     for field in ("name", "color"):
         with pytest.raises(ValidationError):
             LabelUpdate(**{field: None})
+
+
+def test_item_key_number_has_at_most_nine_digits():
+    key = TypeAdapter(ItemKey)
+    assert key.validate_python("KIN-999999999") == "KIN-999999999"
+    with pytest.raises(ValidationError):
+        key.validate_python("KIN-1000000000")
+
+
+def test_parent_key_rejects_a_ten_digit_number():
+    with pytest.raises(ValidationError):
+        WorkItemCreate(title="T", parent_key="KIN-1234567890")
+
+
+def test_assignee_filter_accepts_uuid_or_none_only():
+    adapter = TypeAdapter(AssigneeFilter)
+    one = uuid4()
+    assert adapter.validate_python(str(one)) == one
+    assert adapter.validate_python("none") == "none"
+    for bad in ("nobody", "", "NONE"):
+        with pytest.raises(ValidationError):
+            adapter.validate_python(bad)
+
+
+def test_label_ids_reject_duplicates_on_create_and_update():
+    one, two = uuid4(), uuid4()
+    assert WorkItemCreate(title="T", label_ids=[one, two]).label_ids == [one, two]
+    with pytest.raises(ValidationError):
+        WorkItemCreate(title="T", label_ids=[one, one])
+    with pytest.raises(ValidationError):
+        WorkItemUpdate(label_ids=[one, one])
+    assert WorkItemUpdate(label_ids=[]).label_ids == []

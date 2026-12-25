@@ -18,7 +18,11 @@ from src.core.schemas import (
 )
 from src.modules.access.schemas import FieldGroup
 
-ItemKey = Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9]{1,9}-[1-9][0-9]*$")]
+# The number has at most 9 digits: the column is a 32-bit integer.
+ItemKey = Annotated[
+    str, StringConstraints(pattern=r"^[A-Z][A-Z0-9]{1,9}-[1-9][0-9]{0,8}$")
+]
+AssigneeFilter = UUID | Literal["none"]
 StateCategory = Literal["backlog", "unstarted", "started", "completed", "canceled"]
 LabelColor = Literal[
     "gray", "red", "orange", "yellow", "green", "blue", "purple", "pink"
@@ -59,6 +63,19 @@ CommentBody = Annotated[
 Estimate = Annotated[
     Decimal,
     Field(ge=0, le=Decimal("999999.99"), max_digits=8, decimal_places=2),
+]
+
+
+def _reject_duplicate_ids(ids: list[UUID]) -> list[UUID]:
+    if len(set(ids)) != len(ids):
+        raise ValueError("ids must be unique")
+    return ids
+
+
+LabelIds = Annotated[
+    list[UUID],
+    Field(max_length=50),
+    AfterValidator(_reject_duplicate_ids),
 ]
 
 
@@ -210,7 +227,7 @@ class WorkItemCreate(BaseModel):
     start_date: date | None = None
     due_date: date | None = None
     estimate: Estimate | None = None
-    label_ids: list[UUID] = Field(default=[], max_length=50)
+    label_ids: LabelIds = []
 
     @model_validator(mode="after")
     def _dates_in_order(self) -> "WorkItemCreate":
@@ -228,7 +245,7 @@ class WorkItemUpdate(BaseModel):
     start_date: date | None = None
     due_date: date | None = None
     estimate: Estimate | None = None
-    label_ids: list[UUID] | None = Field(default=None, max_length=50)
+    label_ids: LabelIds | None = None
 
     @model_validator(mode="after")
     def _required_fields_are_not_null(self) -> "WorkItemUpdate":
