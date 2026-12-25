@@ -263,15 +263,7 @@ def reorder_states(
             select(State).where(State.project_id == project.id)
         )
     }
-    # Another project's state is not found; a missing one means the list is stale.
-    foreign = session.scalars(
-        select(State.id).where(
-            State.id.in_(payload.state_ids), State.project_id != project.id
-        )
-    ).first()
-    if foreign is not None:
-        raise AppError(ErrorCode.NOT_FOUND)
-    # Unique ids in the payload, so equal sets mean the same states.
+    # Unique ids in the payload (schema), so equal sets mean the same states.
     if set(payload.state_ids) != set(states):
         raise AppError(ErrorCode.CONFLICT)
     now = utcnow()
@@ -369,7 +361,11 @@ def delete_state(
         "state",
         state.id,
         "delete",
-        {"name": state.name, "category": state.category},
+        {
+            "name": state.name,
+            "category": state.category,
+            "position": state.position,
+        },
         None,
         workspace_id=project.workspace_id,
         project_id=project.id,
@@ -521,6 +517,13 @@ def delete_label(
             WorkItemLabel.work_item_id.in_(carrying)
         )
     ).all()
+    # Every item that carries the label gets a new updated_at, in one UPDATE.
+    session.execute(
+        update(WorkItem)
+        .where(WorkItem.id.in_(carrying))
+        .values(updated_at=utcnow())
+        .execution_options(synchronize_session=False)
+    )
     labels_by_item: dict[UUID, list[str]] = {}
     for item_id, other_label_id in pairs:
         labels_by_item.setdefault(item_id, []).append(str(other_label_id))
