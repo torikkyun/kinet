@@ -219,9 +219,14 @@ def test_workspace_and_project_routes_are_real_and_audited(client, db_session):
         rows = session.scalars(
             select(AuditLog).where(AuditLog.request_id == project_audit_id)
         ).all()
-        assert len(rows) == 1
-        assert (rows[0].resource_type, rows[0].action) == ("project", "create")
-        assert str(rows[0].project_id) == project["id"]
+        # One project row plus the six default states, all in one request.
+        assert len(rows) == 7
+        project_rows = [row for row in rows if row.resource_type == "project"]
+        assert [(row.resource_type, row.action) for row in project_rows] == [
+            ("project", "create")
+        ]
+        assert sum(row.resource_type == "state" for row in rows) == 6
+        assert {str(row.project_id) for row in rows} == {project["id"]}
 
     project_list = client.get("/api/v1/workspaces/kinet-team/projects")
     assert project_list.status_code == 200

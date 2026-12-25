@@ -394,12 +394,12 @@ vẫn hiện được tên sau khi đối tượng bị xóa.
 | GET | `/api/v1/audit-logs.csv` | Godmode | Export CSV, gồm cấp instance |
 | GET | `/api/v1/workspaces/{workspace_slug}/audit-actors` | WorkspaceMember | Người thực hiện trong phạm vi workspace |
 | GET | `/api/v1/audit-actors` | Godmode | Người thực hiện mọi workspace; lọc `workspace` tùy chọn |
-| GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states` | state:read | Danh sách state theo vị trí |
+| GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states` | state:read | Danh sách state theo vị trí; cursor không còn trỏ tới dòng trong project → `400 BAD_REQUEST` |
 | POST | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states` | state:create | `201`; state mới nằm cuối |
 | PATCH | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/{state_id}` | state:update | Đổi tên |
 | DELETE | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/{state_id}` | state:delete | `204`; bắt buộc `move_to` (state đích), chuyển mọi item kể cả bị ẩn và đã xóa mềm; `move_to` trùng state đang xóa, không tồn tại, hoặc thuộc project khác → `404 NOT_FOUND` |
-| PUT | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/order` | state:update | Gửi cả danh sách; khác danh sách hiện tại → `409 CONFLICT` |
-| GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels` | label:read | Danh sách label |
+| PUT | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/order` | state:update | Gửi cả danh sách, tối đa 200 state; mọi danh sách khác tập state hiện tại (thiếu, thừa, id của project hoặc workspace khác, id không tồn tại) → `409 CONFLICT` |
+| GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels` | label:read | Danh sách label theo tên không phân biệt hoa thường; cursor không còn trỏ tới dòng trong project → `400 BAD_REQUEST` |
 | POST | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels` | label:create | `201` |
 | PATCH | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels/{label_id}` | label:update | Đổi tên, màu |
 | DELETE | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels/{label_id}` | label:delete | `204`; gỡ label khỏi mọi item |
@@ -419,5 +419,5 @@ vẫn hiện được tên sau khi đối tượng bị xóa.
 | GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/assignees` | project:read | Người có thể được giao: id và tên, không có email; cần `work_item:create` hoặc `work_item:update` nhóm `assignment` (service xét) |
 
 Route chuẩn bị contract trả `501 NOT_IMPLEMENTED` cho tới khi service của lát tương ứng thay thân hàm.
-Hiện các route state, label, work item, comment và `assignees` (M2) còn là stub `501`; các route khác đã
+Hiện các route work item, comment và `assignees` (M2) còn là stub `501`; các route khác, gồm state và label, đã
 có service. Khi một lát xong, cập nhật mục này và cặp quyền tương ứng trong test ma trận.

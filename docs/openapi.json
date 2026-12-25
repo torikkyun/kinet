@@ -7579,6 +7579,24 @@
         "operationId": "list_labels_api_v1_workspaces__workspace_slug__projects__project_key__labels_get",
         "parameters": [
           {
+            "in": "path",
+            "name": "workspace_slug",
+            "required": true,
+            "schema": {
+              "title": "Workspace Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_key",
+            "required": true,
+            "schema": {
+              "title": "Project Key",
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -7661,6 +7679,26 @@
       },
       "post": {
         "operationId": "create_label_api_v1_workspaces__workspace_slug__projects__project_key__labels_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_slug",
+            "required": true,
+            "schema": {
+              "title": "Workspace Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_key",
+            "required": true,
+            "schema": {
+              "title": "Project Key",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -7730,6 +7768,24 @@
         "parameters": [
           {
             "in": "path",
+            "name": "workspace_slug",
+            "required": true,
+            "schema": {
+              "title": "Workspace Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_key",
+            "required": true,
+            "schema": {
+              "title": "Project Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
             "name": "label_id",
             "required": true,
             "schema": {
@@ -7787,6 +7843,24 @@
       "patch": {
         "operationId": "update_label_api_v1_workspaces__workspace_slug__projects__project_key__labels__label_id__patch",
         "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_slug",
+            "required": true,
+            "schema": {
+              "title": "Workspace Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_key",
+            "required": true,
+            "schema": {
+              "title": "Project Key",
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "label_id",
@@ -8143,6 +8217,24 @@
         "operationId": "list_states_api_v1_workspaces__workspace_slug__projects__project_key__states_get",
         "parameters": [
           {
+            "in": "path",
+            "name": "workspace_slug",
+            "required": true,
+            "schema": {
+              "title": "Workspace Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_key",
+            "required": true,
+            "schema": {
+              "title": "Project Key",
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -8225,6 +8317,26 @@
       },
       "post": {
         "operationId": "create_state_api_v1_workspaces__workspace_slug__projects__project_key__states_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_slug",
+            "required": true,
+            "schema": {
+              "title": "Workspace Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_key",
+            "required": true,
+            "schema": {
+              "title": "Project Key",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -8291,6 +8403,26 @@
     "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/order": {
       "put": {
         "operationId": "reorder_states_api_v1_workspaces__workspace_slug__projects__project_key__states_order_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_slug",
+            "required": true,
+            "schema": {
+              "title": "Workspace Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_key",
+            "required": true,
+            "schema": {
+              "title": "Project Key",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -8360,6 +8492,24 @@
         "parameters": [
           {
             "in": "path",
+            "name": "workspace_slug",
+            "required": true,
+            "schema": {
+              "title": "Workspace Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_key",
+            "required": true,
+            "schema": {
+              "title": "Project Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
             "name": "state_id",
             "required": true,
             "schema": {
@@ -8427,6 +8577,24 @@
       "patch": {
         "operationId": "update_state_api_v1_workspaces__workspace_slug__projects__project_key__states__state_id__patch",
         "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_slug",
+            "required": true,
+            "schema": {
+              "title": "Workspace Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_key",
+            "required": true,
+            "schema": {
+              "title": "Project Key",
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "state_id",

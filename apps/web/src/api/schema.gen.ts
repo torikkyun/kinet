@@ -4425,7 +4425,10 @@ export interface operations {
                 limit?: number;
             };
             header?: never;
-            path?: never;
+            path: {
+                workspace_slug: string;
+                project_key: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -4462,7 +4465,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                workspace_slug: string;
+                project_key: string;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -4504,6 +4510,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                workspace_slug: string;
+                project_key: string;
                 label_id: string;
             };
             cookie?: never;
@@ -4541,6 +4549,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                workspace_slug: string;
+                project_key: string;
                 label_id: string;
             };
             cookie?: never;
@@ -4713,7 +4723,10 @@ export interface operations {
                 limit?: number;
             };
             header?: never;
-            path?: never;
+            path: {
+                workspace_slug: string;
+                project_key: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -4750,7 +4763,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                workspace_slug: string;
+                project_key: string;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -4791,7 +4807,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                workspace_slug: string;
+                project_key: string;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -4835,6 +4854,8 @@ export interface operations {
             };
             header?: never;
             path: {
+                workspace_slug: string;
+                project_key: string;
                 state_id: string;
             };
             cookie?: never;
@@ -4872,6 +4893,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                workspace_slug: string;
+                project_key: string;
                 state_id: string;
             };
             cookie?: never;
