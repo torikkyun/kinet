@@ -7493,6 +7493,24 @@
         "operationId": "list_assignees_api_v1_workspaces__workspace_slug__projects__project_key__assignees_get",
         "parameters": [
           {
+            "in": "path",
+            "name": "workspace_slug",
+            "required": true,
+            "schema": {
+              "title": "Workspace Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_key",
+            "required": true,
+            "schema": {
+              "title": "Project Key",
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "cursor",
             "required": false,
@@ -8750,6 +8768,24 @@
         "operationId": "list_work_items_api_v1_workspaces__workspace_slug__projects__project_key__work_items_get",
         "parameters": [
           {
+            "in": "path",
+            "name": "workspace_slug",
+            "required": true,
+            "schema": {
+              "title": "Workspace Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_key",
+            "required": true,
+            "schema": {
+              "title": "Project Key",
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "state",
             "required": false,
@@ -8965,6 +9001,26 @@
       },
       "post": {
         "operationId": "create_work_item_api_v1_workspaces__workspace_slug__projects__project_key__work_items_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_slug",
+            "required": true,
+            "schema": {
+              "title": "Workspace Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_key",
+            "required": true,
+            "schema": {
+              "title": "Project Key",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -9178,6 +9234,24 @@
         "parameters": [
           {
             "in": "path",
+            "name": "workspace_slug",
+            "required": true,
+            "schema": {
+              "title": "Workspace Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_key",
+            "required": true,
+            "schema": {
+              "title": "Project Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
             "name": "item_key",
             "required": true,
             "schema": {
@@ -9241,6 +9315,24 @@
       "patch": {
         "operationId": "update_work_item_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__patch",
         "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_slug",
+            "required": true,
+            "schema": {
+              "title": "Workspace Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_key",
+            "required": true,
+            "schema": {
+              "title": "Project Key",
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "item_key",

@@ -100,7 +100,7 @@ Ví dụ workspace: `{"read": true, "update": false, "archive": false, "create_p
 ## Lỗi
 
 ```json
-{"error": {"code": "WORK_ITEM_FIELD_FORBIDDEN", "params": {"fields": ["assignee"]}, "request_id": "..."}}
+{"error": {"code": "WORK_ITEM_FIELD_FORBIDDEN", "params": {"fields": ["assignee_id"]}, "request_id": "..."}}
 ```
 
 - API không trả câu chữ. FE dịch `code` theo locale của user.
@@ -192,7 +192,8 @@ Audit cấp workspace chỉ yêu cầu `audit_log:read` trên role workspace.
   project. Tên vẫn hiện.
 - `links[].type` nhìn từ item trên URL: `blocks` (item này chặn đích), `blocked_by` (đích chặn item này),
   `relates` (hai chiều). DB chỉ lưu `blocks` và `relates`; `blocked_by` là cách xem của `blocks` ngược chiều.
-- `parent_key` là key của cha (`KIN-3`); tối đa 2 cấp.
+- `parent_key` là key của cha (`KIN-3`); tối đa 2 cấp. Chưa lưu được cha: `parent_key` khi tạo (khác `null`)
+  hoặc có mặt trong `PATCH` (kể cả `null`) trả `501 NOT_IMPLEMENTED`, không lưu gì, cho tới lát cấu trúc (lát 4).
 - Danh sách `GET .../work-items` nhận `state`, `category`, `priority`, `assignee` (UUID hoặc `none` = chưa
   giao, lặp được; giá trị khác → `422`), `assignee_unavailable`, `label`, `parent`, `q`. Tham số lặp:
   `?state=…&state=…`.
@@ -419,5 +420,5 @@ vẫn hiện được tên sau khi đối tượng bị xóa.
 | GET | `/api/v1/workspaces/{workspace_slug}/projects/{project_key}/assignees` | project:read | Người có thể được giao: id và tên, không có email; cần `work_item:create` hoặc `work_item:update` nhóm `assignment` (service xét) |
 
 Route chuẩn bị contract trả `501 NOT_IMPLEMENTED` cho tới khi service của lát tương ứng thay thân hàm.
-Hiện các route work item, comment và `assignees` (M2) còn là stub `501`; các route khác, gồm state và label, đã
-có service. Khi một lát xong, cập nhật mục này và cặp quyền tương ứng trong test ma trận.
+Hiện còn stub `501`: `GET .../work-items/deleted`, `DELETE` và `POST .../restore` của work item, link, và comment
+(M2). Các route còn lại, gồm state, label, work item, `assignees`, đã có service. Khi một lát xong, cập nhật mục này và cặp quyền tương ứng trong test ma trận.
