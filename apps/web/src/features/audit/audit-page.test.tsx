@@ -232,6 +232,29 @@ describe("AuditLogView filtering", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("false")
   })
 
+  it("keeps an expanded request group open when its panel is clicked on mobile (review 2 round, item 3)", async () => {
+    const groupedRecord = { ...record, request_id: "request-group", request_count: 2 }
+    const secondRecord = { ...groupedRecord, id: "00000000-0000-4000-8000-000000000005" }
+    const source: AuditDataSource = {
+      listLogs: vi.fn(async () => ({ items: [groupedRecord, secondRecord], names: {}, next_cursor: null })),
+      listActors: async () => [],
+      exportLogs: async () => new Blob(),
+    }
+
+    render(<AuditHarness source={source} />, { wrapper: createWrapper })
+    const list = await waitFor(() => {
+      const element = document.querySelector<HTMLElement>("ul[data-audit-list]")
+      if (!element) throw new Error("mobile list not rendered yet")
+      return element
+    })
+    const toggle = within(list).getAllByRole("button", { name: "2 changes together" })[0]
+
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute("aria-expanded")).toBe("true")
+    fireEvent.click(within(list).getByText(/^One save at/))
+    expect(toggle.getAttribute("aria-expanded")).toBe("true")
+  })
+
   it("labels archived projects in the project filter", async () => {
     const source: AuditDataSource = {
       listLogs: async () => ({ items: [], names: {}, next_cursor: null }),
