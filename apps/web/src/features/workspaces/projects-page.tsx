@@ -26,7 +26,6 @@ import {
 } from "@/components/ui/empty"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
 import { useCreateProject, useProjects } from "@/hooks/use-projects"
