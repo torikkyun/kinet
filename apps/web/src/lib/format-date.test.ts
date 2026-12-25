@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import { formatDate, formatDateTime } from "@/lib/format-date"
 
-// The suite pins TZ to Asia/Ho_Chi_Minh (vitest.config.ts), so a negative-offset check
-// cannot run here; a calendar date is built from its parts, so it never shifts day.
+// The suite pins TZ to Asia/Ho_Chi_Minh (vitest.config.ts); the negative-offset case is in
+// format-date.timezone.test.ts.
 describe("formatDate", () => {
   it("shows a calendar date on its own day, in the chosen language", () => {
     expect(formatDate("2026-12-01", "vi")).toBe("01/12/2026")
