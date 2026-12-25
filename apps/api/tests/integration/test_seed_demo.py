@@ -7,6 +7,7 @@ from src.infra.db.seed_demo import DEMO_PASSWORD, main
 from src.modules.access.models import Role, RoleGrant
 from src.modules.audit.models import AuditLog
 from src.modules.identity.models import AppUser, LoginThrottle, UserSession
+from src.modules.work_items.models import State, WorkItem, WorkItemLabel, WorkItemLink
 from src.modules.workspaces.models import (
     Invitation,
     Project,
@@ -29,6 +30,9 @@ def _row_counts() -> tuple[int, ...]:
         ProjectMembership,
         Invitation,
         AuditLog,
+        WorkItem,
+        WorkItemLabel,
+        WorkItemLink,
     )
     with SessionLocal() as session:
         return tuple(
@@ -70,6 +74,7 @@ def test_seed_demo_is_idempotent_and_creates_login_ready_workspace_data(
         "disabled@kinet.local",
         *(f"user{number:02}@kinet.local" for number in range(1, 13)),
     }
+    _assert_work_item_rules()
 
 
 @pytest.mark.parametrize(
@@ -82,3 +87,36 @@ def test_seed_demo_refuses_secure_environments(monkeypatch, public_url, cookie_s
 
     with pytest.raises(SystemExit, match="Refusing to seed demo data"):
         main()
+
+
+def _assert_work_item_rules() -> None:
+    """The demo items follow the work item rules: numbers run without a gap
+    (deleted items keep theirs), two levels at most, completed_at follows the
+    state, and due is never before start."""
+    with SessionLocal() as session:
+        states = {state.id: state for state in session.scalars(select(State))}
+        for key, live in (("WEB", 9), ("LOAD", 500)):
+            project = session.scalar(select(Project).where(Project.key == key))
+            items = session.scalars(
+                select(WorkItem).where(WorkItem.project_id == project.id)
+            ).all()
+            assert sorted(item.number for item in items) == list(
+                range(1, len(items) + 1)
+            )
+            assert sum(item.deleted_at is None for item in items) == live
+            by_id = {item.id: item for item in items}
+            for item in items:
+                if item.parent_id is not None:
+                    assert by_id[item.parent_id].parent_id is None
+                completed = states[item.state_id].category == "completed"
+                assert (item.completed_at is not None) == completed, item.number
+                if item.start_date is not None and item.due_date is not None:
+                    assert item.due_date >= item.start_date, item.number
+        assert session.scalar(
+            select(func.count())
+            .select_from(WorkItem)
+            .join(AppUser, AppUser.id == WorkItem.assignee_id)
+            .where(AppUser.status == "disabled")
+        ), "no item is assigned to a disabled user"
+        assert session.scalar(select(func.count()).select_from(WorkItemLink)) == 2
+        assert session.scalar(select(func.count()).select_from(WorkItemLabel)) == 5 + 50

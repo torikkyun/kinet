@@ -1,6 +1,9 @@
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from uuid import uuid4
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from src.core.config import settings
 from src.core.context import (
@@ -17,6 +20,13 @@ from src.infra.db.seed import seed as seed_base_data
 from src.modules.access import service as access
 from src.modules.audit import service as audit
 from src.modules.identity.models import AppUser
+from src.modules.work_items.models import (
+    Label,
+    State,
+    WorkItem,
+    WorkItemLabel,
+    WorkItemLink,
+)
 from src.modules.work_items.service import seed_project_states
 from src.modules.workspaces.models import (
     Invitation,
@@ -28,6 +38,235 @@ from src.modules.workspaces.models import (
 
 DEMO_PASSWORD = "demo-password-1"
 GODMODE_EMAIL = "god@kinet.local"
+# Every work item in the demo was stamped with this time when it completed.
+_DONE_AT = datetime(2026, 3, 20, 9, 0, tzinfo=UTC)
+_PRIORITIES = ("none", "low", "medium", "high", "urgent")
+_CYCLE = ("Backlog", "Todo", "In Progress", "In Review", "Done", "Canceled")
+
+
+def _states(session: Session, project: Project) -> dict[str, State]:
+    return {
+        state.name: state
+        for state in session.scalars(
+            select(State).where(State.project_id == project.id)
+        )
+    }
+
+
+def _item(
+    session: Session,
+    project: Project,
+    states: dict[str, State],
+    number: int,
+    state_name: str,
+    creator: AppUser,
+    title: str,
+    **fields,
+) -> WorkItem:
+    """One item with the rules the service keeps: completed_at follows the state,
+    and the caller passes a parent only when it is a top-level item."""
+    state = states[state_name]
+    row = WorkItem(
+        project_id=project.id,
+        number=number,
+        title=title,
+        state_id=state.id,
+        created_by_id=creator.id,
+        completed_at=_DONE_AT if state.category == "completed" else None,
+        **fields,
+    )
+    session.add(row)
+    session.flush()
+    return row
+
+
+def _seed_web_items(session: Session, project: Project, users: dict) -> None:
+    """A little of everything in one project: levels, dates, labels, links, a
+    deleted item, and an assignee who is disabled."""
+    states = _states(session, project)
+    bug = Label(project_id=project.id, name="Bug", color="red")
+    feature = Label(project_id=project.id, name="Feature", color="blue")
+    session.add_all([bug, feature])
+    session.flush()
+    owner, member, lead, disabled = (
+        users[key] for key in ("owner", "member", "lead", "disabled")
+    )
+    plan = _item(
+        session,
+        project,
+        states,
+        1,
+        "Done",
+        owner,
+        "Plan the redesign",
+        assignee_id=member.id,
+        priority="high",
+        start_date=date(2026, 1, 12),
+        due_date=date(2026, 2, 1),
+        estimate=Decimal("5.00"),
+    )
+    epic = _item(
+        session,
+        project,
+        states,
+        2,
+        "In Progress",
+        owner,
+        "Checkout flow",
+        assignee_id=lead.id,
+        priority="high",
+    )
+    cart = _item(
+        session,
+        project,
+        states,
+        3,
+        "In Progress",
+        member,
+        "Cart page",
+        assignee_id=member.id,
+        parent_id=epic.id,
+        start_date=date(2026, 3, 1),
+        due_date=date(2026, 4, 30),
+    )
+    payment = _item(
+        session,
+        project,
+        states,
+        4,
+        "Todo",
+        owner,
+        "Payment form",
+        parent_id=epic.id,
+        priority="medium",
+    )
+    login = _item(
+        session,
+        project,
+        states,
+        5,
+        "Todo",
+        member,
+        "Fix login timeout",
+        assignee_id=disabled.id,
+        priority="urgent",
+    )
+    _item(session, project, states, 6, "Backlog", owner, "Write release notes")
+    audit = _item(
+        session,
+        project,
+        states,
+        7,
+        "In Review",
+        lead,
+        "Accessibility audit",
+        assignee_id=lead.id,
+        priority="low",
+    )
+    _item(session, project, states, 8, "Canceled", owner, "Old spike")
+    _item(
+        session,
+        project,
+        states,
+        9,
+        "Todo",
+        owner,
+        "Removed duplicate",
+        deleted_at=_DONE_AT,
+        deletion_id=uuid4(),
+    )
+    _item(
+        session,
+        project,
+        states,
+        10,
+        "Done",
+        owner,
+        "Ship checkout v1",
+        assignee_id=member.id,
+        parent_id=epic.id,
+        priority="high",
+    )
+    session.add_all(
+        [
+            WorkItemLabel(
+                work_item_id=epic.id, label_id=feature.id, project_id=project.id
+            ),
+            WorkItemLabel(
+                work_item_id=cart.id, label_id=feature.id, project_id=project.id
+            ),
+            WorkItemLabel(
+                work_item_id=payment.id, label_id=feature.id, project_id=project.id
+            ),
+            WorkItemLabel(
+                work_item_id=login.id, label_id=bug.id, project_id=project.id
+            ),
+            WorkItemLabel(
+                work_item_id=audit.id, label_id=bug.id, project_id=project.id
+            ),
+        ]
+    )
+    session.add(
+        WorkItemLink(
+            project_id=project.id,
+            source_id=plan.id,
+            target_id=epic.id,
+            type="blocks",
+        )
+    )
+    # `relates` is stored once, with the smaller id as source.
+    low, high = sorted((payment.id, audit.id))
+    session.add(
+        WorkItemLink(
+            project_id=project.id, source_id=low, target_id=high, type="relates"
+        )
+    )
+    session.flush()
+
+
+def _seed_load_items(session: Session, project: Project, users: dict) -> None:
+    """500 live items for list measurements. Every fourth item is a child of the
+    item before it, numbers run 1 to 500 without a gap."""
+    states = _states(session, project)
+    owner = users["owner"]
+    labels = [
+        Label(project_id=project.id, name=name, color=color)
+        for name, color in (("Bug", "red"), ("Feature", "blue"), ("Ops", "green"))
+    ]
+    session.add_all(labels)
+    session.flush()
+    assignees = [
+        users[key]
+        for key in ("member", "lead", "viewer", *(f"user{n:02}" for n in range(1, 13)))
+    ]
+    previous = None
+    for number in range(1, 501):
+        start = date(2026, 1, 1) + timedelta(days=number)
+        row = _item(
+            session,
+            project,
+            states,
+            number,
+            _CYCLE[number % len(_CYCLE)],
+            owner,
+            f"Load item {number}",
+            parent_id=previous.id if number % 4 == 0 else None,
+            priority=_PRIORITIES[number % len(_PRIORITIES)],
+            assignee_id=None
+            if number % 7 == 0
+            else assignees[number % len(assignees)].id,
+            start_date=start,
+            due_date=start + timedelta(days=number % 40),
+            estimate=Decimal(number % 13) if number % 3 == 0 else None,
+        )
+        if number % 10 == 0:
+            session.add(
+                WorkItemLabel(
+                    work_item_id=row.id, label_id=labels[0].id, project_id=project.id
+                )
+            )
+        previous = row
+    session.flush()
 
 
 def main() -> None:
@@ -136,6 +375,14 @@ def main() -> None:
                     date(2026, 10, 23),
                 ),
                 (
+                    "acme",
+                    "LOAD",
+                    "Load test",
+                    "Five hundred items, for list measurements.",
+                    date(2026, 5, 1),
+                    date(2026, 12, 1),
+                ),
+                (
                     "beta",
                     "CORE",
                     "Core Platform",
@@ -227,6 +474,8 @@ def main() -> None:
                     ),
                 ]
             )
+            _seed_web_items(session, projects[("acme", "WEB")], users)
+            _seed_load_items(session, projects[("acme", "LOAD")], users)
             session.commit()
         finally:
             reset_request_context(context_token)
