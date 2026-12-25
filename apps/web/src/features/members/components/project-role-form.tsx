@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -37,6 +37,9 @@ export function ProjectRoleForm({
       (role) => !memberProject.is_override || role.id !== memberProject.role_id,
     ) ?? []
 
+  // Focus the form before Base UI handles the row button leaving the DOM, or focus falls to body.
+  useLayoutEffect(() => formRef.current?.focus(), [])
+
   useEffect(() => {
     if (!roles.isLoading) document.getElementById(selectId)?.focus()
   }, [roles.isLoading, selectId])
@@ -62,7 +65,8 @@ export function ProjectRoleForm({
   return (
     <form
       ref={formRef}
-      className="flex flex-col gap-2"
+      tabIndex={-1}
+      className="flex flex-col gap-2 outline-none"
       onSubmit={(event) => {
         event.preventDefault()
         void save()

@@ -202,4 +202,11 @@ describe("ProjectRoleForm", () => {
 
     expect(state.rolesHook).toHaveBeenCalledWith("acme", "WEB")
   })
+
+  it("keeps focus inside the form while roles load", () => {
+    state.roles.isLoading = true
+    renderForm()
+
+    expect(document.activeElement).toBe(document.querySelector("form"))
+  })
 })
