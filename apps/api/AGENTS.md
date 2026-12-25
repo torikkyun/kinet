@@ -28,10 +28,10 @@ Python 3.14, FastAPI, SQLModel/SQLAlchemy sync, Alembic, PostgreSQL 18, psycopg,
 - Layout `src/modules/<feature>/{models,schemas,router,service,rules}.py`. `rules.py` là luật thuần, không chạm DB.
 - `modules → core`. `core` không import `modules`. Module khác chỉ gọi hàm public trong `service.py`.
   `access`, `audit`, `outbox` không import module nghiệp vụ. `access` chỉ được đọc `models.py` của
-  `identity` và `workspaces` (P6), không import `service.py` của chúng. `identity` được phép import
-  `workspaces.models` và chỉ được ghi bảng `invitation` (P10). `instance` được đọc `identity.models`
-  để tra địa chỉ trong email lỗi (P9), không import `identity.service`. `audit` chỉ được đọc
-  `models.py` của `identity`, `workspaces`, `access` và dùng `access.filters` (P9); không import
+  `identity` và `workspaces`, không import `service.py` của chúng. `identity` được phép import
+  `workspaces.models` và chỉ được ghi bảng `invitation`. `instance` được đọc `identity.models`
+  để tra địa chỉ trong email lỗi, không import `identity.service`. `audit` chỉ được đọc
+  `models.py` của `identity`, `workspaces`, `access` và dùng `access.filters`; không import
   `service.py` của các module đó.
 - Router mỏng: khai báo quyền → gọi service → `response_model`. Không query trong router.
 - **Mọi route khai báo đúng một trong `Public`, `Authenticated`, `WorkspaceMember`,
@@ -55,7 +55,7 @@ Python 3.14, FastAPI, SQLModel/SQLAlchemy sync, Alembic, PostgreSQL 18, psycopg,
    Chạy `make contract`, cập nhật `docs/api-contract.md` nếu thêm mã lỗi hoặc luật.
 2. Slice service thay thân hàm. Đổi contract sau khi merge là commit contract riêng.
 
-`can` là model có tên trong `access/schemas.py`, đủ khóa theo spec M1 3.6; route trả kèm `can` phải
+`can` là model có tên trong `access/schemas.py`, đủ khóa theo mục `can` của `docs/api-contract.md`; route trả kèm `can` phải
 khai báo đúng model đó trong `response_model`.
 
 ## Migration
@@ -65,7 +65,8 @@ khai báo đúng model đó trong `response_model`.
 
 ## Test
 
-- `tests/unit` (luật thuần), `tests/integration` (HTTP + Postgres thật), `tests/permission_matrix`, `tests/leak`.
+- `tests/unit` (luật thuần), `tests/integration` (HTTP + Postgres thật), `tests/permission_matrix`, `tests/leak`,
+  `tests/meta` (mọi route khai báo quyền, `response_model`, dùng `SessionDep`).
 - Schema test tạo bằng Alembic. DB test phải có hậu tố `_test`.
 
 ## Skill

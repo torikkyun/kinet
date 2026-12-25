@@ -30,7 +30,7 @@ File này giữ quy ước, mã lỗi và luật nghiệp vụ mà OpenAPI khôn
 - FE gọi với `credentials: "include"`. Prod một origin qua Caddy (`/` web, `/api` API).
 - Mutation kiểm header `Origin` thuộc `PUBLIC_URL` hoặc `CORS_ORIGINS`; sai hoặc thiếu → `403 ORIGIN_FORBIDDEN`.
 - Thiếu hoặc hết session → `401 UNAUTHENTICATED`. Login sai luôn là `401 INVALID_CREDENTIALS` để FE
-  không nhầm với hết phiên (K14).
+  không nhầm với hết phiên.
 - Login giới hạn 5 lần sai / 15 phút theo email và IP, đồng thời giới hạn 100 lần sai / 15 phút theo
   IP trên mọi email (`429 LOGIN_THROTTLED`). IP `unknown` không tính vào giới hạn theo IP; giới hạn
   theo email vẫn áp dụng. Request login khóa advisory theo IP trong transaction trước khi đếm và ghi
@@ -74,7 +74,7 @@ Ví dụ workspace: `{"read": true, "update": false, "archive": false, "create_p
   member được thêm ngay, không qua email. Member `invited` mà link kích hoạt đã bị hủy (disable rồi
   enable, hoặc mời lúc user đang disabled) cũng có `invite: null`; FE dựa vào `can.resend_invite` để
   hiện "cần gửi lại".
-- Gửi lại cần `member:create` và `member:read` (L12). `can.resend_invite` còn yêu cầu user đang
+- Gửi lại cần `member:create` và `member:read`. `can.resend_invite` còn yêu cầu user đang
   `invited`, workspace chưa archive và SMTP đã cấu hình.
 - `RoleRead` trả `workspace_member_count`, `override_count` (số override trong cả workspace) và
   `is_member_admin` (có grant `member:create/update/delete`).
@@ -103,7 +103,7 @@ Ví dụ workspace: `{"read": true, "update": false, "archive": false, "create_p
 | 403 | `ORIGIN_FORBIDDEN` | Mutation từ origin không cho phép |
 | 403 | `SETUP_TOKEN_INVALID` | `/setup` có `SETUP_TOKEN` nhưng token gửi lên sai |
 | 403 | `SELF_MODIFY_FORBIDDEN` | Người không phải godmode tự đổi role hoặc rời workspace; mọi người dùng bị cấm tự disable hoặc tự đổi cờ godmode |
-| 403 | `ESCALATION_FORBIDDEN` | Gán/đổi/thu hồi role vượt quyền người thao tác (spec dự án 4.5) |
+| 403 | `ESCALATION_FORBIDDEN` | Gán/đổi/thu hồi role vượt quyền người thao tác |
 | 404 | `NOT_FOUND` | Không tồn tại hoặc không có quyền read |
 | 405 | `METHOD_NOT_ALLOWED` | Sai method; có header `Allow` |
 | 409 | `CONFLICT` | Vi phạm luật nghiệp vụ chung (module thêm code riêng) |
@@ -137,7 +137,7 @@ commit contract.
 | `Public` | Không cần đăng nhập |
 | `Authenticated` | Có session hợp lệ của user active |
 | `WorkspaceMember` | Có membership trong workspace trên URL (kể cả role trống), hoặc godmode. Không có → 404 |
-| `Can(resource, action)` | Theo spec dự án 4.4 |
+| `Can(resource, action)` | Có grant (resource, action). Cấp workspace xét role workspace; cấp project xét role override của project nếu có, ngược lại role workspace. Godmode luôn qua |
 | `Godmode` | Không phải godmode → 404; riêng sửa role trả 403 nếu họ có `role:read` |
 
 `Can` xử lý theo thứ tự: chưa đăng nhập → 401; không đọc được tài nguyên → 404; đọc được nhưng thiếu
@@ -327,7 +327,7 @@ tên role sau khi role bị xóa.
 | POST | `/api/v1/workspaces/{workspace_slug}/roles/{role_id}/clone` | Godmode | `201` |
 | GET | `/api/v1/workspaces/{workspace_slug}/assignable-roles?project=` | WorkspaceMember | Lọc theo 4.5 |
 | GET | `/api/v1/permission-catalog` | Authenticated | Catalog cho ma trận grant |
-| GET | `/api/v1/workspaces/{workspace_slug}/audit-logs` | WorkspaceMember | Lọc theo spec dự án 5.3; `names`, `request_count` |
+| GET | `/api/v1/workspaces/{workspace_slug}/audit-logs` | WorkspaceMember | Lọc theo quyền xem audit (mục Khai báo quyền trên route); `names`, `request_count` |
 | GET | `/api/v1/workspaces/{workspace_slug}/audit-logs.csv` | WorkspaceMember | Export CSV, cùng bộ lọc |
 | GET | `/api/v1/audit-logs` | Godmode | Gồm cấp instance; `instance_only`, `workspace` |
 | GET | `/api/v1/audit-logs.csv` | Godmode | Export CSV, gồm cấp instance |
