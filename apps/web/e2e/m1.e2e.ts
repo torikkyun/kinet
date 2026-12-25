@@ -15,6 +15,8 @@ import {
 const BASE_URL = process.env.E2E_BASE_URL ?? "https://localhost"
 const MAILPIT = process.env.E2E_MAILPIT_URL ?? "http://127.0.0.1:8026"
 const MAIL_TIMEOUT = 45_000
+// Must match the stack; CI sets it for the whole job.
+const SETUP_TOKEN = process.env.KINET_PROD_SETUP_TOKEN ?? ""
 
 const GOD = {
   name: "Godmode E2E",
@@ -108,6 +110,7 @@ test("M1 flow on the prod stack", async ({ page, browser }) => {
     await page.getByLabel("Name", { exact: true }).fill(GOD.name)
     await page.getByLabel("Email", { exact: true }).fill(GOD.email)
     await page.getByLabel("Password", { exact: true }).fill(GOD.password)
+    await page.getByLabel("Setup token", { exact: true }).fill(SETUP_TOKEN)
     await page.getByLabel("Language", { exact: true }).click()
     await page.getByRole("option", { name: "English", exact: true }).click()
     await page.getByRole("button", { name: "Create account", exact: true }).click()

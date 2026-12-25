@@ -65,7 +65,7 @@ services:
       # Same origin as Caddy; never the dev localhost defaults from config.py.
       CORS_ORIGINS: '["https://${KINET_PROD_DOMAIN:-localhost}"]'
       PUBLIC_URL: "https://${KINET_PROD_DOMAIN:-localhost}"
-      SETUP_TOKEN: ${KINET_PROD_SETUP_TOKEN:-}
+      SETUP_TOKEN: ${KINET_PROD_SETUP_TOKEN:?set KINET_PROD_SETUP_TOKEN in docker/.env}
       # COOKIE_SECURE is intentionally unset: the code default is true in prod.
       # Caddy is the only peer allowed to set X-Forwarded-* (see networks).
       FORWARDED_ALLOW_IPS: 172.28.0.10

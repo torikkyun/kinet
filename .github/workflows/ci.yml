@@ -193,6 +193,7 @@ jobs:
       KINET_PROD_OWNER_PASSWORD: ci-owner-password
       KINET_PROD_APP_PASSWORD: ci-app-password
       KINET_PROD_SECRET_KEY: ci-secret-key-0123456789abcdef0123456789
+      KINET_PROD_SETUP_TOKEN: ci-setup-token
     steps:
       - uses: actions/checkout@v4
 
