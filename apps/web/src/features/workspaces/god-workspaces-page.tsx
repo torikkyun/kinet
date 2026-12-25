@@ -1,7 +1,8 @@
 import { useRef, useState, type FormEvent } from "react"
-import { Link } from "@tanstack/react-router"
+import { Link, useNavigate } from "@tanstack/react-router"
 import { ArchiveIcon, PlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
 
 import { ApiError } from "@/api/client"
 import type { Workspace } from "@/api/endpoints/workspaces"
@@ -20,7 +21,6 @@ import {
 } from "@/components/ui/card"
 import {
   Empty,
-  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -172,7 +172,7 @@ export function GodWorkspacesPage() {
   const workspaces = useGodWorkspaces()
   const [creating, setCreating] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
-  const [createdWorkspace, setCreatedWorkspace] = useState<Workspace | null>(null)
+  const navigate = useNavigate()
 
   if (!workspaces.data) {
     if (workspaces.isError) {
@@ -193,7 +193,7 @@ export function GodWorkspacesPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={t("godNav.workspaces")} description={t("godWorkspaces.description")}>
+      <PageHeader title={t("godNav.workspaces")}>
         {!creating && (
           <Button onClick={() => setCreating(true)}>
             <PlusIcon data-icon="inline-start" />
@@ -215,33 +215,11 @@ export function GodWorkspacesPage() {
         <CreateWorkspaceForm
           onCancel={() => setCreating(false)}
           onCreated={(workspace) => {
-            setCreatedWorkspace(workspace)
+            toast.success(t("godWorkspaces.createdTitle", { name: workspace.name }))
             setCreating(false)
+            void navigate({ to: "/w/$workspaceSlug", params: { workspaceSlug: workspace.slug } })
           }}
         />
-      )}
-      {createdWorkspace && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="break-words">
-              {t("godWorkspaces.createdTitle", { name: createdWorkspace.name })}
-            </CardTitle>
-            <CardDescription className="break-all">{createdWorkspace.slug}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button
-              nativeButton={false}
-              render={
-                <Link
-                  to="/w/$workspaceSlug"
-                  params={{ workspaceSlug: createdWorkspace.slug }}
-                />
-              }
-            >
-              {t("godWorkspaces.openWorkspace")}
-            </Button>
-          </CardContent>
-        </Card>
       )}
       {items.length === 0 ? (
         <Empty>
@@ -260,11 +238,6 @@ export function GodWorkspacesPage() {
               )}
             </EmptyDescription>
           </EmptyHeader>
-          {!onlyArchived && !creating && (
-            <EmptyContent>
-              <Button onClick={() => setCreating(true)}>{t("godWorkspaces.create")}</Button>
-            </EmptyContent>
-          )}
         </Empty>
       ) : (
         <div role="region" aria-label={t("godWorkspaces.tableLabel")} className="min-w-0">

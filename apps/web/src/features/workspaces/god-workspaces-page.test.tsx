@@ -8,7 +8,13 @@ import { GodWorkspacesPage } from "@/features/workspaces/god-workspaces-page"
 import { useWorkspaces } from "@/hooks/use-workspaces"
 import { i18n } from "@/lib/i18n"
 
+const navigateMock = vi.hoisted(() => vi.fn())
+const toastMock = vi.hoisted(() => ({ success: vi.fn() }))
+
+vi.mock("sonner", () => ({ toast: toastMock }))
+
 vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => navigateMock,
   Link: ({
     children,
     to,
@@ -137,9 +143,15 @@ describe("GodWorkspacesPage", () => {
     fireEvent.change(slug, { target: { value: "dalat-ops" } })
     fireEvent.click(screen.getByRole("button", { name: "Create workspace" }))
 
-    expect(
-      (await screen.findByRole("link", { name: "Open workspace" })).getAttribute("href"),
-    ).toBe("/w/dalat-ops")
+    await waitFor(() => {
+      expect(navigateMock).toHaveBeenCalledWith({
+        to: "/w/$workspaceSlug",
+        params: { workspaceSlug: "dalat-ops" },
+      })
+    })
+    expect(toastMock.success).toHaveBeenCalledWith(
+      i18n.t("godWorkspaces.createdTitle", { name: "Đà Lạt Operations" }),
+    )
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/v1/workspaces",
       expect.objectContaining({
@@ -218,7 +230,7 @@ describe("GodWorkspacesPage", () => {
     expect(screen.queryByText(i18n.t("archive.hiddenWorkspacesTitle"))).toBeNull()
     expect(
       screen.getAllByRole("button", { name: i18n.t("godWorkspaces.create") }),
-    ).toHaveLength(2)
+    ).toHaveLength(1)
   })
 
   it("shows SLUG_TAKEN beside the slug field", async () => {

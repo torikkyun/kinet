@@ -151,11 +151,12 @@ test("M1 flow on the prod stack", async ({ page, browser }) => {
     await page.getByLabel("Workspace name", { exact: true }).fill(WORKSPACE.name)
     await page.getByLabel("Slug", { exact: true }).fill(WORKSPACE.slug)
     await page.getByRole("button", { name: "Create workspace", exact: true }).click()
+    // Creating a workspace opens it, with a toast.
+    await page.waitForURL(`**/w/${WORKSPACE.slug}`)
     await expect(page.getByText(`Workspace ${WORKSPACE.name} created`)).toBeVisible()
 
-    await page.goto(`/w/${WORKSPACE.slug}`)
     for (const project of [PROJECT_A, PROJECT_B]) {
-      // Empty list shows two openers; once the form opens, its submit is the only match.
+      // The header opener is the only one on an empty list; once the form opens, its submit is the only match.
       await page.getByRole("button", { name: "Create project", exact: true }).first().click()
       await page.getByLabel("Project name", { exact: true }).fill(project.name)
       await page.getByLabel("Project key", { exact: true }).fill(project.key)
