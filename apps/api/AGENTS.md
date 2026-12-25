@@ -26,6 +26,7 @@ Python 3.14, FastAPI, SQLModel/SQLAlchemy sync, Alembic, PostgreSQL 18, psycopg,
 ## Quy ước bắt buộc
 
 - Layout `src/modules/<feature>/{models,schemas,router,service,rules}.py`. `rules.py` là luật thuần, không chạm DB.
+  `work_items` thêm `relations.py` (cha con, link) và `comments.py`.
 - `modules → core`. `core` không import `modules`. Module khác chỉ gọi hàm public trong `service.py`.
   `access`, `audit`, `outbox` không import module nghiệp vụ. `access` chỉ được đọc `models.py` của
   `identity` và `workspaces`, không import `service.py` của chúng. `identity` được phép import
@@ -33,6 +34,9 @@ Python 3.14, FastAPI, SQLModel/SQLAlchemy sync, Alembic, PostgreSQL 18, psycopg,
   để tra địa chỉ trong email lỗi, không import `identity.service`. `audit` chỉ được đọc
   `models.py` của `identity`, `workspaces`, `access` và dùng `access.filters`; không import
   `service.py` của các module đó.
+  `work_items` chỉ đọc `models.py` của `identity`, `workspaces`, không import `service.py` của chúng;
+  `audit` được đọc thêm `work_items/models.py`. Chiều `workspaces → work_items` được phép: `workspaces.service`
+  gọi `work_items.service.seed_project_states()` khi tạo project.
 - Router mỏng: khai báo quyền → gọi service → `response_model`. Không query trong router.
 - **Mọi route khai báo đúng một trong `Public`, `Authenticated`, `WorkspaceMember`,
   `Can(resource, action)`, `Godmode`.** Test meta fail nếu thiếu hoặc khai báo hai loại.
@@ -56,7 +60,7 @@ Python 3.14, FastAPI, SQLModel/SQLAlchemy sync, Alembic, PostgreSQL 18, psycopg,
 2. Slice service thay thân hàm. Đổi contract sau khi merge là commit contract riêng.
 
 `can` là model có tên trong `access/schemas.py`, đủ khóa theo mục `can` của `docs/api-contract.md`; route trả kèm `can` phải
-khai báo đúng model đó trong `response_model`.
+khai báo đúng model đó trong `response_model`. Ngoại lệ: `WorkItemCan` và `CommentCan` nằm ở `work_items/schemas.py`.
 
 ## Migration
 

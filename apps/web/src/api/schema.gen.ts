@@ -626,6 +626,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/assignees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Assignees */
+        get: operations["list_assignees_api_v1_workspaces__workspace_slug__projects__project_key__assignees_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Labels */
+        get: operations["list_labels_api_v1_workspaces__workspace_slug__projects__project_key__labels_get"];
+        put?: never;
+        /** Create Label */
+        post: operations["create_label_api_v1_workspaces__workspace_slug__projects__project_key__labels_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/labels/{label_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Label */
+        delete: operations["delete_label_api_v1_workspaces__workspace_slug__projects__project_key__labels__label_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Label */
+        patch: operations["update_label_api_v1_workspaces__workspace_slug__projects__project_key__labels__label_id__patch"];
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/members": {
         parameters: {
             query?: never;
@@ -661,6 +714,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List States */
+        get: operations["list_states_api_v1_workspaces__workspace_slug__projects__project_key__states_get"];
+        put?: never;
+        /** Create State */
+        post: operations["create_state_api_v1_workspaces__workspace_slug__projects__project_key__states_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Reorder States */
+        put: operations["reorder_states_api_v1_workspaces__workspace_slug__projects__project_key__states_order_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/states/{state_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete State */
+        delete: operations["delete_state_api_v1_workspaces__workspace_slug__projects__project_key__states__state_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update State */
+        patch: operations["update_state_api_v1_workspaces__workspace_slug__projects__project_key__states__state_id__patch"];
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/unarchive": {
         parameters: {
             query?: never;
@@ -672,6 +778,147 @@ export interface paths {
         put?: never;
         /** Unarchive Project */
         post: operations["unarchive_project_api_v1_workspaces__workspace_slug__projects__project_key__unarchive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Work Items */
+        get: operations["list_work_items_api_v1_workspaces__workspace_slug__projects__project_key__work_items_get"];
+        put?: never;
+        /** Create Work Item */
+        post: operations["create_work_item_api_v1_workspaces__workspace_slug__projects__project_key__work_items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Deleted Work Items */
+        get: operations["list_deleted_work_items_api_v1_workspaces__workspace_slug__projects__project_key__work_items_deleted_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Work Item */
+        get: operations["get_work_item_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__get"];
+        put?: never;
+        post?: never;
+        /** Delete Work Item */
+        delete: operations["delete_work_item_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__delete"];
+        options?: never;
+        head?: never;
+        /** Update Work Item */
+        patch: operations["update_work_item_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__patch"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Comments */
+        get: operations["list_comments_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__comments_get"];
+        put?: never;
+        /** Create Comment */
+        post: operations["create_comment_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__comments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}/comments/{comment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Comment */
+        delete: operations["delete_comment_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__comments__comment_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Comment */
+        patch: operations["update_comment_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__comments__comment_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Work Item Link */
+        post: operations["create_work_item_link_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}/links/{link_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Work Item Link */
+        delete: operations["delete_work_item_link_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__links__link_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/{item_key}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Work Item */
+        post: operations["restore_work_item_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -800,6 +1047,16 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** AssigneeList */
+        AssigneeList: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["WorkItemUser"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** AuditActorList */
         AuditActorList: {
             /**
@@ -894,10 +1151,68 @@ export interface components {
          * AuditResourceType
          * @description resource_type values written to audit_log (docs/api-contract.md).
          *
-         *     M2/M3 add their own names here when they start writing audit rows.
+         *     M3 adds its own names here when it starts writing audit rows.
          * @enum {string}
          */
-        AuditResourceType: "user" | "workspace" | "project" | "role" | "role_grant" | "workspace_membership" | "project_membership" | "instance_settings" | "smtp_settings" | "email_template";
+        AuditResourceType: "user" | "workspace" | "project" | "role" | "role_grant" | "workspace_membership" | "project_membership" | "instance_settings" | "smtp_settings" | "email_template" | "state" | "label" | "work_item" | "work_item_link" | "comment";
+        /** CommentCan */
+        CommentCan: {
+            /**
+             * Delete
+             * @default false
+             */
+            delete: boolean;
+            /**
+             * Update
+             * @default false
+             */
+            update: boolean;
+        };
+        /** CommentCreate */
+        CommentCreate: {
+            /** Body */
+            body: string;
+        };
+        /** CommentList */
+        CommentList: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["CommentRead"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** CommentRead */
+        CommentRead: {
+            author: components["schemas"]["WorkItemUser"];
+            /** Body */
+            body: string;
+            /**
+             * @default {
+             *       "delete": false,
+             *       "update": false
+             *     }
+             */
+            can: components["schemas"]["CommentCan"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Edited At */
+            edited_at?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** CommentUpdate */
+        CommentUpdate: {
+            /** Body */
+            body: string;
+        };
         /** EmailTemplateList */
         EmailTemplateList: {
             /**
@@ -1013,6 +1328,48 @@ export interface components {
         InstanceSettingsUpdate: {
             /** Timezone */
             timezone: string;
+        };
+        /** LabelCreate */
+        LabelCreate: {
+            /**
+             * Color
+             * @enum {string}
+             */
+            color: "gray" | "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink";
+            /** Name */
+            name: string;
+        };
+        /** LabelList */
+        LabelList: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["LabelRead"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** LabelRead */
+        LabelRead: {
+            /**
+             * Color
+             * @enum {string}
+             */
+            color: "gray" | "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** LabelUpdate */
+        LabelUpdate: {
+            /** Color */
+            color?: ("gray" | "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink") | null;
+            /** Name */
+            name?: string | null;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -1247,25 +1604,85 @@ export interface components {
              */
             archive: boolean;
             /**
+             * Assign Work Item
+             * @default false
+             */
+            assign_work_item: boolean;
+            /**
+             * Create Label
+             * @default false
+             */
+            create_label: boolean;
+            /**
+             * Create State
+             * @default false
+             */
+            create_state: boolean;
+            /**
+             * Create Work Item
+             * @default false
+             */
+            create_work_item: boolean;
+            /**
+             * Delete Label
+             * @default false
+             */
+            delete_label: boolean;
+            /**
+             * Delete State
+             * @default false
+             */
+            delete_state: boolean;
+            /**
              * Read Audit
              * @default false
              */
             read_audit: boolean;
+            /**
+             * Read Deleted Work Items
+             * @default false
+             */
+            read_deleted_work_items: boolean;
+            /**
+             * Read Labels
+             * @default false
+             */
+            read_labels: boolean;
             /**
              * Read Members
              * @default false
              */
             read_members: boolean;
             /**
+             * Read States
+             * @default false
+             */
+            read_states: boolean;
+            /**
+             * Read Work Items
+             * @default false
+             */
+            read_work_items: boolean;
+            /**
              * Update
              * @default false
              */
             update: boolean;
             /**
+             * Update Label
+             * @default false
+             */
+            update_label: boolean;
+            /**
              * Update Members
              * @default false
              */
             update_members: boolean;
+            /**
+             * Update State
+             * @default false
+             */
+            update_state: boolean;
         };
         /** ProjectCreate */
         ProjectCreate: {
@@ -1345,10 +1762,22 @@ export interface components {
             /**
              * @default {
              *       "archive": false,
+             *       "assign_work_item": false,
+             *       "create_label": false,
+             *       "create_state": false,
+             *       "create_work_item": false,
+             *       "delete_label": false,
+             *       "delete_state": false,
              *       "read_audit": false,
+             *       "read_deleted_work_items": false,
+             *       "read_labels": false,
              *       "read_members": false,
+             *       "read_states": false,
+             *       "read_work_items": false,
              *       "update": false,
-             *       "update_members": false
+             *       "update_label": false,
+             *       "update_members": false,
+             *       "update_state": false
              *     }
              */
             can: components["schemas"]["ProjectCan"];
@@ -1621,6 +2050,53 @@ export interface components {
             /** To */
             to?: string | null;
         };
+        /** StateCreate */
+        StateCreate: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "backlog" | "unstarted" | "started" | "completed" | "canceled";
+            /** Name */
+            name: string;
+        };
+        /** StateList */
+        StateList: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["StateRead"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** StateOrder */
+        StateOrder: {
+            /** State Ids */
+            state_ids: string[];
+        };
+        /** StateRead */
+        StateRead: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "backlog" | "unstarted" | "started" | "completed" | "canceled";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+        };
+        /** StateUpdate */
+        StateUpdate: {
+            /** Name */
+            name: string;
+        };
         /** UserList */
         UserList: {
             /**
@@ -1694,6 +2170,293 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** WorkItemAssignee */
+        WorkItemAssignee: {
+            /** Available */
+            available: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** WorkItemCan */
+        WorkItemCan: {
+            /**
+             * Comment
+             * @default false
+             */
+            comment: boolean;
+            /**
+             * Delete
+             * @default false
+             */
+            delete: boolean;
+            /**
+             * Update
+             * @default []
+             */
+            update: ("content" | "state" | "schedule" | "assignment" | "classification" | "structure")[];
+        };
+        /** WorkItemCreate */
+        WorkItemCreate: {
+            /** Assignee Id */
+            assignee_id?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Estimate */
+            estimate?: number | string | null;
+            /**
+             * Label Ids
+             * @default []
+             */
+            label_ids: string[];
+            /** Parent Key */
+            parent_key?: string | null;
+            /**
+             * Priority
+             * @default none
+             * @enum {string}
+             */
+            priority: "none" | "low" | "medium" | "high" | "urgent";
+            /** Start Date */
+            start_date?: string | null;
+            /** State Id */
+            state_id?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** WorkItemDeletedList */
+        WorkItemDeletedList: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["WorkItemDeletedRead"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** WorkItemDeletedRead */
+        WorkItemDeletedRead: {
+            /**
+             * Deleted At
+             * Format: date-time
+             */
+            deleted_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+        };
+        /** WorkItemLinkCreate */
+        WorkItemLinkCreate: {
+            /** Target Key */
+            target_key: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "blocks" | "blocked_by" | "relates";
+        };
+        /** WorkItemLinkRead */
+        WorkItemLinkRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            item: components["schemas"]["WorkItemRef"];
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "blocks" | "blocked_by" | "relates";
+        };
+        /** WorkItemList */
+        WorkItemList: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["WorkItemSummary"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** WorkItemRead */
+        WorkItemRead: {
+            assignee?: components["schemas"]["WorkItemAssignee"] | null;
+            /**
+             * @default {
+             *       "comment": false,
+             *       "delete": false,
+             *       "update": []
+             *     }
+             */
+            can: components["schemas"]["WorkItemCan"];
+            /**
+             * Children
+             * @default []
+             */
+            children: components["schemas"]["WorkItemRef"][];
+            /** Completed At */
+            completed_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            created_by: components["schemas"]["WorkItemUser"];
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Estimate */
+            estimate?: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key */
+            key: string;
+            /**
+             * Labels
+             * @default []
+             */
+            labels: components["schemas"]["LabelRead"][];
+            /**
+             * Links
+             * @default []
+             */
+            links: components["schemas"]["WorkItemLinkRead"][];
+            /** Number */
+            number: number;
+            parent?: components["schemas"]["WorkItemRef"] | null;
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "none" | "low" | "medium" | "high" | "urgent";
+            /** Start Date */
+            start_date?: string | null;
+            state: components["schemas"]["StateRead"];
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** WorkItemRef */
+        WorkItemRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key */
+            key: string;
+            state: components["schemas"]["StateRead"];
+            /** Title */
+            title: string;
+        };
+        /** WorkItemSummary */
+        WorkItemSummary: {
+            assignee?: components["schemas"]["WorkItemAssignee"] | null;
+            /**
+             * @default {
+             *       "comment": false,
+             *       "delete": false,
+             *       "update": []
+             *     }
+             */
+            can: components["schemas"]["WorkItemCan"];
+            /** Completed At */
+            completed_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            created_by: components["schemas"]["WorkItemUser"];
+            /** Due Date */
+            due_date?: string | null;
+            /** Estimate */
+            estimate?: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key */
+            key: string;
+            /**
+             * Labels
+             * @default []
+             */
+            labels: components["schemas"]["LabelRead"][];
+            /** Number */
+            number: number;
+            parent?: components["schemas"]["WorkItemRef"] | null;
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "none" | "low" | "medium" | "high" | "urgent";
+            /** Start Date */
+            start_date?: string | null;
+            state: components["schemas"]["StateRead"];
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** WorkItemUpdate */
+        WorkItemUpdate: {
+            /** Assignee Id */
+            assignee_id?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Estimate */
+            estimate?: number | string | null;
+            /** Label Ids */
+            label_ids?: string[] | null;
+            /** Parent Key */
+            parent_key?: string | null;
+            /** Priority */
+            priority?: ("none" | "low" | "medium" | "high" | "urgent") | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** State Id */
+            state_id?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** WorkItemUser */
+        WorkItemUser: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /**
          * WorkspaceCan
@@ -3615,6 +4378,207 @@ export interface operations {
             };
         };
     };
+    list_assignees_api_v1_workspaces__workspace_slug__projects__project_key__assignees_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssigneeList"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    list_labels_api_v1_workspaces__workspace_slug__projects__project_key__labels_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelList"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    create_label_api_v1_workspaces__workspace_slug__projects__project_key__labels_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelRead"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    delete_label_api_v1_workspaces__workspace_slug__projects__project_key__labels__label_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                label_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    update_label_api_v1_workspaces__workspace_slug__projects__project_key__labels__label_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                label_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelRead"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     list_project_members_api_v1_workspaces__workspace_slug__projects__project_key__members_get: {
         parameters: {
             query?: {
@@ -3742,6 +4706,210 @@ export interface operations {
             };
         };
     };
+    list_states_api_v1_workspaces__workspace_slug__projects__project_key__states_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateList"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    create_state_api_v1_workspaces__workspace_slug__projects__project_key__states_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StateCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateRead"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    reorder_states_api_v1_workspaces__workspace_slug__projects__project_key__states_order_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StateOrder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateList"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    delete_state_api_v1_workspaces__workspace_slug__projects__project_key__states__state_id__delete: {
+        parameters: {
+            query: {
+                move_to: string;
+            };
+            header?: never;
+            path: {
+                state_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    update_state_api_v1_workspaces__workspace_slug__projects__project_key__states__state_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                state_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StateUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateRead"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     unarchive_project_api_v1_workspaces__workspace_slug__projects__project_key__unarchive_post: {
         parameters: {
             query?: never;
@@ -3761,6 +4929,541 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectRead"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    list_work_items_api_v1_workspaces__workspace_slug__projects__project_key__work_items_get: {
+        parameters: {
+            query?: {
+                state?: string[];
+                category?: ("backlog" | "unstarted" | "started" | "completed" | "canceled")[];
+                priority?: ("none" | "low" | "medium" | "high" | "urgent")[];
+                assignee?: string[];
+                assignee_unavailable?: boolean;
+                label?: string[];
+                parent?: string | null;
+                q?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemList"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    create_work_item_api_v1_workspaces__workspace_slug__projects__project_key__work_items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkItemCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemRead"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    list_deleted_work_items_api_v1_workspaces__workspace_slug__projects__project_key__work_items_deleted_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemDeletedList"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    get_work_item_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemRead"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    delete_work_item_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    update_work_item_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkItemUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemRead"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    list_comments_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__comments_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                item_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentList"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    create_comment_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__comments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentRead"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    delete_comment_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__comments__comment_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_key: string;
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    update_comment_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__comments__comment_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_key: string;
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentRead"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    create_work_item_link_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkItemLinkCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemLinkRead"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    delete_work_item_link_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__links__link_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_key: string;
+                link_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            params: {
+                                [key: string]: unknown;
+                            };
+                            request_id: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    restore_work_item_api_v1_workspaces__workspace_slug__projects__project_key__work_items__item_key__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemRead"];
                 };
             };
             /** @description Validation failed */

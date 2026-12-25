@@ -50,8 +50,10 @@ thường; mọi đường đổi membership phải đi qua hàm chống leo tha
 
 Worker dọn `login_throttle` hết cửa sổ và `user_session` hết hạn mỗi giờ một lần, không phải mỗi
 chu kỳ poll 5 giây.
-`audit` chỉ đọc `models.py` của `identity`, `workspaces`, `access` và dùng `access.filters` để lọc
+`audit` chỉ đọc `models.py` của `identity`, `workspaces`, `access`, `work_items` và dùng `access.filters` để lọc
 quyền xem; không import `service.py` của các module đó.
+`work_items` chỉ đọc `models.py` của `identity`, `workspaces`; `workspaces.service` gọi
+`work_items.service.seed_project_states()` khi tạo project.
 
 ## DB
 
