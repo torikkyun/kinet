@@ -25,6 +25,7 @@ from tests.integration.test_workspace_project_routes import (
     _add_member,
     _add_project,
     _count_queries,
+    _error_without_request_id,
     _login,
     _seed_workspace,
     _user_session,
@@ -82,7 +83,7 @@ def _audit_rows(response) -> list[AuditLog]:
         )
 
 
-def _item(world, number: int, state_id: UUID, labels=(), deleted=False) -> None:
+def _item(world, number: int, state_id: UUID, labels=(), deleted=False) -> UUID:
     with SessionLocal() as session:
         item = WorkItem(
             project_id=world.project.id,
@@ -95,15 +96,27 @@ def _item(world, number: int, state_id: UUID, labels=(), deleted=False) -> None:
         )
         session.add(item)
         session.flush()
+        item_id = item.id
         session.add_all(
             [
                 WorkItemLabel(
-                    work_item_id=item.id, label_id=label_id, project_id=world.project.id
+                    work_item_id=item_id, label_id=label_id, project_id=world.project.id
                 )
                 for label_id in labels
             ]
         )
         session.commit()
+    return item_id
+
+
+def _updated_at(item_ids) -> dict:
+    with SessionLocal() as session:
+        return {
+            item.id: item.updated_at
+            for item in session.scalars(
+                select(WorkItem).where(WorkItem.id.in_(item_ids))
+            )
+        }
 
 
 def _parallel(token: str, requests: list[tuple[str, str, dict | None]]):
@@ -159,6 +172,13 @@ def test_state_routes_list_create_rename_and_reorder(client, world):
 
     ids = [s["id"] for s in listed.json()["items"]] + [qa_id]
     swapped = [ids[-1], *ids[1:-1], ids[0]]
+    with SessionLocal() as session:
+        stamps_before = {
+            state.id: state.updated_at
+            for state in session.scalars(
+                select(State).where(State.project_id == world.project.id)
+            )
+        }
     reordered = client.put(_base(world) + "/states/order", json={"state_ids": swapped})
     assert reordered.status_code == 200
     assert [s["id"] for s in reordered.json()["items"]] == swapped
@@ -166,6 +186,15 @@ def test_state_routes_list_create_rename_and_reorder(client, world):
     assert sorted(r.resource_id for r in _audit_rows(reordered)) == sorted(
         [ids[0], ids[-1]]
     )
+    with SessionLocal() as session:
+        stamps_after = {
+            state.id: state.updated_at
+            for state in session.scalars(
+                select(State).where(State.project_id == world.project.id)
+            )
+        }
+    for state_id, stamp in stamps_before.items():
+        assert (stamps_after[state_id] > stamp) == (str(state_id) in (ids[0], ids[-1]))
 
     missing = client.put(
         _base(world) + "/states/order", json={"state_ids": swapped[1:]}
@@ -212,9 +241,8 @@ def test_state_name_rules_are_case_insensitive_and_nfc(client, world):
 def test_state_delete_moves_every_item_and_audits_the_batch(client, world):
     _login(client, world.token)
     ids = _state_ids(world)
-    _item(world, 1, ids["In Progress"])
-    _item(world, 2, ids["In Progress"])
-    _item(world, 3, ids["In Progress"], deleted=True)
+    live = [_item(world, 1, ids["In Progress"]), _item(world, 2, ids["In Progress"])]
+    hidden = _item(world, 3, ids["In Progress"], deleted=True)
     _item(world, 4, ids["Todo"])
 
     response = client.delete(
@@ -223,16 +251,29 @@ def test_state_delete_moves_every_item_and_audits_the_batch(client, world):
     assert response.status_code == 204
     assert response.content == b""
     rows = _audit_rows(response)
-    assert sorted((r.resource_type, r.action) for r in rows) == sorted(
-        [("state", "delete")] + [("work_item", "update")] * 3
-    )
+    assert len(rows) == 4
     state_row = next(r for r in rows if r.resource_type == "state")
-    assert state_row.changes["name"] == {"before": "In Progress", "after": None}
-    assert all(
-        r.changes["state_id"]["after"] == str(ids["Todo"])
-        for r in rows
-        if r.resource_type == "work_item"
+    assert state_row.action == "delete"
+    assert state_row.changes == {
+        "name": {"before": "In Progress", "after": None},
+        "category": {"before": "started", "after": None},
+        "position": {"before": 2, "after": None},
+    }
+    assert (state_row.workspace_id, state_row.project_id) == (
+        world.workspace.id,
+        world.project.id,
     )
+    item_rows = {r.resource_id: r for r in rows if r.resource_type == "work_item"}
+    for item_id in [*live, hidden]:
+        row = item_rows[str(item_id)]
+        assert row.action == "update"
+        assert row.changes == {
+            "state_id": {"before": str(ids["In Progress"]), "after": str(ids["Todo"])}
+        }
+        assert (row.workspace_id, row.project_id) == (
+            world.workspace.id,
+            world.project.id,
+        )
 
     with SessionLocal() as session:
         moved = session.scalars(
@@ -331,13 +372,15 @@ def test_completed_at_follows_the_category_in_all_four_directions(client, world)
 
     # started -> completed: stamped now.
     before = utcnow()
-    assert (
-        client.delete(
-            _base(world) + f"/states/{ids['In Progress']}?move_to={ids['Done']}"
-        ).status_code
-        == 204
+    step = client.delete(
+        _base(world) + f"/states/{ids['In Progress']}?move_to={ids['Done']}"
     )
+    assert step.status_code == 204
     stamped, updated = stamp(open_id)
+    row = next(r for r in _audit_rows(step) if r.resource_id == str(open_id))
+    assert set(row.changes) == {"state_id", "completed_at"}
+    assert row.changes["completed_at"]["before"] is None
+    assert row.changes["completed_at"]["after"] is not None
     assert stamped is not None and stamped >= before
     assert updated >= before
     # unstarted -> started: stays empty.
@@ -462,7 +505,7 @@ def test_label_routes_list_create_update_and_audit(client, world):
     ]
 
 
-def test_label_delete_strips_hidden_items_in_one_read(client, world):
+def test_label_delete_strips_hidden_items_and_bumps_updated_at(client, world):
     _login(client, world.token)
     base = _base(world)
     keep = client.post(
@@ -472,22 +515,42 @@ def test_label_delete_strips_hidden_items_in_one_read(client, world):
         "id"
     ]
     ids = _state_ids(world)
-    _item(world, 1, ids["Todo"], labels=[UUID(gone), UUID(keep)])
-    _item(world, 2, ids["Todo"], labels=[UUID(gone)], deleted=True)
-    _item(world, 3, ids["Todo"], labels=[UUID(keep)])
+    both = _item(world, 1, ids["Todo"], labels=[UUID(gone), UUID(keep)])
+    hidden = _item(world, 2, ids["Todo"], labels=[UUID(gone)], deleted=True)
+    other = _item(world, 3, ids["Todo"], labels=[UUID(keep)])
+    stamps_before = _updated_at([both, hidden, other])
 
     response = client.delete(base + f"/labels/{gone}")
     assert response.status_code == 204
+    stamps_after = _updated_at([both, hidden, other])
+    assert stamps_after[both] > stamps_before[both]
+    assert stamps_after[hidden] > stamps_before[hidden]
+    assert stamps_after[other] == stamps_before[other]
+
     rows = _audit_rows(response)
-    label_rows = [r for r in rows if r.resource_type == "label"]
-    item_rows = [r for r in rows if r.resource_type == "work_item"]
-    assert len(label_rows) == 1 and label_rows[0].changes["name"]["before"] == "Gone"
-    assert len(item_rows) == 2
-    for row in item_rows:
-        before = row.changes["label_ids"]["before"]
-        after = row.changes["label_ids"]["after"]
-        assert before == sorted(before) and gone in before and gone not in after
-        assert sorted(after) == after
+    assert len(rows) == 3
+    label_row = next(r for r in rows if r.resource_type == "label")
+    assert label_row.action == "delete"
+    assert label_row.changes == {
+        "name": {"before": "Gone", "after": None},
+        "color": {"before": "red", "after": None},
+    }
+    assert (label_row.workspace_id, label_row.project_id) == (
+        world.workspace.id,
+        world.project.id,
+    )
+    item_rows = {r.resource_id: r for r in rows if r.resource_type == "work_item"}
+    assert item_rows[str(both)].changes == {
+        "label_ids": {"before": sorted([gone, keep]), "after": [keep]}
+    }
+    assert item_rows[str(hidden)].changes == {
+        "label_ids": {"before": [gone], "after": []}
+    }
+    for row in item_rows.values():
+        assert (row.workspace_id, row.project_id) == (
+            world.workspace.id,
+            world.project.id,
+        )
     with SessionLocal() as session:
         remaining = session.scalars(select(WorkItemLabel.label_id)).all()
     assert set(remaining) == {UUID(keep)}
@@ -621,13 +684,32 @@ def test_ids_of_another_project_are_not_found_on_every_route(client, world, db_s
         == 404
     )
     assert client.delete(base + f"/labels/{foreign_label_id}").status_code == 404
-    foreign_order = [str(i) for i in list(own.values())[:-1]] + [str(foreign_state_id)]
-    assert (
-        client.put(
-            base + "/states/order", json={"state_ids": foreign_order}
-        ).status_code
-        == 404
+    # Ids of another project, another workspace and no project at all get one answer.
+    beta_workspace, _ = _seed_workspace(db_session, "beta")
+    beta = _add_project(db_session, beta_workspace, "BET")
+    seed_project_states(db_session, beta)
+    db_session.commit()
+    with SessionLocal() as session:
+        beta_state_id = session.scalar(
+            select(State.id).where(State.project_id == beta.id, State.name == "Todo")
+        )
+    own_ids = [str(i) for i in own.values()]
+    answers = [
+        _error_without_request_id(
+            client.put(
+                base + "/states/order",
+                json={"state_ids": own_ids[:-1] + [str(replacement)]},
+            )
+        )
+        for replacement in (foreign_state_id, beta_state_id, uuid4())
+    ]
+    extra = client.put(
+        base + "/states/order", json={"state_ids": own_ids + [str(uuid4())]}
     )
+    assert answers == [answers[0]] * 3
+    assert answers[0][0] == 409
+    assert answers[0][1]["error"]["code"] == "CONFLICT"
+    assert _error_without_request_id(extra) == answers[0]
 
 
 # K24 query counts ----------------------------------------------------------
@@ -707,19 +789,60 @@ def test_state_and_label_delete_query_count_does_not_grow_with_items(
 
 def test_seed_adds_states_to_old_projects_once(db_session):
     workspace, _ = _seed_workspace(db_session, "legacy")
-    project = _add_project(db_session, workspace, "OLD")
+    old = _add_project(db_session, workspace, "OLD")
+    archived = _add_project(db_session, workspace, "ARC", archived=True)
+    trimmed = _add_project(db_session, workspace, "TRM")
+    seed_project_states(db_session, trimmed)
+    backlog = db_session.scalars(
+        select(State).where(State.project_id == trimmed.id, State.name == "Backlog")
+    ).one()
+    db_session.delete(backlog)
+    db_session.commit()
+
     seed()
     seed()
-    states = db_session.scalars(
-        select(State).where(State.project_id == project.id)
-    ).all()
-    assert sorted(s.name for s in states) == sorted(
-        ["Backlog", "Todo", "In Progress", "In Review", "Done", "Canceled"]
-    )
-    rows = db_session.scalars(
-        select(AuditLog).where(
-            AuditLog.project_id == project.id, AuditLog.resource_type == "state"
+
+    defaults = ["Backlog", "Todo", "In Progress", "In Review", "Done", "Canceled"]
+
+    def state_names(project):
+        return sorted(
+            s.name
+            for s in db_session.scalars(
+                select(State).where(State.project_id == project.id)
+            )
         )
-    ).all()
+
+    def state_audit(project):
+        return db_session.scalars(
+            select(AuditLog).where(
+                AuditLog.project_id == project.id, AuditLog.resource_type == "state"
+            )
+        ).all()
+
+    assert state_names(old) == sorted(defaults)
+    assert state_names(archived) == sorted(defaults)
+    # A project whose user deleted Backlog keeps its states as they are.
+    assert state_names(trimmed) == sorted(n for n in defaults if n != "Backlog")
+    assert len(state_audit(trimmed)) == 6
+    rows = state_audit(old)
     assert len(rows) == 6
     assert {row.actor_type for row in rows} == {"system"}
+
+
+def test_label_names_are_nfc_and_create_audit_has_name_and_color(client, world):
+    _login(client, world.token)
+    base = _base(world)
+    nfd = unicodedata.normalize("NFD", "Đỏ gắt")
+    nfc = unicodedata.normalize("NFC", "Đỏ gắt")
+    created = client.post(base + "/labels", json={"name": nfd, "color": "red"})
+    assert created.status_code == 201
+    assert created.json()["name"] == nfc
+    rows = _audit_rows(created)
+    assert [(r.resource_type, r.action) for r in rows] == [("label", "create")]
+    assert rows[0].changes == {
+        "name": {"before": None, "after": nfc},
+        "color": {"before": None, "after": "red"},
+    }
+    duplicate = client.post(base + "/labels", json={"name": nfc, "color": "blue"})
+    assert duplicate.status_code == 409
+    assert duplicate.json()["error"]["code"] == "LABEL_NAME_TAKEN"
