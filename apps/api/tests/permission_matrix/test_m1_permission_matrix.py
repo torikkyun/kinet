@@ -12,7 +12,7 @@ from src.modules.access.deps import ACCESS_MARKER
 from src.modules.access.models import PermissionCatalog, Role, RoleGrant
 from src.modules.audit.models import AuditLog
 from src.modules.identity.models import AppUser, UserSession
-from src.modules.work_items.models import Label, State
+from src.modules.work_items.models import Label, State, WorkItem
 from src.modules.work_items.service import seed_project_states
 from src.modules.workspaces.models import (
     Project,
@@ -73,7 +73,24 @@ _M2_ENTITY_CASES = (
     ("label", "delete", "DELETE", "/labels/{label_id}", 204, None, ""),
     ("work_item", "read", "GET", "/work-items", 200, None, ""),
     ("work_item", "create", "POST", "/work-items", 201, {"title": "Matrix item"}, ""),
+    (
+        "work_item",
+        "update",
+        "PATCH",
+        "/work-items/{item_key}",
+        200,
+        {"title": "Matrix edit"},
+        "",
+    ),
 )
+
+
+def _entity_helpers(resource, action):
+    # Editing an item first needs to read it.
+    if (resource, action) == ("work_item", "update"):
+        return (("project", "read"), ("work_item", "read"))
+    return (("project", "read"),)
+
 
 MATRIX_CASES = (
     MatrixCase(
@@ -300,7 +317,7 @@ MATRIX_CASES = (
         "/api/v1/workspaces/{workspace_slug}/projects/{project_key}" + path,
         allowed,
         body,
-        helpers=(("project", "read"),),
+        helpers=_entity_helpers(resource, action),
         denied_helpers=() if action == "read" else (("project", "read"),),
         query=query,
     )
@@ -316,7 +333,7 @@ M2_M3_NO_ENDPOINT_PAIRS = {
 # Pairs whose routes exist but still answer 501. Once a slice implements a route,
 # move its pair out of this set: the test below then fails until it does.
 M2_STUB_PAIRS = {
-    *(("work_item", action) for action in ("update", "delete")),
+    ("work_item", "delete"),
     *(("comment", action) for action in ("read", "create", "update", "delete")),
 }
 
@@ -474,6 +491,21 @@ def _world(session, case, positive_grants, denied_grants):
             )
         )
 
+    if (case.resource, case.action) == ("work_item", "update"):
+        state = session.scalar(
+            select(State).where(State.project_id == project.id, State.name == "Todo")
+        )
+        session.add(
+            WorkItem(
+                project_id=project.id,
+                number=1,
+                title="Matrix",
+                state_id=state.id,
+                created_by_id=target.id,
+            )
+        )
+        session.flush()
+
     audit_request_id = f"matrix-{suffix}"
     if (case.resource, case.action) == ("audit_log", "read"):
         session.add(
@@ -524,6 +556,7 @@ def _matrix_request(
         project_key=project.key,
         user_id=target.id,
         role_id=uuid4(),
+        item_key="KIN-1",
     )
     path = case.path.format(**fields) + case.query.format(**fields)
     if body and body.get("role_id") == "__target_role__":
@@ -671,7 +704,10 @@ def test_m2_stub_route_list_matches_the_app_routes():
 
 def test_m2_stub_routes_answer_501_for_a_full_grant(client, db_session):
     routes = _api_routes(app.routes)
-    assert {pair for _, _, pair, _, _ in M2_STUB_ROUTES} == M2_STUB_PAIRS
+    # The link routes stay 501 under the update pair; PATCH itself is implemented.
+    assert {pair for _, _, pair, _, _ in M2_STUB_ROUTES} == M2_STUB_PAIRS | {
+        ("work_item", "update")
+    }
 
     for resource, action in sorted(M2_STUB_PAIRS):
         assert any(
