@@ -13,6 +13,7 @@ from src.core.time import utcnow
 from src.main import app
 from src.modules.access.models import Role, RoleGrant
 from src.modules.audit.models import AuditLog
+from src.modules.identity.models import AppUser
 from src.modules.work_items.models import Label, WorkItem
 from src.modules.workspaces.models import Project, Workspace, WorkspaceMembership
 from tests.integration import test_m2_work_item_reads as reads
@@ -390,16 +391,50 @@ def test_item_unreadable_after_the_write_is_returned_once_with_empty_can(
     assert response.json()["can"] == {"update": [], "delete": False, "comment": False}
 
 
-def test_update_on_an_archived_project_is_409_and_saves_nothing(
-    client, world, db_session
+@pytest.mark.parametrize("archived", ["project", "workspace"])
+def test_update_on_an_archived_project_or_workspace_is_409_and_saves_nothing(
+    client, world, db_session, archived
 ):
     with SessionLocal() as session:
-        session.get(Project, world.project_id).archived_at = utcnow()
+        if archived == "project":
+            session.get(Project, world.project_id).archived_at = utcnow()
+        else:
+            session.scalar(
+                select(Workspace).where(Workspace.slug == world.slug)
+            ).archived_at = utcnow()
         session.commit()
     _as(client, world, "owner")
     response = client.patch(_base(world) + "/KIN-1", json={"title": "Late"})
     assert response.status_code == 409
     assert _audit(response) == []
+    assert _item_json(client, world, "KIN-1")["title"] != "Late"
+
+
+def test_disabled_assignee_keeps_other_edits_but_cannot_take_new_work(
+    client, world, db_session
+):
+    """A disabled user is not assignable (spec 3.5). Their current items stay
+    editable, and resending their id unchanged is allowed."""
+    with SessionLocal() as session:
+        assignee_id = session.scalar(
+            select(WorkItem.assignee_id).where(
+                WorkItem.project_id == world.project_id, WorkItem.number == 2
+            )
+        )
+        session.get(AppUser, assignee_id).status = "disabled"
+        session.commit()
+    _as(client, world, "owner")
+    edited = client.patch(_base(world) + "/KIN-2", json={"priority": "high"})
+    assert edited.status_code == 200
+    assert edited.json()["assignee"]["available"] is False
+    kept = client.patch(_base(world) + "/KIN-2", json={"assignee_id": str(assignee_id)})
+    assert kept.status_code == 200
+    # KIN-1 has no assignee: giving it to the disabled user is a new assignment.
+    refused = client.patch(
+        _base(world) + "/KIN-1", json={"assignee_id": str(assignee_id)}
+    )
+    assert refused.status_code == 409
+    assert refused.json()["error"]["code"] == "ASSIGNEE_INVALID"
 
 
 def test_writes_to_different_fields_by_two_people_are_both_kept(
