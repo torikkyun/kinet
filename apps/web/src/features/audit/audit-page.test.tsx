@@ -213,6 +213,25 @@ describe("AuditLogView filtering", () => {
     })
   })
 
+  it("opens and closes a request group when its row is clicked (review 8)", async () => {
+    const groupedRecord = { ...record, request_id: "request-group", request_count: 2 }
+    const secondRecord = { ...groupedRecord, id: "00000000-0000-4000-8000-000000000005" }
+    const source: AuditDataSource = {
+      listLogs: vi.fn(async () => ({ items: [groupedRecord, secondRecord], names: {}, next_cursor: null })),
+      listActors: async () => [],
+      exportLogs: async () => new Blob(),
+    }
+
+    render(<AuditHarness source={source} />, { wrapper: createWrapper })
+    const toggle = (await screen.findAllByRole("button", { name: "2 changes together" }))[0]
+    const row = toggle.closest("tr") as HTMLElement
+
+    fireEvent.click(row)
+    expect(toggle.getAttribute("aria-expanded")).toBe("true")
+    fireEvent.click(row)
+    expect(toggle.getAttribute("aria-expanded")).toBe("false")
+  })
+
   it("labels archived projects in the project filter", async () => {
     const source: AuditDataSource = {
       listLogs: async () => ({ items: [], names: {}, next_cursor: null }),

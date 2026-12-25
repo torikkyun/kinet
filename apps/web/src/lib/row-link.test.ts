@@ -19,7 +19,7 @@ function event(
   row: HTMLElement,
   init: Partial<{ ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; button: number }> = {},
 ) {
-  return { target, currentTarget: row, ctrlKey: false, metaKey: false, shiftKey: false, button: 0, ...init } as unknown as MouseEvent<HTMLElement>
+  return { target, currentTarget: row, ctrlKey: false, metaKey: false, shiftKey: false, button: 0, stopPropagation: () => {}, ...init } as unknown as MouseEvent<HTMLElement>
 }
 
 afterEach(() => {
@@ -36,6 +36,15 @@ describe("handleRowClick", () => {
     handleRowClick(event(text, row))
 
     expect(onLinkClick).toHaveBeenCalledTimes(1)
+  })
+
+  it("stops the click where it acts, so an outer row does not act again", () => {
+    const { row, text } = renderRow()
+    const stopPropagation = vi.fn()
+
+    handleRowClick({ ...event(text, row), stopPropagation } as unknown as MouseEvent<HTMLElement>)
+
+    expect(stopPropagation).toHaveBeenCalledTimes(1)
   })
 
   it("leaves clicks on inner controls to those controls", () => {

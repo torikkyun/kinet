@@ -248,6 +248,7 @@ export function AuditLogView({
       variant="outline"
       size="xs"
       aria-expanded={isExpanded}
+      data-row-open="true"
       onClick={() => toggleGroup(group.key)}
     >
       {t("audit.changesTogether", { count: group.requestCount })}
@@ -404,9 +405,9 @@ export function AuditLogView({
                     <Fragment key={group.key}>
                       <TableRow
                         data-audit-row
-                        onClick={isGroup ? undefined : handleRowClick}
-                        onAuxClick={isGroup ? undefined : handleRowAuxClick}
-                        className={isGroup ? undefined : "cursor-pointer"}
+                        onClick={handleRowClick}
+                        onAuxClick={handleRowAuxClick}
+                        className="cursor-pointer"
                       >
                         <TableCell className="text-xs tabular-nums text-muted-foreground">
                           <time dateTime={lead.occurred_at} title={timeLabel(lead)}>
@@ -499,9 +500,9 @@ export function AuditLogView({
                 <li
                   key={group.key}
                   data-audit-row
-                  onClick={isGroup ? undefined : handleRowClick}
-                  onAuxClick={isGroup ? undefined : handleRowAuxClick}
-                  className={`flex min-w-0 flex-col gap-2 border-b py-3 last:border-0${isGroup ? "" : " cursor-pointer"}`}
+                  onClick={handleRowClick}
+                  onAuxClick={handleRowAuxClick}
+                  className="flex min-w-0 cursor-pointer flex-col gap-2 border-b py-3 last:border-0"
                 >
                   <div className="flex min-w-0 items-start justify-between gap-2">
                     <div className="grid min-w-0 gap-1">

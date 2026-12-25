@@ -29,6 +29,8 @@ function primaryTarget(event: MouseEvent<HTMLElement>): HTMLElement | null {
 export function handleRowClick(event: MouseEvent<HTMLElement>) {
   const primary = primaryTarget(event)
   if (!primary || window.getSelection()?.toString()) return
+  // An expanded audit group nests its records in the group row: only the innermost row acts.
+  event.stopPropagation()
   if (primary instanceof HTMLAnchorElement && (event.ctrlKey || event.metaKey || event.shiftKey)) {
     window.open(primary.href, "_blank")
     return
