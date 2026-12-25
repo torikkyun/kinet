@@ -78,7 +78,9 @@ export function AuditFilters({
                 ? actorOptionName(actorSelected, t)
                 : search.actor_id
                   ? shortAuditId(search.actor_id)
-                  : t("audit.allActors")}
+                  : search.actor_type
+                    ? t(`audit.actorTypes.${search.actor_type}`)
+                    : t("audit.allActors")}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>

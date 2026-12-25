@@ -39,6 +39,17 @@ describe("AuditFilters values that match no option", () => {
     expect(document.querySelector("#audit-actor")?.textContent).not.toContain(i18n.t("audit.allActors"))
   })
 
+  it("names an actor type that is filtered but missing from the list, not as all actors", () => {
+    i18n.changeLanguage("en")
+    for (const actorType of ["agent", "system"] as const) {
+      const { unmount } = renderFilters({ actor_type: actorType })
+
+      expect(document.querySelector("#audit-actor")?.textContent).toContain(i18n.t(`audit.actorTypes.${actorType}`))
+      expect(document.querySelector("#audit-actor")?.textContent).not.toContain(i18n.t("audit.allActors"))
+      unmount()
+    }
+  })
+
   it("shows the date range when only the end date is set", () => {
     i18n.changeLanguage("en")
     renderFilters({ to: "2027-01-31" })
