@@ -26,7 +26,7 @@ export function AccountPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={t("account.title")} description={t("account.description")} />
+      <PageHeader title={t("account.title")} />
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <ProfileForm me={me.data} />
         <PasswordForm email={me.data.email} />
