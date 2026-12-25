@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { ChevronRightIcon, EyeOffIcon, SearchIcon, SearchXIcon, UserPlusIcon } from "lucide-react"
+import { useNavigate, useSearch } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -32,11 +33,13 @@ import {
 import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
 import { useAssignableRoles, useProjects } from "@/hooks/use-projects"
 import { initials } from "@/lib/initials"
+import { handleRowAuxClick, handleRowClick } from "@/lib/row-link"
 
 import { MemberDetailSheet } from "./components/member-detail-sheet"
 import { MemberEmailStatus, MemberStatus } from "./components/member-status"
 import { MemberInviteDialog } from "./components/member-invite-dialog"
 import { useMembers, useResendMemberInvite } from "./hooks/use-members"
+import { PageLoading } from "@/components/page-loading"
 
 function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404
@@ -179,12 +182,17 @@ function MobileMemberCard({
   const resendErrorForMember = resendErrorUserId === member.user_id ? resendError : null
 
   return (
-    <article className="flex flex-col gap-2 border-b py-3 last:border-b-0">
+    <article
+      className="flex cursor-pointer flex-col gap-2 border-b py-3 last:border-b-0"
+      onClick={handleRowClick}
+      onAuxClick={handleRowAuxClick}
+    >
       <Button
         type="button"
         variant="ghost"
         className="h-auto w-full min-w-0 justify-start gap-2 p-0 text-left whitespace-normal"
         aria-label={t("members.openDetails", { name: displayName })}
+        data-row-open="true"
         onClick={onOpen}
       >
         <Avatar>
@@ -198,7 +206,7 @@ function MobileMemberCard({
         </span>
         <ChevronRightIcon />
       </Button>
-      <MemberStatus member={member} />
+      {member.status !== "active" && <MemberStatus member={member} />}
       <MemberEmailStatus
         member={member}
         showResend={
@@ -263,7 +271,30 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
   const canLoadRoles = Boolean(workspace?.can.create_member || workspace?.can.update_member)
   const roles = useAssignableRoles(workspaceSlug, undefined, hasWorkspace && canLoadRoles)
   const resend = useResendMemberInvite(workspaceSlug)
-  const [search, setSearch] = useState("")
+  // Typing stays local so the input keeps focus; the URL copy uses replace, so keys add no history entries.
+  const { q } = useSearch({ from: "/_app/w/$workspaceSlug/members" })
+  const navigate = useNavigate({ from: "/w/$workspaceSlug/members" })
+  const [search, setSearch] = useState(q ?? "")
+  // Values this page wrote and has not yet seen come back through the URL; any other change came from outside.
+  const pendingQueries = useRef<string[]>([])
+  useEffect(() => {
+    const value = q ?? ""
+    const own = pendingQueries.current.indexOf(value)
+    if (own >= 0) {
+      pendingQueries.current.splice(0, own + 1)
+      return
+    }
+    pendingQueries.current = []
+    setSearch(value)
+  }, [q])
+  const updateSearch = (value: string) => {
+    setSearch(value)
+    pendingQueries.current.push(value)
+    void navigate({
+      search: (previous) => ({ ...previous, q: value || undefined }),
+      replace: true,
+    })
+  }
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [inviting, setInviting] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -312,7 +343,7 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
     if (workspaces.isError) {
       return <ErrorRetry error={workspaces.error} onRetry={() => void workspaces.refetch()} />
     }
-    return <Skeleton className="h-64 w-full" />
+    return <PageLoading title={t("members.title")} />
   }
   if (!hasWorkspace || !workspace) return <NotFound />
   if (isNotFound(members.error) || isNotFound(projectsQuery.error)) return <NotFound />
@@ -323,7 +354,6 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={t("members.title")}
-        description={t("members.description")}
       >
         {workspace.can.create_member && (
           <Button onClick={() => setInviting(true)}>
@@ -341,7 +371,7 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
             aria-label={t("members.search")}
             placeholder={t("members.search")}
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => updateSearch(event.target.value)}
           />
         </div>
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -365,7 +395,7 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
         </div>
       )}
       {members.isLoading || projectsQuery.isLoading ? (
-        <Skeleton className="h-64 w-full" />
+        <Skeleton className="h-64 w-full" role="status" aria-busy="true" aria-label={t("common.loading")} />
       ) : filteredMembers.length === 0 ? (
         <Empty>
           <EmptyHeader>

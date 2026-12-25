@@ -15,8 +15,8 @@ const mocks = vi.hoisted(() => ({
   route: {
     options: null as unknown,
     status: "idle" as "idle" | "blocked",
-    proceed: vi.fn(),
-    reset: vi.fn(),
+    proceed: vi.fn(() => routerStore.resolve(true)),
+    reset: vi.fn(() => routerStore.resolve(false)),
   },
   toast: {
     success: vi.fn(),
@@ -55,7 +55,59 @@ const mocks = vi.hoisted(() => ({
   },
 }))
 
-vi.mock("@tanstack/react-router", () => ({
+// A tiny router: navigate asks the blocker first and keeps a blocked change until proceed or reset.
+const routerStore = vi.hoisted(() => {
+  const listeners = new Set<() => void>()
+  const store = {
+    search: {} as Record<string, unknown>,
+    pending: null as null | (() => void),
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+    notify() {
+      for (const listener of listeners) listener()
+    },
+    navigate(options: {
+      search?: (previous: Record<string, unknown>) => Record<string, unknown>
+      ignoreBlocker?: boolean
+    }) {
+      const nextSearch = options.search ? options.search(store.search) : store.search
+      const apply = () => {
+        store.search = nextSearch
+        store.notify()
+      }
+      const shouldBlockFn = (mocks.route.options as {
+        shouldBlockFn?: (args: unknown) => boolean
+      } | null)?.shouldBlockFn
+      const blocked = shouldBlockFn?.({
+        current: { pathname: "/w/acme/roles", search: store.search },
+        next: { pathname: "/w/acme/roles", search: nextSearch },
+      })
+      if (blocked && !options.ignoreBlocker) {
+        store.pending = apply
+        mocks.route.status = "blocked"
+        store.notify()
+        return
+      }
+      apply()
+    },
+    resolve(proceed: boolean) {
+      const pending = store.pending
+      store.pending = null
+      mocks.route.status = "idle"
+      if (proceed) pending?.()
+      store.notify()
+    },
+  }
+  return store
+})
+
+vi.mock("@tanstack/react-router", async () => {
+  const { useSyncExternalStore } = await import("react")
+  return {
   Link: (
     props: ComponentProps<"a"> & {
       params?: { workspaceSlug: string }
@@ -72,15 +124,15 @@ vi.mock("@tanstack/react-router", () => ({
       </a>
     )
   },
+  useSearch: () => useSyncExternalStore(routerStore.subscribe, () => routerStore.search),
+  useNavigate: () => routerStore.navigate,
   useBlocker: (options: unknown) => {
     mocks.route.options = options
-    return {
-      status: mocks.route.status,
-      proceed: mocks.route.proceed,
-      reset: mocks.route.reset,
-    }
+    const status = useSyncExternalStore(routerStore.subscribe, () => mocks.route.status)
+    return { status, proceed: mocks.route.proceed, reset: mocks.route.reset }
   },
-}))
+  }
+})
 
 vi.mock("sonner", () => ({ toast: mocks.toast }))
 
@@ -299,8 +351,10 @@ describe("RolesPage", () => {
   beforeEach(() => {
     mocks.route.options = null
     mocks.route.status = "idle"
-    mocks.route.proceed.mockReset()
-    mocks.route.reset.mockReset()
+    mocks.route.proceed.mockClear()
+    mocks.route.reset.mockClear()
+    routerStore.search = {}
+    routerStore.pending = null
     mocks.toast.success.mockReset()
     for (const mutation of Object.values(mocks.mutations)) {
       mutation.mutateAsync.mockReset()
@@ -367,8 +421,8 @@ describe("RolesPage", () => {
       screen.getByText("Owner", { selector: '[data-slot="card-title"]' }),
     ).toBeTruthy()
     expect(screen.getByText("1 person")).toBeTruthy()
-    expect(screen.getByText("Assigned to 1 person")).toBeTruthy()
-    expect(screen.getByText("0 overrides")).toBeTruthy()
+    expect(screen.queryByText(/Assigned to/)).toBeNull()
+    expect(screen.queryByText(/Project-specific assignments/)).toBeNull()
     expect(screen.getByText("Member-admin role")).toBeTruthy()
     expect(screen.getByText("Assigned")).toBeTruthy()
     expect(
@@ -716,7 +770,7 @@ describe("RolesPage", () => {
     expect(mocks.toast.success).toHaveBeenCalledTimes(5)
   }, 15_000)
 
-  it("does not describe a role with overrides as unassigned", () => {
+  it("shows the project-specific assignment count only for a role that has overrides", () => {
     mocks.roles = [
       {
         ...role(0, "Guest"),
@@ -727,9 +781,8 @@ describe("RolesPage", () => {
 
     render(<RolesPage workspaceSlug="acme" />)
 
-    expect(screen.getByText("Not assigned in this workspace")).toBeTruthy()
+    expect(screen.getByText("Project-specific assignments: 3")).toBeTruthy()
     expect(screen.queryByText("Not assigned to anyone")).toBeNull()
-    expect(screen.getByText("3 overrides")).toBeTruthy()
   })
 
   it("describes a partial field-group grant", () => {
@@ -1019,15 +1072,22 @@ describe("RolesPage", () => {
     const options = mocks.route.options as {
       enableBeforeUnload: boolean
       shouldBlockFn: (args: {
-        current: { pathname: string }
-        next: { pathname: string }
+        current: { pathname: string; search: Record<string, unknown> }
+        next: { pathname: string; search: Record<string, unknown> }
       }) => boolean
     }
     expect(options.enableBeforeUnload).toBe(true)
     expect(
       options.shouldBlockFn({
-        current: { pathname: "/w/acme/roles" },
-        next: { pathname: "/w/acme/members" },
+        current: { pathname: "/w/acme/roles", search: {} },
+        next: { pathname: "/w/acme/members", search: {} },
+      }),
+    ).toBe(true)
+
+    expect(
+      options.shouldBlockFn({
+        current: { pathname: "/w/acme/roles", search: { role: "role-0" } },
+        next: { pathname: "/w/acme/roles", search: { role: "role-1" } },
       }),
     ).toBe(true)
 
@@ -1329,5 +1389,58 @@ describe("RolesPage", () => {
     expect(mocks.mutations.create.mutateAsync).toHaveBeenCalledTimes(1)
     resolveMutation(role(20, "Analyst"))
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  })
+})
+
+describe("RolesPage role in the URL (U7)", () => {
+  beforeEach(() => {
+    i18n.changeLanguage("en")
+    mocks.route.options = null
+    routerStore.search = {}
+    mocks.catalog = permissions
+    mocks.workspace = {
+      can: { read_roles: true, manage_roles: true },
+      name: "Acme",
+      slug: "acme",
+    }
+    mocks.roles = [
+      { ...role(0, "Owner"), can: { clone: true, delete: true, update: true } },
+      role(1, "Viewer"),
+    ]
+  })
+
+  it("reports NOT_FOUND from a dirty save without asking to discard changes", async () => {
+    mocks.mutations.grants.mutateAsync.mockRejectedValueOnce(new ApiError(404, "NOT_FOUND"))
+    routerStore.search = { role: "role-0" }
+    render(<RolesPage workspaceSlug="acme" />)
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Workspace: Read" }))
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+
+    await vi.waitFor(() => expect(screen.getByText("Resource not found.")).toBeTruthy())
+    expect(screen.queryByRole("alertdialog")).toBeNull()
+  })
+
+  it("selects the role named in the URL", () => {
+    routerStore.search = { role: "role-1" }
+    render(<RolesPage workspaceSlug="acme" />)
+
+    expect(screen.getByText("Viewer", { selector: '[data-slot="card-title"]' })).toBeTruthy()
+  })
+
+  it("falls back to the first role when the URL role no longer exists", () => {
+    routerStore.search = { role: "role-gone" }
+    render(<RolesPage workspaceSlug="acme" />)
+
+    expect(screen.getByText("Owner", { selector: '[data-slot="card-title"]' })).toBeTruthy()
+  })
+
+  it("writes the picked role to the URL as a new entry", () => {
+    render(<RolesPage workspaceSlug="acme" />)
+
+    fireEvent.click(screen.getByRole("button", { name: /Viewer/ }))
+
+    expect(routerStore.search).toEqual({ role: "role-1" })
+    expect(screen.getByText("Viewer", { selector: '[data-slot="card-title"]' })).toBeTruthy()
   })
 })

@@ -27,6 +27,10 @@ Giữ theme shadcn mặc định cho demo/MVP:
 - Preset `base-nova`, base `base` (Base UI), màu `neutral`, font Geist, radius `0.625rem`.
 - Token trong `src/assets/styles/globals.css`; giữ `@layer ui-sdk;` ở đầu file.
 - Không thêm token, màu, font, shadow hay gradient mới. Không đổi palette thương hiệu.
+  Hai ngoại lệ:
+  - **Màu label**: 8 màu khai báo ở một chỗ, chỉ dùng cho chấm tròn cạnh tên label. Tên luôn hiện, không phân biệt chỉ bằng màu.
+  - **Token tương phản**: `--input`, `--ring` và `--sidebar-ring` chỉnh để viền control và vòng focus đạt 3:1. `--border` chỉ để ngăn cách, không cần 3:1.
+  Giá trị hiện tại: sáng `--input` `oklch(0.64 0 0)`, `--ring` và `--sidebar-ring` `oklch(0.6 0 0)`; tối `--input` `oklch(0.57 0 0)`, `--ring` `oklch(0.556 0 0)`.
 - Không import `@ui-sdk/core/web.css`; style bằng token shadcn + Tailwind.
 - Kiểm tra cả light và dark. Sau MVP mới đổi theme bằng preset, không sửa lẻ.
 

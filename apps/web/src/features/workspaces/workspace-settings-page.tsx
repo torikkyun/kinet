@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
@@ -24,7 +23,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
+import { PageLoading } from "@/components/page-loading"
 import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
 
 import { ArchiveCard } from "./components/archive-card"
@@ -63,7 +62,7 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
       }
       return <ErrorRetry error={workspaces.error} onRetry={() => void workspaces.refetch()} />
     }
-    return <Skeleton className="h-64 w-full" />
+    return <PageLoading title={t("workspaceSettings.title")} />
   }
   if (!currentWorkspace?.can.read) return <NotFound />
   if (updateWorkspace.error instanceof ApiError && updateWorkspace.error.status === 404) {
@@ -133,7 +132,7 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
   const headerDescription =
     !canUpdate && !archived
       ? t("workspaceSettings.readOnlyDescription")
-      : t("workspaceSettings.description")
+      : undefined
 
   return (
     <div className="flex flex-col gap-6">
@@ -144,7 +143,6 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
       <Card>
         <CardHeader>
           <CardTitle>{t("workspaceSettings.general")}</CardTitle>
-          <CardDescription>{t("workspaceSettings.generalDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={submit}>
@@ -165,7 +163,7 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
                     setName(event.target.value)
                     updateWorkspace.reset()
                   }}
-                  disabled={!canUpdate}
+                  readOnly={!canUpdate}
                   required
                 />
                 {fieldErrors.has("name") && (

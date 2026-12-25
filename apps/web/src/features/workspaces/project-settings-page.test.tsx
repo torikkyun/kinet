@@ -219,7 +219,7 @@ describe("ProjectSettingsPage form refresh (L3)", () => {
     expect(
       screen.getByText(i18n.t("projectSettings.readOnlyDescription", { key: "WEB" })),
     ).not.toBeNull()
-    expect(screen.queryByText(i18n.t("projectSettings.description", { key: "WEB" }))).toBeNull()
+    expect(screen.queryByText("Project key: WEB")).toBeNull()
   })
 
   it("names each date input and focuses its first segment from the label", () => {
@@ -350,7 +350,7 @@ describe("ProjectSettingsPage archive card", () => {
     await waitFor(() => {
       const input = screen.getByLabelText<HTMLInputElement>(i18n.t("projects.name"))
       expect(input.value).toBe("Initial")
-      expect(input.disabled).toBe(true)
+      expect(input.readOnly).toBe(true)
     })
     expect(screen.queryByRole("button", { name: i18n.t("projectSettings.save") })).toBeNull()
     expect(screen.queryByRole("alertdialog")).toBeNull()
@@ -472,7 +472,7 @@ describe("ProjectSettingsPage archive card", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
     const input = screen.getByLabelText<HTMLInputElement>(i18n.t("projects.name"))
     expect(input.value).toBe("Renamed elsewhere")
-    expect(input.disabled).toBe(true)
+    expect(input.readOnly).toBe(true)
     expect(toast.error).toHaveBeenCalledWith(i18n.t("errors.ARCHIVED"))
     expect(toast.success).not.toHaveBeenCalled()
   })

@@ -1,7 +1,8 @@
 import { useRef, useState, type FormEvent } from "react"
-import { Link } from "@tanstack/react-router"
-import { ArchiveIcon, PlusIcon } from "lucide-react"
+import { Link, useNavigate, useSearch } from "@tanstack/react-router"
+import { ArchiveIcon, ChevronRightIcon, PlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
 
 import { ApiError } from "@/api/client"
 import type { Workspace } from "@/api/endpoints/workspaces"
@@ -9,6 +10,7 @@ import { getApiFieldErrors } from "@/api/field-errors"
 import { ErrorAlert, ErrorRetry } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
 import { PageHeader } from "@/components/page-header"
+import { PageLoading } from "@/components/page-loading"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -20,7 +22,6 @@ import {
 } from "@/components/ui/card"
 import {
   Empty,
-  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -34,7 +35,6 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import {
   Table,
@@ -44,6 +44,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { handleRowAuxClick, handleRowClick } from "@/lib/row-link"
 
 import { suggestWorkspaceSlug } from "./workspace-form"
 import { useCreateWorkspace, useGodWorkspaces } from "./hooks/use-workspace-admin"
@@ -171,8 +172,14 @@ export function GodWorkspacesPage() {
   const { t } = useTranslation()
   const workspaces = useGodWorkspaces()
   const [creating, setCreating] = useState(false)
-  const [showArchived, setShowArchived] = useState(false)
-  const [createdWorkspace, setCreatedWorkspace] = useState<Workspace | null>(null)
+  const navigate = useNavigate()
+  const { archived } = useSearch({ from: "/_app/god/workspaces" })
+  const showArchived = archived === true
+  const setShowArchived = (checked: boolean) =>
+    void navigate({
+      to: "/god/workspaces",
+      search: (previous) => ({ ...previous, archived: checked || undefined }),
+    })
 
   if (!workspaces.data) {
     if (workspaces.isError) {
@@ -181,7 +188,7 @@ export function GodWorkspacesPage() {
       }
       return <ErrorRetry error={workspaces.error} onRetry={() => void workspaces.refetch()} />
     }
-    return <Skeleton className="h-64 w-full" />
+    return <PageLoading title={t("godNav.workspaces")} />
   }
 
   const allItems = workspaces.data.items
@@ -193,7 +200,7 @@ export function GodWorkspacesPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={t("godNav.workspaces")} description={t("godWorkspaces.description")}>
+      <PageHeader title={t("godNav.workspaces")}>
         {!creating && (
           <Button onClick={() => setCreating(true)}>
             <PlusIcon data-icon="inline-start" />
@@ -215,33 +222,11 @@ export function GodWorkspacesPage() {
         <CreateWorkspaceForm
           onCancel={() => setCreating(false)}
           onCreated={(workspace) => {
-            setCreatedWorkspace(workspace)
+            toast.success(t("godWorkspaces.createdTitle", { name: workspace.name }))
             setCreating(false)
+            void navigate({ to: "/w/$workspaceSlug", params: { workspaceSlug: workspace.slug } })
           }}
         />
-      )}
-      {createdWorkspace && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="break-words">
-              {t("godWorkspaces.createdTitle", { name: createdWorkspace.name })}
-            </CardTitle>
-            <CardDescription className="break-all">{createdWorkspace.slug}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button
-              nativeButton={false}
-              render={
-                <Link
-                  to="/w/$workspaceSlug"
-                  params={{ workspaceSlug: createdWorkspace.slug }}
-                />
-              }
-            >
-              {t("godWorkspaces.openWorkspace")}
-            </Button>
-          </CardContent>
-        </Card>
       )}
       {items.length === 0 ? (
         <Empty>
@@ -260,11 +245,6 @@ export function GodWorkspacesPage() {
               )}
             </EmptyDescription>
           </EmptyHeader>
-          {!onlyArchived && !creating && (
-            <EmptyContent>
-              <Button onClick={() => setCreating(true)}>{t("godWorkspaces.create")}</Button>
-            </EmptyContent>
-          )}
         </Empty>
       ) : (
         <div role="region" aria-label={t("godWorkspaces.tableLabel")} className="min-w-0">
@@ -280,14 +260,16 @@ export function GodWorkspacesPage() {
             </TableHeader>
             <TableBody>
               {items.map((workspace) => (
-                <TableRow key={workspace.id}>
+                <TableRow key={workspace.id} onClick={handleRowClick} onAuxClick={handleRowAuxClick} className="cursor-pointer">
                   <TableCell className="whitespace-normal break-words">
                     <Link
                       to="/w/$workspaceSlug"
                       params={{ workspaceSlug: workspace.slug }}
                       className="block break-words font-medium hover:underline focus-visible:rounded-sm focus-visible:outline-ring"
+                      data-row-open="true"
                     >
                       {workspace.name}
+                      <ChevronRightIcon aria-hidden="true" className="ml-1 inline size-4 align-middle text-muted-foreground" />
                     </Link>
                     <span className="mt-1 block break-all text-xs text-muted-foreground md:hidden">
                       {workspace.slug}
@@ -297,9 +279,11 @@ export function GodWorkspacesPage() {
                     {workspace.slug}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={workspace.archived_at ? "secondary" : "outline"}>
-                      {t(workspace.archived_at ? "godWorkspaces.archived" : "godWorkspaces.active")}
-                    </Badge>
+                    {workspace.archived_at ? (
+                      <Badge variant="secondary">{t("godWorkspaces.archived")}</Badge>
+                    ) : (
+                      <span>{t("godWorkspaces.active")}</span>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}

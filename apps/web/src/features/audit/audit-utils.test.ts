@@ -23,6 +23,7 @@ import {
   resolveAuditNames,
   auditTargetName,
   validateGodAuditSearch,
+  activeAuditFilterCount,
   validateAuditSearch,
 } from "./audit-utils"
 
@@ -248,7 +249,7 @@ describe("audit diff", () => {
     } satisfies AuditLog
 
     expect(auditTargetName(settings, {})).toBeUndefined()
-    expect(auditTargetName(template, {})).toBe("invite · vi")
+    expect(auditTargetName(template, {})).toBe("invite vi")
   })
 
   it("uses the failed login email when the API has no resource ID", () => {
@@ -424,5 +425,13 @@ describe("audit URL filters", () => {
       project: "PR01",
       instance_only: "true",
     })
+  })
+})
+
+describe("activeAuditFilterCount", () => {
+  it("counts scope with the other filters shown on mobile", () => {
+    expect(activeAuditFilterCount({ scope: "workspace:acme", resource_type: "project" })).toBe(2)
+    expect(activeAuditFilterCount({ to: "2027-01-31" })).toBe(1)
+    expect(activeAuditFilterCount({})).toBe(0)
   })
 })

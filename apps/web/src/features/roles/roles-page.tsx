@@ -1,5 +1,5 @@
 import { useRef, useState } from "react"
-import { useBlocker } from "@tanstack/react-router"
+import { useBlocker, useNavigate, useSearch } from "@tanstack/react-router"
 import {
   ChevronDownIcon,
   CopyIcon,
@@ -45,7 +45,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import { Skeleton } from "@/components/ui/skeleton"
 import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
 import type { Workspace } from "@/api/endpoints/workspaces"
 
@@ -71,11 +70,14 @@ import {
   useRoles,
   useUpdateRole,
 } from "./hooks/use-roles"
+import { PageLoading } from "@/components/page-loading"
 
 type RoleDialogMode = RoleFormMode | "delete"
-type DiscardIntent =
-  | { type: "select-role"; roleId: string }
-  | { type: "open-dialog"; dialog: RoleDialogMode }
+type DiscardIntent = { type: "open-dialog"; dialog: RoleDialogMode }
+
+function roleOf(search: object): string | undefined {
+  return (search as { role?: string }).role
+}
 
 function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404
@@ -241,7 +243,15 @@ function RolesContent({
   catalog: PermissionCatalogEntry[]
 }) {
   const { t } = useTranslation()
-  const [selectedRoleId, setSelectedRoleId] = useState<string>()
+  // The URL holds the selected role, so Back and Forward move between roles.
+  const { role: selectedRoleId } = useSearch({ from: "/_app/w/$workspaceSlug/roles" })
+  const navigate = useNavigate({ from: "/w/$workspaceSlug/roles" })
+  function writeRoleToUrl(
+    roleId: string | undefined,
+    { replace = true, ignoreBlocker = false } = {},
+  ) {
+    void navigate({ search: (previous) => ({ ...previous, role: roleId }), replace, ignoreBlocker })
+  }
   const [draftState, setDraftState] = useState<{
     roleId: string
     grants: RoleGrantDraft[]
@@ -262,14 +272,6 @@ function RolesContent({
     selectedRole !== undefined &&
     workspace.can.manage_roles &&
     selectedRole.can.update
-  let assignmentLabel = t("roles.notAssigned")
-  if (selectedRole?.workspace_member_count) {
-    assignmentLabel = t("roles.assignedCount", {
-      count: selectedRole.workspace_member_count,
-    })
-  } else if (selectedRole?.override_count) {
-    assignmentLabel = t("roles.notAssignedInWorkspace")
-  }
   const draftGrants =
     selectedRole && draftState?.roleId === selectedRole.id
       ? draftState.grants
@@ -310,7 +312,9 @@ function RolesContent({
   )
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next }) =>
-      isDirty && current.pathname !== next.pathname,
+      isDirty &&
+      (current.pathname !== next.pathname ||
+        roleOf(current.search) !== roleOf(next.search)),
     enableBeforeUnload: isDirty,
     withResolver: true,
   })
@@ -338,14 +342,13 @@ function RolesContent({
 
   function selectRole(roleId: string) {
     if (!selectedRole || roleId === selectedRole.id) return
-    if (isDirty) {
-      setDiscardIntent({ type: "select-role", roleId })
-      return
+    // A dirty role change is stopped by the blocker, which asks before it navigates.
+    if (!isDirty) {
+      setDraftState(null)
+      setPageError(null)
+      grantsMutation.reset()
     }
-    setSelectedRoleId(roleId)
-    setDraftState(null)
-    setPageError(null)
-    grantsMutation.reset()
+    writeRoleToUrl(roleId, { replace: false })
   }
 
   function cancelDiscard() {
@@ -358,9 +361,7 @@ function RolesContent({
     setDraftState(null)
     grantsMutation.reset()
     setDiscardIntent(null)
-    if (intent?.type === "select-role") {
-      setSelectedRoleId(intent.roleId)
-    } else if (intent?.type === "open-dialog") {
+    if (intent?.type === "open-dialog") {
       setPageError(null)
       if (intent.dialog === "create") createMutation.reset()
       if (intent.dialog === "rename") updateMutation.reset()
@@ -401,7 +402,8 @@ function RolesContent({
   function handleNotFound(error: unknown) {
     if (!isNotFound(error)) return false
     setPageError(error)
-    setSelectedRoleId(undefined)
+    // The role is gone, so this change must not ask about the unsaved draft that is being dropped.
+    writeRoleToUrl(undefined, { ignoreBlocker: true })
     setDraftState(null)
     grantsMutation.reset()
     setDialog(null)
@@ -413,7 +415,7 @@ function RolesContent({
     try {
       if (dialog === "create") {
         const created = await createMutation.mutateAsync(values)
-        setSelectedRoleId(created.id)
+        writeRoleToUrl(created.id)
         toast.success(t("roles.toast.created", { name: values.name }))
       } else if (dialog === "rename" && selectedRole) {
         await updateMutation.mutateAsync({
@@ -426,7 +428,7 @@ function RolesContent({
           roleId: selectedRole.id,
           input: { name: values.name },
         })
-        setSelectedRoleId(created.id)
+        writeRoleToUrl(created.id)
         toast.success(t("roles.toast.cloned", { name: values.name }))
       }
       setDraftState(null)
@@ -443,7 +445,7 @@ function RolesContent({
     try {
       await deleteMutation.mutateAsync(selectedRole.id)
       toast.success(t("roles.toast.deleted", { name: selectedRole.name }))
-      setSelectedRoleId(undefined)
+      writeRoleToUrl(undefined)
       setDraftState(null)
       setDialog(null)
     } catch (error) {
@@ -551,11 +553,12 @@ function RolesContent({
                               {t("roles.memberAdmin")}
                             </Badge>
                           )}
-                          <Badge variant="outline">{assignmentLabel}</Badge>
                         </div>
-                        <CardDescription className="break-words">
-                          {selectedRole.description || t("roles.noDescription")}
-                        </CardDescription>
+                        {selectedRole.description && (
+                          <CardDescription className="break-words">
+                            {selectedRole.description}
+                          </CardDescription>
+                        )}
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {selectedRole.can.update && (
@@ -587,13 +590,13 @@ function RolesContent({
                         )}
                       </div>
                     </div>
-                    <div className="flex flex-wrap gap-2 text-sm text-muted-foreground">
-                      <span>
+                    {selectedRole.override_count > 0 && (
+                      <p className="text-sm text-muted-foreground">
                         {t("roles.overrideCount", {
                           count: selectedRole.override_count,
                         })}
-                      </span>
-                    </div>
+                      </p>
+                    )}
                   </div>
                   <div className="min-w-0">
                     {willBecomeMemberAdmin && (
@@ -777,6 +780,7 @@ function RolesContent({
 }
 
 export function RolesPage({ workspaceSlug }: { workspaceSlug: string }) {
+  const { t } = useTranslation()
   const { workspace, workspaces } = useCurrentWorkspace()
   const canReadRoles =
     workspace?.slug === workspaceSlug && workspace.can.read_roles
@@ -784,7 +788,7 @@ export function RolesPage({ workspaceSlug }: { workspaceSlug: string }) {
   const catalogQuery = usePermissionCatalog(canReadRoles)
 
   if (!workspace) {
-    if (workspaces.isLoading) return <Skeleton className="h-64 w-full" />
+    if (workspaces.isLoading) return <PageLoading title={t("roles.title")} />
     if (workspaces.isError) {
       return <ErrorRetry error={workspaces.error} onRetry={() => void workspaces.refetch()} />
     }
@@ -807,7 +811,7 @@ export function RolesPage({ workspaceSlug }: { workspaceSlug: string }) {
     )
   }
   if (!rolesQuery.data || !catalogQuery.data)
-    return <Skeleton className="h-64 w-full" />
+    return <PageLoading title={t("roles.title")} />
 
   return (
     <RolesContent

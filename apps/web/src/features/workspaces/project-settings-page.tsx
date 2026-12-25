@@ -20,13 +20,12 @@ import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
+import { PageLoading } from "@/components/page-loading"
 import { Textarea } from "@/components/ui/textarea"
 import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
 import {
@@ -91,9 +90,9 @@ export function ProjectSettingsPage({
         </div>
       )
     }
-    return <Skeleton className="h-64 w-full" />
+    return <PageLoading />
   }
-  if (!values) return <Skeleton className="h-64 w-full" />
+  if (!values) return <PageLoading title={project.name} />
 
   const canUpdate = project.can.update
   if (updateProject.error instanceof ApiError && updateProject.error.status === 404) {
@@ -109,7 +108,7 @@ export function ProjectSettingsPage({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!hasChanges) return
+    if (!hasChanges || !canUpdate) return
     updateProject.reset()
     try {
       const updatedProject = await updateProject.mutateAsync(changes)
@@ -157,8 +156,8 @@ export function ProjectSettingsPage({
 
   const headerDescription =
     !canUpdate && !archived
-      ? t("projectSettings.readOnlyDescription", { key: project.key })
-      : t("projectSettings.description", { key: project.key })
+      ? t("projectSettings.readOnlyDescription")
+      : undefined
 
   return (
     <div className="flex flex-col gap-6">
@@ -176,7 +175,6 @@ export function ProjectSettingsPage({
       <Card>
         <CardHeader>
           <CardTitle>{t("projectSettings.general")}</CardTitle>
-          <CardDescription>{t("projectSettings.generalDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={submit}>
@@ -189,6 +187,7 @@ export function ProjectSettingsPage({
                   readOnly
                   aria-readonly="true"
                 />
+                <FieldDescription>{t("projectSettings.keyDescription")}</FieldDescription>
               </Field>
               <Field data-invalid={fieldErrors.has("name") || undefined}>
                 <FieldLabel htmlFor="project-settings-name">{t("projects.name")}</FieldLabel>
@@ -204,7 +203,7 @@ export function ProjectSettingsPage({
                     setValues({ ...values, name: event.target.value })
                     updateProject.reset()
                   }}
-                  disabled={!canUpdate}
+                  readOnly={!canUpdate}
                   required
                 />
                 {fieldErrors.has("name") && (
@@ -226,7 +225,7 @@ export function ProjectSettingsPage({
                     setValues({ ...values, description: event.target.value })
                     updateProject.reset()
                   }}
-                  disabled={!canUpdate}
+                  readOnly={!canUpdate}
                 />
                 {fieldErrors.has("description") && (
                   <FieldError id="project-settings-description-error">{t("errors.VALIDATION_FAILED")}</FieldError>
@@ -248,7 +247,7 @@ export function ProjectSettingsPage({
                       setValues({ ...values, start_date: start_date ?? "" })
                       updateProject.reset()
                     }}
-                    disabled={!canUpdate}
+                    readOnly={!canUpdate}
                   />
                   {fieldErrors.has("start_date") && (
                     <SdkFieldError id="project-settings-start-date-error" className="text-sm font-normal text-destructive">
@@ -271,7 +270,7 @@ export function ProjectSettingsPage({
                       setValues({ ...values, target_date: target_date ?? "" })
                       updateProject.reset()
                     }}
-                    disabled={!canUpdate}
+                    readOnly={!canUpdate}
                   />
                   {fieldErrors.has("target_date") && (
                     <SdkFieldError id="project-settings-target-date-error" className="text-sm font-normal text-destructive">

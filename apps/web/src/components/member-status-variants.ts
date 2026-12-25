@@ -1,10 +1,10 @@
 import type { WorkspaceMember } from "@/api/endpoints/members";
 
+// Active members are plain text, so only the attention states get a badge.
 export const statusVariants: Record<
-  WorkspaceMember["status"],
-  "secondary" | "outline" | "destructive"
+  Exclude<WorkspaceMember["status"], "active">,
+  "outline" | "destructive"
 > = {
-  active: "secondary",
   invited: "outline",
   disabled: "destructive",
 };

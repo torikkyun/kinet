@@ -1,18 +1,28 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { ReactNode } from "react"
 
 const mocks = vi.hoisted(() => ({
+  loading: false,
   members: [] as unknown[],
   sheet: null as null | { onClose: () => void; onRevoked: () => void },
   workspace: {
     archived_at: null as string | null,
     can: { create_member: false, delete_member: false, read_members: true, update_member: false },
   },
+  navigate: vi.fn(),
+  search: {} as { q?: string },
   resend: {
     error: null as unknown,
     isPending: true,
     variables: "member-a",
   },
+}))
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
+  useNavigate: () => mocks.navigate,
+  useSearch: () => mocks.search,
 }))
 
 vi.mock("@/hooks/use-current-workspace", () => ({
@@ -37,9 +47,9 @@ vi.mock("@/hooks/use-projects", () => ({
 
 vi.mock("@/features/members/hooks/use-members", () => ({
   useMembers: () => ({
-    data: { items: mocks.members },
+    data: mocks.loading ? undefined : { items: mocks.members },
     isError: false,
-    isLoading: false,
+    isLoading: mocks.loading,
   }),
   useResendMemberInvite: () => ({
     ...mocks.resend,
@@ -199,5 +209,83 @@ describe("MembersPage resend pending state (L5)", () => {
       "disabled",
       false,
     )
+  })
+})
+
+describe("MembersPage mobile cards (review 7)", () => {
+  it("leaves the default active status off the card", () => {
+    i18n.changeLanguage("en")
+    mocks.members = [{ ...members[0], status: "active", invite: null, user_id: "member-c", name: "Member C" }]
+    const { container } = render(<MembersPage workspaceSlug="acme" />)
+
+    expect(container.querySelector("article")?.textContent).not.toContain(i18n.t("members.status.active"))
+  })
+
+  it("opens the member when the card outside its controls is clicked", () => {
+    mocks.members = members
+    mocks.sheet = null
+    const { container } = render(<MembersPage workspaceSlug="acme" />)
+    fireEvent.click(container.querySelector("article dl") as HTMLElement)
+
+    expect(mocks.sheet).not.toBeNull()
+  })
+})
+
+describe("MembersPage loading (review 3)", () => {
+  it("marks the member list loading state as busy and labelled", () => {
+    mocks.loading = true
+    const { container } = render(<MembersPage workspaceSlug="acme" />)
+    mocks.loading = false
+
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
+    expect(screen.getByRole("status", { name: i18n.t("common.loading") })).toBeTruthy()
+  })
+})
+
+describe("MembersPage search in the URL (U7)", () => {
+  beforeEach(() => {
+    i18n.changeLanguage("en")
+    mocks.members = members
+    mocks.search = {}
+    mocks.navigate.mockClear()
+    mocks.workspace = {
+      archived_at: null,
+      can: { create_member: false, delete_member: false, read_members: true, update_member: false },
+    }
+  })
+
+  it("keeps typing local and replaces the URL instead of adding history entries", () => {
+    render(<MembersPage workspaceSlug="acme" />)
+    const input = screen.getByRole("textbox", { name: i18n.t("members.search") }) as HTMLInputElement
+
+    fireEvent.change(input, { target: { value: "M" } })
+    fireEvent.change(input, { target: { value: "Member B" } })
+
+    expect(input.value).toBe("Member B")
+    expect(mocks.navigate).toHaveBeenCalledTimes(2)
+    for (const [options] of mocks.navigate.mock.calls) expect(options.replace).toBe(true)
+  })
+
+  it("follows the URL when the search changes from outside, and keeps its own writes", () => {
+    mocks.search = {}
+    const { rerender } = render(<MembersPage workspaceSlug="acme" />)
+    const input = screen.getByRole("textbox", { name: i18n.t("members.search") }) as HTMLInputElement
+
+    fireEvent.change(input, { target: { value: "ab" } })
+    mocks.search = { q: "ab" }
+    rerender(<MembersPage workspaceSlug="acme" />)
+    expect(input.value).toBe("ab")
+
+    mocks.search = {}
+    rerender(<MembersPage workspaceSlug="acme" />)
+    expect(input.value).toBe("")
+  })
+
+  it("starts with the search value from the URL", () => {
+    mocks.search = { q: "Member B" }
+    render(<MembersPage workspaceSlug="acme" />)
+
+    expect((screen.getByRole("textbox", { name: i18n.t("members.search") }) as HTMLInputElement).value).toBe("Member B")
+    expect(screen.queryAllByText("Member A")).toHaveLength(0)
   })
 })

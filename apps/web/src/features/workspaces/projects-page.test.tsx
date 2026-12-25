@@ -15,7 +15,30 @@ vi.mock("@/hooks/use-current-workspace", () => ({
   useCurrentWorkspace: () => ({ workspace: workspaceState.workspace }),
 }))
 
-vi.mock("@tanstack/react-router", () => ({
+// Minimal URL store: navigate writes the search that the page reads back.
+const routerStore = vi.hoisted(() => {
+  const listeners = new Set<() => void>()
+  return {
+    search: {} as Record<string, unknown>,
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+    apply(options: { search?: (previous: Record<string, unknown>) => Record<string, unknown> }) {
+      if (!options.search) return
+      routerStore.search = options.search(routerStore.search)
+      for (const listener of listeners) listener()
+    },
+  }
+})
+
+vi.mock("@tanstack/react-router", async () => {
+  const { useSyncExternalStore } = await import("react")
+  return {
+  useNavigate: () => routerStore.apply,
+  useSearch: () => useSyncExternalStore(routerStore.subscribe, () => routerStore.search),
   Link: ({
     children,
     to,
@@ -37,7 +60,8 @@ vi.mock("@tanstack/react-router", () => ({
       {children}
     </a>
   ),
-}))
+  }
+})
 
 const NOW = "2026-12-20T03:00:00Z"
 
@@ -106,7 +130,25 @@ function renderPage() {
 }
 
 describe("ProjectsPage archived filter", () => {
+  it("keeps one titled busy loading block until archived projects are checked", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes("include_archived=true")
+        ? new Promise<Response>(() => {})
+        : jsonResponse({ items: [], next_cursor: null }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+    const { container } = renderPage()
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("include_archived=true"), expect.anything()),
+    )
+
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
+    expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(1)
+    expect(screen.queryByText(i18n.t("archive.hiddenProjectsTitle"))).toBeNull()
+  })
+
   beforeEach(() => {
+    routerStore.search = {}
     i18n.changeLanguage("en")
     vi.stubEnv("VITE_API_URL", "")
     workspaceState.workspace = {
@@ -212,7 +254,7 @@ describe("ProjectsPage archived filter", () => {
     await screen.findByText(i18n.t("projects.emptyTitle"))
     expect(screen.getByText(i18n.t("projects.emptyCanCreate"))).not.toBeNull()
     expect(screen.queryByText(i18n.t("archive.hiddenProjectsTitle"))).toBeNull()
-    expect(screen.getAllByRole("button", { name: i18n.t("projects.create") })).toHaveLength(2)
+    expect(screen.getAllByRole("button", { name: i18n.t("projects.create") })).toHaveLength(1)
   })
 
   it("shows the no-access message without create controls when the user cannot create projects", async () => {

@@ -11,9 +11,6 @@ import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card"
 import {
   Combobox,
@@ -29,12 +26,12 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
-import { Skeleton } from "@/components/ui/skeleton"
 
 import {
   useInstanceSettings,
   useUpdateInstanceSettings,
 } from "./hooks/use-instance-settings"
+import { PageLoading } from "@/components/page-loading"
 
 // Chromium lists legacy IANA names that the API's zoneinfo rejects; map them to current names.
 const LEGACY_TIMEZONE_NAMES: Record<string, string> = {
@@ -99,7 +96,7 @@ export function GodSettingsPage() {
         <ErrorRetry error={settings.error} onRetry={() => void settings.refetch()} />
       )
     }
-    return <Skeleton className="h-64 w-full" />
+    return <PageLoading title={t("godNav.settings")} description={t("instanceSettings.description")} />
   }
 
   const saved = settings.data.timezone
@@ -132,10 +129,6 @@ export function GodSettingsPage() {
         description={t("instanceSettings.description")}
       />
       <Card>
-        <CardHeader>
-          <CardTitle>{t("instanceSettings.title")}</CardTitle>
-          <CardDescription>{t("instanceSettings.cardDescription")}</CardDescription>
-        </CardHeader>
         <CardContent>
           <form onSubmit={submit}>
             <FieldGroup>

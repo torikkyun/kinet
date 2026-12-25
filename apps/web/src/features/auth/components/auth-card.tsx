@@ -22,7 +22,7 @@ export function AuthCard({
   footer,
 }: {
   title: string
-  description: string
+  description?: string
   children?: ReactNode
   footer?: ReactNode
 }) {
@@ -31,7 +31,7 @@ export function AuthCard({
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>{title}</CardTitle>
-          <CardDescription>{description}</CardDescription>
+          {description && <CardDescription>{description}</CardDescription>}
         </CardHeader>
         {children && (
           <CardContent>

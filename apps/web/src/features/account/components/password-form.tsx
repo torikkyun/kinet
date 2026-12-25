@@ -1,9 +1,8 @@
 import { useRef, useState, type FormEvent } from "react"
-import { CircleCheckIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
 
 import { ApiError } from "@/api/client"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -53,6 +52,7 @@ export function PasswordForm({ email }: { email: string }) {
       setCurrentPassword("")
       setNewPassword("")
       setConfirmPassword("")
+      toast.success(t("account.passwordChanged"))
     } catch (error) {
       // Sai mật khẩu hiện tại thì focus ô đó, lỗi khác đưa focus về nút gửi.
       if (error instanceof ApiError && error.code === "INVALID_CREDENTIALS") {
@@ -137,13 +137,6 @@ export function PasswordForm({ email }: { email: string }) {
               />
               {formError && <FieldError id="confirm-password-error">{formError}</FieldError>}
             </Field>
-            {changePassword.isSuccess && (
-              <Alert>
-                <CircleCheckIcon />
-                <AlertTitle>{t("account.passwordChanged")}</AlertTitle>
-                <AlertDescription>{t("account.passwordChangedDescription")}</AlertDescription>
-              </Alert>
-            )}
             {changePassword.isError && (
               <div id={invalidCurrentPassword ? "current-password-error" : undefined}>
                 <ErrorAlert

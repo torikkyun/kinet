@@ -42,7 +42,6 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
   TableBody,
@@ -54,6 +53,7 @@ import {
 import { useMe } from "@/hooks/use-me"
 
 import { useGodUsers, usePatchGodUser } from "./hooks/use-god-users"
+import { PageLoading } from "@/components/page-loading"
 
 type UserAction = "disable" | "enable" | "grant" | "revoke" | "email"
 
@@ -133,18 +133,18 @@ function UserIdentity({
 
 function UserStatusBadge({ user }: { user: GodUser }) {
   const { t } = useTranslation()
+  const label = t(`audit.userStatuses.${user.status}`)
 
-  return (
-    <Badge variant={user.status === "disabled" ? "secondary" : "outline"}>
-      {t(`audit.userStatuses.${user.status}`)}
-    </Badge>
-  )
+  if (user.status === "active") return <span>{label}</span>
+  return <Badge variant={user.status === "disabled" ? "destructive" : "outline"}>{label}</Badge>
 }
 
 function UserKindBadge({ user }: { user: GodUser }) {
   const { t } = useTranslation()
+  const label = t(`godUsers.kinds.${user.kind}`)
 
-  return <Badge variant="secondary">{t(`godUsers.kinds.${user.kind}`)}</Badge>
+  if (user.kind === "human") return <span>{label}</span>
+  return <Badge variant="secondary">{label}</Badge>
 }
 
 function UserGodmodeBadge({ user }: { user: GodUser }) {
@@ -288,9 +288,10 @@ function MobileUserCard({
     <article className="flex min-w-0 items-start justify-between gap-3 rounded-lg border p-4">
       <div className="grid min-w-0 gap-2">
         <UserIdentity user={user} reasonId={reasonId} />
-        <div className="flex flex-wrap gap-2">
-          <UserStatusBadge user={user} />
-          <UserKindBadge user={user} />
+        {/* The card has no status column, so the default active and human values are left out. */}
+        <div className="flex flex-wrap gap-2 empty:hidden">
+          {user.status !== "active" && <UserStatusBadge user={user} />}
+          {user.kind !== "human" && <UserKindBadge user={user} />}
           <UserGodmodeBadge user={user} />
         </div>
       </div>
@@ -373,13 +374,7 @@ export function GodUsersPage() {
       }
       return <ErrorRetry error={users.error} onRetry={() => void users.refetch()} />
     }
-    return (
-      <div className="flex flex-col gap-3">
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-      </div>
-    )
+    return <PageLoading title={t("godNav.users")} />
   }
 
   const copy = dialog ? actionCopy(dialog.action, dialog.user.name, t) : null
@@ -389,7 +384,7 @@ export function GodUsersPage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <PageHeader title={t("godNav.users")} description={t("godUsers.description")} />
+      <PageHeader title={t("godNav.users")} />
       {userItems.length === 0 ? (
         <Empty>
           <EmptyHeader>

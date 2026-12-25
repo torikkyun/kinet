@@ -1,7 +1,8 @@
-import type { ReactNode } from "react"
+import { useRef, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { AuditActor } from "@/api/endpoints/audit"
+import { Button } from "@/components/ui/button"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -51,7 +52,9 @@ export function AuditFilters({
   )
   const projectSelected = projects.find((project) => project.key === search.project)
   const projectLabel = (project: (typeof projects)[number]) =>
-    `${project.key} · ${project.name}${project.archived ? ` · ${t("audit.archivedProject")}` : ""}`
+    `${project.key} ${project.name}${project.archived ? ` (${t("audit.archivedProject")})` : ""}`
+  // Nút xóa unmount ô mã yêu cầu cùng lúc với việc xóa; ô mới phải nhận focus.
+  const focusRequestOnMount = useRef(false)
   const gridColumns = scopeFilter && showProjectFilter
     ? "xl:grid-cols-6"
     : "xl:grid-cols-5"
@@ -71,7 +74,13 @@ export function AuditFilters({
         >
           <SelectTrigger id="audit-actor">
             <SelectValue>
-              {actorSelected ? actorOptionName(actorSelected, t) : t("audit.allActors")}
+              {actorSelected
+                ? actorOptionName(actorSelected, t)
+                : search.actor_id
+                  ? shortAuditId(search.actor_id)
+                  : search.actor_type
+                    ? t(`audit.actorTypes.${search.actor_type}`)
+                    : t("audit.allActors")}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -117,7 +126,7 @@ export function AuditFilters({
           <FieldLabel htmlFor="audit-project">{t("audit.project")}</FieldLabel>
           <Select
             value={search.project ?? "all"}
-            disabled={projectsLoading || projects.length === 0}
+            disabled={projectsLoading || (projects.length === 0 && !search.project)}
             onValueChange={(value) => updateSearch({ project: !value || value === "all" ? undefined : value })}
           >
             <SelectTrigger id="audit-project">
@@ -150,6 +159,13 @@ export function AuditFilters({
         <FieldLabel htmlFor="audit-request">{t("audit.requestId")}</FieldLabel>
         <Input
           id="audit-request"
+          ref={(element) => {
+            // Ref chạy ở mỗi lần render; chỉ nhận focus ở lần render đã xóa mã, không phải lần còn mã cũ.
+            if (element && !search.request_id && focusRequestOnMount.current) {
+              focusRequestOnMount.current = false
+              element.focus()
+            }
+          }}
           defaultValue={search.request_id}
           key={search.request_id ?? ""}
           placeholder={t("audit.requestPlaceholder")}
@@ -166,6 +182,19 @@ export function AuditFilters({
             }
           }}
         />
+        {search.request_id && (
+          <Button
+            variant="ghost"
+            size="xs"
+            className="justify-self-start"
+            onClick={() => {
+              focusRequestOnMount.current = true
+              updateSearch({ request_id: undefined })
+            }}
+          >
+            {t("audit.clearRequestId")}
+          </Button>
+        )}
       </Field>
     </div>
   )

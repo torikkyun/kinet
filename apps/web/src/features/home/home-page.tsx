@@ -3,6 +3,7 @@ import { PackageOpenIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { ErrorAlert } from "@/components/error-alert"
+import { PageLoading } from "@/components/page-loading"
 import { Button } from "@/components/ui/button"
 import {
   Empty,
@@ -11,7 +12,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import { Skeleton } from "@/components/ui/skeleton"
 import { useWorkspaces } from "@/hooks/use-workspaces"
 
 export function HomePage() {
@@ -29,7 +29,7 @@ export function HomePage() {
         </div>
       )
     }
-    return <Skeleton className="h-64 w-full" />
+    return <PageLoading />
   }
 
   const first = workspaces.data.items.find((item) => !item.archived_at)

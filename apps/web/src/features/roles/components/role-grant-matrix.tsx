@@ -247,10 +247,11 @@ function GrantCell({
       <CheckIcon aria-label={t("roles.grantedFor", { grant: grantLabel })} />
       {noteNode}
       {scopeNode}
-      {permission.scopes.length > 1 && (
-        <Badge variant={grant.scope === "all" ? "outline" : "secondary"}>
-          {t(`roles.scopes.${grant.scope}`)}
-        </Badge>
+      {permission.scopes.length > 1 && grant.scope === "all" && (
+        <span className="text-sm text-muted-foreground">{t("roles.scopes.all")}</span>
+      )}
+      {permission.scopes.length > 1 && grant.scope !== "all" && (
+        <Badge variant="secondary">{t(`roles.scopes.${grant.scope}`)}</Badge>
       )}
       <ChangeMark kind={changeKind} />
     </div>
@@ -398,9 +399,8 @@ function MatrixTable({
               <span className="font-medium">
                 {t(`roles.sections.${section.key}.title`)}
               </span>
-              <span className="text-muted-foreground">
-                {" "}
-                · {t(`roles.sections.${section.key}.description`)}
+              <span className="block text-muted-foreground">
+                {t(`roles.sections.${section.key}.description`)}
               </span>
             </TableCell>
           </TableRow>

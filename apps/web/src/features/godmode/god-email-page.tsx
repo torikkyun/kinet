@@ -15,7 +15,6 @@ export function GodEmailPage() {
     <div className="flex min-w-0 flex-col gap-6">
       <PageHeader
         title={t("godNav.email")}
-        description={t("godEmail.description")}
       />
       <SmtpSettingsSection />
       <FailedEmailsSection />

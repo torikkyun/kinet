@@ -140,11 +140,11 @@ describe("WorkspaceSettingsPage", () => {
     state.workspace = workspace({ update: false })
     render(<WorkspaceSettingsPage workspaceSlug="acme" />)
 
-    expect((screen.getByLabelText("Workspace name") as HTMLInputElement).disabled).toBe(true)
+    expect((screen.getByLabelText("Workspace name") as HTMLInputElement).readOnly).toBe(true)
     expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull()
     expect(screen.getByLabelText("Slug").getAttribute("readonly")).not.toBeNull()
     expect(screen.getByText(i18n.t("workspaceSettings.readOnlyDescription"))).not.toBeNull()
-    expect(screen.queryByText(i18n.t("workspaceSettings.description"))).toBeNull()
+    expect(screen.queryByText("Update the workspace name. The slug cannot be changed.")).toBeNull()
   })
 
   it("keeps the update copy out of an archived workspace the user cannot update", () => {
@@ -251,7 +251,7 @@ describe("WorkspaceSettingsPage", () => {
     await waitFor(() => {
       const input = screen.getByLabelText<HTMLInputElement>("Workspace name")
       expect(input.value).toBe("Acme")
-      expect(input.disabled).toBe(true)
+      expect(input.readOnly).toBe(true)
     })
     expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull()
     expect(screen.queryByRole("alertdialog")).toBeNull()
@@ -393,7 +393,7 @@ describe("WorkspaceSettingsPage", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
     const input = screen.getByLabelText<HTMLInputElement>("Workspace name")
     expect(input.value).toBe("Renamed elsewhere")
-    expect(input.disabled).toBe(true)
+    expect(input.readOnly).toBe(true)
     expect(toast.error).toHaveBeenCalledWith(i18n.t("errors.ARCHIVED"))
     expect(toast.success).not.toHaveBeenCalled()
   })

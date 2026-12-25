@@ -31,13 +31,11 @@ import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -183,9 +181,6 @@ export function EmailTemplatesSection() {
       <Card>
         <CardHeader>
           <CardTitle>{t("godEmail.templates.title")}</CardTitle>
-          <CardDescription>
-            {t("godEmail.templates.cardDescription")}
-          </CardDescription>
         </CardHeader>
         <CardContent>
           {templatesQuery.isError ? (
@@ -368,9 +363,6 @@ export function EmailTemplatesSection() {
       <Card>
         <CardHeader>
           <CardTitle>{t("godEmail.templates.title")}</CardTitle>
-          <CardDescription>
-            {t("godEmail.templates.cardDescription")}
-          </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={save} autoComplete="off">
@@ -465,9 +457,6 @@ export function EmailTemplatesSection() {
                         )
                       }
                     />
-                    <FieldDescription>
-                      {t("godEmail.templates.subjectHint")}
-                    </FieldDescription>
                     {fieldErrors.has("subject") && (
                       <FieldError id="email-template-subject-error">{t("errors.VALIDATION_FAILED")}</FieldError>
                     )}
@@ -549,7 +538,7 @@ export function EmailTemplatesSection() {
                   {previewTemplate.data && (
                     <section
                       aria-label={t("godEmail.templates.previewTitle")}
-                      className="flex min-w-0 flex-col gap-3 rounded-lg border p-4"
+                      className="flex min-w-0 flex-col gap-3"
                     >
                       <h3 className="text-sm font-medium">
                         {t("godEmail.templates.previewTitle")}

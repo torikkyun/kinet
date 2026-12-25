@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
@@ -23,6 +22,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
+import { formatDateTime } from "@/lib/format-date"
 import {
   Table,
   TableBody,
@@ -35,20 +35,6 @@ import {
 import { useFailedEmails, useRetryFailedEmail } from "./hooks/use-failed-emails"
 
 const LONG_ERROR_LENGTH = 80
-
-function formatDateTime(
-  value: string | null | undefined,
-  language: string,
-): string | null {
-  if (!value) return null
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return null
-  // Same format as the audit page timestamps.
-  return new Intl.DateTimeFormat(language, {
-    dateStyle: "medium",
-    timeStyle: "medium",
-  }).format(date)
-}
 
 function kindLabel(kind: string, t: ReturnType<typeof useTranslation>["t"]) {
   return t(`godEmail.failedEmails.kinds.${kind}`, { defaultValue: kind })
@@ -111,6 +97,7 @@ function LastError({ error, clamp }: { error: string | null; clamp: boolean }) {
           type="button"
           variant="link"
           size="xs"
+          className="px-0"
           aria-expanded={expanded}
           onClick={() => setExpanded((value) => !value)}
         >
@@ -250,7 +237,7 @@ function MobileFailedEmailCard({
     t("godEmail.failedEmails.notAvailable")
 
   return (
-    <article className="flex min-w-0 flex-col gap-3 rounded-lg border p-4">
+    <article className="flex min-w-0 flex-col gap-3 border-t py-4 first:border-t-0 first:pt-0">
       <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="grid min-w-0 gap-1">
           <span className="break-words font-medium">
@@ -343,19 +330,12 @@ export function FailedEmailsSection() {
       <Card>
         <CardHeader>
           <CardTitle>{t("godEmail.failedEmails.title")}</CardTitle>
-          <CardDescription>
-            {t("godEmail.failedEmails.cardDescription")}
-          </CardDescription>
         </CardHeader>
         <CardContent>
           {emails.isError ? (
             <ErrorRetry error={emails.error} onRetry={() => void emails.refetch()} />
           ) : (
-            <div className="flex flex-col gap-3">
-              <Skeleton className="h-16 w-full" />
-              <Skeleton className="h-16 w-full" />
-              <Skeleton className="h-16 w-full" />
-            </div>
+            <Skeleton className="h-48 w-full" />
           )}
         </CardContent>
       </Card>
@@ -366,9 +346,6 @@ export function FailedEmailsSection() {
     <Card>
       <CardHeader>
         <CardTitle>{t("godEmail.failedEmails.title")}</CardTitle>
-        <CardDescription>
-          {t("godEmail.failedEmails.cardDescription")}
-        </CardDescription>
       </CardHeader>
       <CardContent>
         {items.length === 0 ? (

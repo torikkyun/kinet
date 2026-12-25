@@ -126,7 +126,7 @@ describe("GodSettingsPage", () => {
     const { container } = renderPage()
 
     expect(container.querySelector('[data-slot="skeleton"]')).not.toBeNull()
-    expect(screen.queryByLabelText("IANA timezone")).toBeNull()
+    expect(screen.queryByLabelText("Timezone")).toBeNull()
   })
 
   it("shows the saved timezone and saves a selected IANA timezone", async () => {
@@ -134,7 +134,7 @@ describe("GodSettingsPage", () => {
     vi.stubGlobal("fetch", fetchMock)
 
     renderPage()
-    const input = (await screen.findByLabelText("IANA timezone")) as HTMLInputElement
+    const input = (await screen.findByLabelText("Timezone")) as HTMLInputElement
     const save = screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement
 
     expect(input.value).toBe("Asia/Ho_Chi_Minh")
@@ -164,7 +164,7 @@ describe("GodSettingsPage", () => {
     vi.stubGlobal("fetch", defaultFetch())
 
     const first = renderPage()
-    const input = (await screen.findByLabelText("IANA timezone")) as HTMLInputElement
+    const input = (await screen.findByLabelText("Timezone")) as HTMLInputElement
     const save = screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement
     expect(input.value).toBe("Asia/Ho_Chi_Minh")
 
@@ -186,7 +186,7 @@ describe("GodSettingsPage", () => {
 
     first.unmount()
     renderPage()
-    const reloadedInput = (await screen.findByLabelText("IANA timezone")) as HTMLInputElement
+    const reloadedInput = (await screen.findByLabelText("Timezone")) as HTMLInputElement
     expect(reloadedInput.value).toBe("Asia/Bangkok")
     fireEvent.keyDown(reloadedInput, { key: "ArrowDown" })
     fireEvent.change(reloadedInput, { target: { value: "Asia/Ho_C" } })
@@ -198,7 +198,7 @@ describe("GodSettingsPage", () => {
     vi.stubGlobal("fetch", defaultFetch())
 
     renderPage()
-    const input = (await screen.findByLabelText("IANA timezone")) as HTMLInputElement
+    const input = (await screen.findByLabelText("Timezone")) as HTMLInputElement
     fireEvent.change(input, { target: { value: "" } })
     fireEvent.keyDown(input, { key: "ArrowDown" })
     const names = screen.getAllByRole("option").map((option) => option.textContent)
@@ -231,7 +231,7 @@ describe("GodSettingsPage", () => {
     )
 
     renderPage()
-    const input = (await screen.findByLabelText("IANA timezone")) as HTMLInputElement
+    const input = (await screen.findByLabelText("Timezone")) as HTMLInputElement
     await chooseTimezone(input, "Bangkok", "Asia/Bangkok")
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
 
@@ -267,7 +267,7 @@ describe("GodSettingsPage", () => {
     )
 
     renderPage()
-    const input = (await screen.findByLabelText("IANA timezone")) as HTMLInputElement
+    const input = (await screen.findByLabelText("Timezone")) as HTMLInputElement
     await chooseTimezone(input, "Bangkok", "Asia/Bangkok")
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
 
@@ -294,7 +294,7 @@ describe("GodSettingsPage", () => {
     )
 
     renderPage()
-    const input = (await screen.findByLabelText("IANA timezone")) as HTMLInputElement
+    const input = (await screen.findByLabelText("Timezone")) as HTMLInputElement
     await chooseTimezone(input, "Bangkok", "Asia/Bangkok")
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
 
@@ -323,6 +323,6 @@ describe("GodSettingsPage", () => {
     renderPage()
 
     expect(await screen.findByText(i18n.t("notFound.title"))).not.toBeNull()
-    expect(screen.queryByLabelText("IANA timezone")).toBeNull()
+    expect(screen.queryByLabelText("Timezone")).toBeNull()
   })
 })

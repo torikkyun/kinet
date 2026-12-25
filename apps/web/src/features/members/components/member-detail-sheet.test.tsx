@@ -4,10 +4,20 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const removeMutate = vi.hoisted(() => vi.fn())
+const rolesHook = vi.hoisted(() => vi.fn())
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
   useNavigate: () => vi.fn(),
+}))
+
+vi.mock("@/hooks/use-projects", () => ({
+  useAssignableRoles: (...args: unknown[]) => {
+    rolesHook(...args)
+    return { data: { items: [] }, error: null, isError: false, isFetching: false, isLoading: false, refetch: vi.fn() }
+  },
+  useUpdateProjectMember: () => ({ error: null, isError: false, isPending: false, mutateAsync: vi.fn(), reset: vi.fn() }),
+  useRemoveProjectOverride: () => ({ error: null, isError: false, isPending: false, mutateAsync: vi.fn(), reset: vi.fn() }),
 }))
 
 vi.mock("@/hooks/use-me", () => ({
@@ -240,5 +250,47 @@ describe("MemberDetailSheet in an archived workspace (F5-A)", () => {
     )
 
     expect(container.querySelector("#member-workspace-role")).toBeNull()
+  })
+})
+
+describe("MemberDetailSheet project role rows (C1)", () => {
+  it("loads a row's role list only after the row is opened", async () => {
+    i18n.changeLanguage("en")
+    rolesHook.mockClear()
+    render(
+      <MemberDetailSheet
+        workspaceSlug="acme"
+        workspace={workspace}
+        projects={[{ ...project, can: { ...project.can, update_members: true } }]}
+        roles={[]}
+        rolesLoading={false}
+        rolesError={null}
+        onRetryRoles={() => {}}
+        member={{
+          ...member,
+          projects: [
+            {
+              can: { delete: true, update: true },
+              has_access: true,
+              is_override: false,
+              project_key: "WEB",
+              project_name: "Web",
+              role_id: null,
+              role_name: "Viewer",
+            },
+          ],
+        }}
+        resendPending={false}
+        resendError={null}
+        resendErrorUserId={undefined}
+        onResend={() => {}}
+        onClose={() => {}}
+      />,
+      { wrapper: createWrapper },
+    )
+
+    expect(rolesHook).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: /Set override/ }))
+    expect(rolesHook).toHaveBeenCalledWith("acme", "WEB")
   })
 })

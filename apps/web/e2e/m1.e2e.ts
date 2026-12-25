@@ -30,7 +30,10 @@ const CLIENT = {
   newPassword: "client-new-password",
 }
 const WORKSPACE = { name: "E2E Workspace", slug: "e2e-ws" }
-const PROJECT_A = { name: "Project Alpha", key: "ALPHA" }
+const PROJECT_A = {
+  name: "Project Alpha: long client portal, order management and partner onboarding for all regions and teams",
+  key: "ALPHA",
+}
 const PROJECT_B = { name: "Project Bravo", key: "BRAVO" }
 const ROLE_NAME = "Project reader"
 const NOT_FOUND_TITLE = "Page not found"
@@ -148,11 +151,12 @@ test("M1 flow on the prod stack", async ({ page, browser }) => {
     await page.getByLabel("Workspace name", { exact: true }).fill(WORKSPACE.name)
     await page.getByLabel("Slug", { exact: true }).fill(WORKSPACE.slug)
     await page.getByRole("button", { name: "Create workspace", exact: true }).click()
+    // Creating a workspace opens it, with a toast.
+    await page.waitForURL(`**/w/${WORKSPACE.slug}`)
     await expect(page.getByText(`Workspace ${WORKSPACE.name} created`)).toBeVisible()
 
-    await page.goto(`/w/${WORKSPACE.slug}`)
     for (const project of [PROJECT_A, PROJECT_B]) {
-      // Empty list shows two openers; once the form opens, its submit is the only match.
+      // The header opener is the only one on an empty list; once the form opens, its submit is the only match.
       await page.getByRole("button", { name: "Create project", exact: true }).first().click()
       await page.getByLabel("Project name", { exact: true }).fill(project.name)
       await page.getByLabel("Project key", { exact: true }).fill(project.key)
@@ -177,6 +181,7 @@ test("M1 flow on the prod stack", async ({ page, browser }) => {
     await dialog.getByLabel("Name", { exact: true }).fill(CLIENT.name)
     await dialog.getByLabel("Email language", { exact: true }).click()
     await page.getByRole("option", { name: "English", exact: true }).click()
+    await expect(dialog.getByLabel(new RegExp(PROJECT_A.key))).toBeInViewport()
     await dialog.getByLabel(new RegExp(PROJECT_A.key)).click()
     await page.getByRole("option", { name: ROLE_NAME, exact: true }).click()
     await dialog.getByRole("button", { name: "Invite member", exact: true }).click()

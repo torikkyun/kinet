@@ -8,7 +8,7 @@ vi.mock("@tanstack/react-router", () => ({
 
 import { ApiError } from "@/api/client"
 import type { WorkspaceMember } from "@/api/endpoints/members"
-import { MemberEmailStatus } from "@/features/members/components/member-status"
+import { MemberEmailStatus, MemberStatus } from "@/features/members/components/member-status"
 import "@/lib/i18n"
 import { i18n } from "@/lib/i18n"
 
@@ -62,5 +62,26 @@ describe("MemberEmailStatus godmode email link (S4)", () => {
     render(<MemberEmailStatus member={member} />)
 
     expect(screen.queryByRole("link")).toBeNull()
+  })
+})
+
+describe("MemberStatus badges (U2, C6)", () => {
+  it("shows an active member as plain text, not a badge", () => {
+    render(<MemberStatus member={{ ...member, status: "active", invite: undefined }} />)
+
+    expect(screen.getByText(i18n.t("members.status.active")).closest("[data-slot=badge]")).toBeNull()
+  })
+
+  it("keeps the invited badge but drops the sent badge", () => {
+    render(<MemberStatus member={{ ...member, invite: { status: "sent" } }} />)
+
+    expect(screen.getByText(i18n.t("members.status.invited")).closest("[data-slot=badge]")).not.toBeNull()
+    expect(screen.queryByText("Đã gửi")).toBeNull()
+  })
+
+  it("keeps the failed badge", () => {
+    render(<MemberStatus member={member} />)
+
+    expect(screen.getByText(i18n.t("members.inviteStatus.failed"))).not.toBeNull()
   })
 })

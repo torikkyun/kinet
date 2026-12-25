@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "@/api/client"
@@ -11,7 +11,7 @@ const profileState = vi.hoisted(() => ({ error: null as unknown }))
 vi.mock("@/hooks/use-update-profile", () => ({
   useUpdateProfile: () => ({
     error: profileState.error,
-    isError: true,
+    isError: profileState.error !== null,
     isPending: false,
     isSuccess: false,
     mutateAsync: vi.fn(),
@@ -28,6 +28,30 @@ const user: Me = {
   locale: "vi",
   status: "active"
 }
+
+describe("ProfileForm save button", () => {
+  afterEach(cleanup)
+
+  it("stays disabled until the name or language changes", () => {
+    profileState.error = null
+    render(<ProfileForm me={user} />)
+
+    const save = screen.getByRole("button", { name: i18n.t("account.save") })
+    expect(save.hasAttribute("disabled")).toBe(true)
+
+    fireEvent.change(screen.getByLabelText(i18n.t("account.name")), { target: { value: "Renamed" } })
+    expect(save.hasAttribute("disabled")).toBe(false)
+  })
+
+  it("ignores spaces the server would trim from the name", () => {
+    profileState.error = null
+    render(<ProfileForm me={user} />)
+
+    fireEvent.change(screen.getByLabelText(i18n.t("account.name")), { target: { value: user.name + "   " } })
+
+    expect(screen.getByRole("button", { name: i18n.t("account.save") }).hasAttribute("disabled")).toBe(true)
+  })
+})
 
 describe("ProfileForm field validation", () => {
   afterEach(cleanup)

@@ -1,15 +1,13 @@
 import { useState, type FormEvent } from "react"
-import { CircleCheckIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
 
 import { getApiFieldErrors } from "@/api/field-errors"
 import type { Me } from "@/api/endpoints/auth"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
@@ -27,6 +25,7 @@ export function ProfileForm({ me }: { me: Me }) {
   const [locale, setLocale] = useState<Language | null>(null)
   const fieldErrors = getApiFieldErrors(updateProfile.error)
   const hasVisibleFieldErrors = fieldErrors.has("name") || fieldErrors.has("locale")
+  const dirty = name.trim() !== me.name || (locale !== null && locale !== me.locale)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -34,6 +33,7 @@ export function ProfileForm({ me }: { me: Me }) {
     try {
       await updateProfile.mutateAsync({ name, locale: locale ?? me.locale })
       setLocale(null)
+      toast.success(t("account.saved"))
     } catch {
       // Lỗi hiển thị qua updateProfile.error.
     }
@@ -43,7 +43,6 @@ export function ProfileForm({ me }: { me: Me }) {
     <Card>
       <CardHeader>
         <CardTitle>{t("account.profileTitle")}</CardTitle>
-        <CardDescription>{t("account.profileDescription")}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit}>
@@ -88,17 +87,10 @@ export function ProfileForm({ me }: { me: Me }) {
                 <FieldError id="account-locale-error">{t("errors.VALIDATION_FAILED")}</FieldError>
               )}
             </Field>
-            {updateProfile.isSuccess && (
-              <Alert>
-                <CircleCheckIcon />
-                <AlertTitle>{t("account.saved")}</AlertTitle>
-                <AlertDescription>{t("account.savedDescription")}</AlertDescription>
-              </Alert>
-            )}
             {updateProfile.isError && !hasVisibleFieldErrors && (
               <ErrorAlert error={updateProfile.error} />
             )}
-            <Button type="submit" disabled={updateProfile.isPending}>
+            <Button type="submit" disabled={!dirty || updateProfile.isPending}>
               {updateProfile.isPending ? t("account.saving") : t("account.save")}
             </Button>
           </FieldGroup>

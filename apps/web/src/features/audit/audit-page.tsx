@@ -11,13 +11,13 @@ import {
 } from "@/api/endpoints/audit"
 import { ErrorRetry } from "@/components/error-alert"
 import { NotFound } from "@/components/not-found"
-import { Skeleton } from "@/components/ui/skeleton"
 import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
 import { useProjects } from "@/hooks/use-projects"
 
 import { AuditLogView } from "./components/audit-log-view"
 import type { AuditDataSource } from "./hooks/use-audit"
 import type { AuditSearch } from "./audit-utils"
+import { PageLoading } from "@/components/page-loading"
 
 export function AuditPage() {
   const { t } = useTranslation()
@@ -49,13 +49,13 @@ export function AuditPage() {
   if (projectsQuery.isError && projectsQuery.error instanceof ApiError && projectsQuery.error.status === 404) {
     return <NotFound />
   }
-  if (projectsQuery.isLoading) return <Skeleton className="h-72 w-full" />
+  if (projectsQuery.isLoading) return <PageLoading title={t("workspaceNav.audit")} description={t("audit.workspaceDescription")} />
   if (projectsQuery.isError) {
     return (
       <ErrorRetry error={projectsQuery.error} onRetry={() => void projectsQuery.refetch()} />
     )
   }
-  if (!projectsQuery.data) return <Skeleton className="h-72 w-full" />
+  if (!projectsQuery.data) return <PageLoading title={t("workspaceNav.audit")} description={t("audit.workspaceDescription")} />
   const projects = projectsQuery.data.items
     .filter(({ can }) => can.read_audit)
     .map(({ id, key, name, archived_at }) => ({
@@ -68,7 +68,7 @@ export function AuditPage() {
     <AuditLogView
       key={workspace.slug}
       scopeKey={`workspace:${workspace.slug}`}
-      description={t("audit.workspaceDescription", { workspace: workspace.name })}
+      description={t("audit.workspaceDescription")}
       projects={projects}
       source={source}
       search={search}

@@ -67,7 +67,7 @@ export function ActivatePage() {
   }
 
   return (
-    <AuthCard title={t("activate.title")} description={t("activate.description")}>
+    <AuthCard title={t("activate.title")}>
       <form onSubmit={handleSubmit}>
         <FieldGroup>
           <Field>

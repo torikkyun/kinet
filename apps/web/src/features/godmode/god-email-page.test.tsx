@@ -11,6 +11,7 @@ import type {
   SmtpTestRequest,
 } from "@/api/endpoints/instance"
 import { GodEmailPage } from "@/features/godmode/god-email-page"
+import { formatDateTime } from "@/lib/format-date"
 import { i18n } from "@/lib/i18n"
 
 vi.mock("sonner", () => ({
@@ -143,10 +144,7 @@ function applyRetry(id: string): Response {
 }
 
 function formatExpectedDateTime(value: string) {
-  return new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: "medium",
-    timeStyle: "medium",
-  }).format(new Date(value))
+  return formatDateTime(value, i18n.language) ?? ""
 }
 
 function applyPut(body: SmtpSettingsUpdate): Response {
@@ -257,6 +255,15 @@ afterEach(() => {
   vi.mocked(toast.error).mockReset()
 })
 
+describe("GodEmailPage loading (review 3)", () => {
+  it("shows one loading block per card while settings and failed emails load", () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})))
+    const { container } = renderPage()
+
+    expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(3)
+  })
+})
+
 describe("GodEmailPage SMTP section", () => {
   it("shows a skeleton while settings load", async () => {
     vi.stubGlobal(
@@ -304,7 +311,8 @@ describe("GodEmailPage SMTP section", () => {
     expect(password.value).toBe("")
     expect(password.type).toBe("password")
     expect(password.getAttribute("autocomplete")).toBe("new-password")
-    expect(screen.getByText(i18n.t("godEmail.smtp.passwordSaved"))).not.toBeNull()
+    expect(password.placeholder).toBe(i18n.t("godEmail.smtp.passwordKeepPlaceholder"))
+    expect(screen.queryByText(i18n.t("godEmail.smtp.passwordEmpty"))).toBeNull()
     expect(screen.getByRole("button", { name: "Remove password" })).not.toBeNull()
     expect((screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement).disabled).toBe(
       true,
