@@ -30,6 +30,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
 import { useCreateProject, useProjects } from "@/hooks/use-projects"
+import { formatDate } from "@/lib/format-date"
 
 import { suggestProjectKey } from "./project-form"
 
@@ -144,7 +145,7 @@ function CreateProjectForm({
 }
 
 export function ProjectsPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { workspace } = useCurrentWorkspace()
   const [creating, setCreating] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
@@ -223,12 +224,12 @@ export function ProjectsPage() {
                     {project.archived_at && (
                       <Badge variant="secondary">{t("archive.archivedBadge")}</Badge>
                     )}
-                    <Badge variant="outline">{project.key}</Badge>
+                    <span className="text-sm text-muted-foreground">{project.key}</span>
                   </div>
                 </div>
-                <CardDescription className="break-words">
-                  {project.description || t("projects.noDescription")}
-                </CardDescription>
+                {project.description && (
+                  <CardDescription className="break-words">{project.description}</CardDescription>
+                )}
               </CardHeader>
               {(project.start_date || project.target_date) && (
                 <CardContent>
@@ -236,13 +237,13 @@ export function ProjectsPage() {
                     {project.start_date && (
                       <>
                         <dt className="text-muted-foreground">{t("projects.startDate")}</dt>
-                        <dd>{project.start_date}</dd>
+                        <dd>{formatDate(project.start_date, i18n.language)}</dd>
                       </>
                     )}
                     {project.target_date && (
                       <>
                         <dt className="text-muted-foreground">{t("projects.targetDate")}</dt>
-                        <dd>{project.target_date}</dd>
+                        <dd>{formatDate(project.target_date, i18n.language)}</dd>
                       </>
                     )}
                   </dl>

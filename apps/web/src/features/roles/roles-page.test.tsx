@@ -367,8 +367,8 @@ describe("RolesPage", () => {
       screen.getByText("Owner", { selector: '[data-slot="card-title"]' }),
     ).toBeTruthy()
     expect(screen.getByText("1 person")).toBeTruthy()
-    expect(screen.getByText("Assigned to 1 person")).toBeTruthy()
-    expect(screen.getByText("0 overrides")).toBeTruthy()
+    expect(screen.queryByText(/Assigned to/)).toBeNull()
+    expect(screen.queryByText(/Project-specific assignments/)).toBeNull()
     expect(screen.getByText("Member-admin role")).toBeTruthy()
     expect(screen.getByText("Assigned")).toBeTruthy()
     expect(
@@ -716,7 +716,7 @@ describe("RolesPage", () => {
     expect(mocks.toast.success).toHaveBeenCalledTimes(5)
   }, 15_000)
 
-  it("does not describe a role with overrides as unassigned", () => {
+  it("shows the project-specific assignment count only for a role that has overrides", () => {
     mocks.roles = [
       {
         ...role(0, "Guest"),
@@ -727,9 +727,8 @@ describe("RolesPage", () => {
 
     render(<RolesPage workspaceSlug="acme" />)
 
-    expect(screen.getByText("Not assigned in this workspace")).toBeTruthy()
+    expect(screen.getByText("Project-specific assignments: 3")).toBeTruthy()
     expect(screen.queryByText("Not assigned to anyone")).toBeNull()
-    expect(screen.getByText("3 overrides")).toBeTruthy()
   })
 
   it("describes a partial field-group grant", () => {

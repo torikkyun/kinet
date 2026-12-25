@@ -262,14 +262,6 @@ function RolesContent({
     selectedRole !== undefined &&
     workspace.can.manage_roles &&
     selectedRole.can.update
-  let assignmentLabel = t("roles.notAssigned")
-  if (selectedRole?.workspace_member_count) {
-    assignmentLabel = t("roles.assignedCount", {
-      count: selectedRole.workspace_member_count,
-    })
-  } else if (selectedRole?.override_count) {
-    assignmentLabel = t("roles.notAssignedInWorkspace")
-  }
   const draftGrants =
     selectedRole && draftState?.roleId === selectedRole.id
       ? draftState.grants
@@ -551,11 +543,12 @@ function RolesContent({
                               {t("roles.memberAdmin")}
                             </Badge>
                           )}
-                          <Badge variant="outline">{assignmentLabel}</Badge>
                         </div>
-                        <CardDescription className="break-words">
-                          {selectedRole.description || t("roles.noDescription")}
-                        </CardDescription>
+                        {selectedRole.description && (
+                          <CardDescription className="break-words">
+                            {selectedRole.description}
+                          </CardDescription>
+                        )}
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {selectedRole.can.update && (
@@ -587,13 +580,13 @@ function RolesContent({
                         )}
                       </div>
                     </div>
-                    <div className="flex flex-wrap gap-2 text-sm text-muted-foreground">
-                      <span>
+                    {selectedRole.override_count > 0 && (
+                      <p className="text-sm text-muted-foreground">
                         {t("roles.overrideCount", {
                           count: selectedRole.override_count,
                         })}
-                      </span>
-                    </div>
+                      </p>
+                    )}
                   </div>
                   <div className="min-w-0">
                     {willBecomeMemberAdmin && (

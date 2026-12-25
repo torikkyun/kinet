@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next"
 
 import type { WorkspaceRole } from "@/api/endpoints/roles"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Field, FieldLabel } from "@/components/ui/field"
 import {
@@ -64,11 +63,13 @@ export function RoleList({
                 <span className="min-w-0 flex-1 truncate text-left">
                   {role.name}
                 </span>
-                <Badge variant="outline" className="shrink-0">
-                  {t("roles.memberCount", {
-                    count: role.workspace_member_count,
-                  })}
-                </Badge>
+                {role.workspace_member_count > 0 && (
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {t("roles.memberCount", {
+                      count: role.workspace_member_count,
+                    })}
+                  </span>
+                )}
               </Button>
             </li>
           ))}
