@@ -167,6 +167,56 @@ def lock_workspace_access(
     return workspace, grants
 
 
+def caller_project_grants(
+    session: Session, actor: Actor, project: Project
+) -> tuple[RoleGrant, ...]:
+    """The caller's effective grants in the project; none means it is not visible."""
+    grants = (
+        ()
+        if actor.is_godmode
+        else project_grants(session, actor.id, [project.id]).get(project.id)
+    )
+    if grants is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+    return grants
+
+
+def visible_project(
+    session: Session, actor: Actor, workspace: Workspace, key: str
+) -> Project:
+    project = session.scalars(
+        select(Project)
+        .where(
+            Project.workspace_id == workspace.id,
+            Project.key == key,
+            visible_projects(actor, workspace.id),
+        )
+        .execution_options(populate_existing=True)
+    ).one_or_none()
+    if project is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+    return project
+
+
+def require_permission(
+    grants: Iterable[RoleGrant],
+    actor: Actor,
+    *,
+    resource: str,
+    action: str,
+    read_resource: str,
+    read_action: str = "read",
+    read_required: bool = True,
+) -> None:
+    if actor.is_godmode:
+        return
+    can_read = policy.is_allowed(grants, read_resource, read_action)
+    if read_required and not can_read:
+        raise AppError(ErrorCode.NOT_FOUND)
+    if not policy.is_allowed(grants, resource, action):
+        raise AppError(ErrorCode.FORBIDDEN if can_read else ErrorCode.NOT_FOUND)
+
+
 def seed_workspace_roles(session: Session, workspace_id: UUID) -> list[Role]:
     """Create the four catalog-based roles and their individual audit records."""
     roles: list[Role] = []
@@ -478,7 +528,7 @@ def assignable_roles(
     ]
 
 
-def _workspace_by_slug(session: Session, workspace_slug: str) -> Workspace:
+def workspace_by_slug(session: Session, workspace_slug: str) -> Workspace:
     workspace = session.scalars(
         select(Workspace)
         .where(Workspace.slug == workspace_slug)
@@ -492,7 +542,7 @@ def _workspace_by_slug(session: Session, workspace_slug: str) -> Workspace:
 def _lock_role_workspace(
     session: Session, actor: Actor, workspace_slug: str
 ) -> Workspace:
-    candidate = _workspace_by_slug(session, workspace_slug)
+    candidate = workspace_by_slug(session, workspace_slug)
     workspace, _ = lock_workspace_access(session, candidate.id, actor)
     if not actor.is_godmode:
         raise AppError(ErrorCode.NOT_FOUND)
@@ -590,7 +640,7 @@ def list_roles(
     workspace_slug: str,
     pagination: CursorParams,
 ) -> RoleList:
-    workspace = _workspace_by_slug(session, workspace_slug)
+    workspace = workspace_by_slug(session, workspace_slug)
     statement = select(Role).where(Role.workspace_id == workspace.id)
     if pagination.cursor:
         statement = statement.where(Role.id < parse_cursor_id(pagination.cursor))
@@ -908,7 +958,7 @@ def list_assignable_roles(
     *,
     project_key: str | None,
 ) -> AssignableRoleList:
-    workspace = _workspace_by_slug(session, workspace_slug)
+    workspace = workspace_by_slug(session, workspace_slug)
     project = None
     if project_key is not None:
         if "\x00" in project_key:
