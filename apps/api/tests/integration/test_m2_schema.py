@@ -189,6 +189,15 @@ def test_items_cannot_reference_another_projects_state_label_parent_or_link():
         )
         _rejected(
             session,
+            WorkItemLabel(
+                work_item_id=other_item.id,
+                label_id=graph.label.id,
+                project_id=graph.project.id,
+            ),
+            "fk_work_item_label_work_item",
+        )
+        _rejected(
+            session,
             _item(graph, 2, parent_id=other_item.id),
             "fk_work_item_parent",
         )
@@ -233,6 +242,26 @@ def test_state_and_label_names_are_unique_per_project_ignoring_case(app_engine):
             "ux_label_project_lower_name",
         )
         # _graph already commits the same names in the other project.
+
+
+def test_state_category_and_label_color_checks_reject_unknown_values():
+    with SessionLocal() as session:
+        graph = _graph(session)
+        _rejected(
+            session,
+            State(
+                project_id=graph.project.id,
+                name="Done",
+                category="done",
+                position=2,
+            ),
+            "ck_state_category",
+        )
+        _rejected(
+            session,
+            Label(project_id=graph.project.id, name="Teal", color="teal"),
+            "ck_label_color",
+        )
 
 
 @pytest.mark.parametrize(
