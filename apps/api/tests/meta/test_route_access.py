@@ -78,6 +78,17 @@ def scope_issues(routes) -> list[str]:
     return issues
 
 
+def archived_allowed_routes(routes) -> list[str]:
+    """Routes whose gate lets a write through an archived workspace or project."""
+    return [
+        _route_label(route)
+        for route in iter_api_routes(routes)
+        if any(
+            rule.kind == "can" and rule.allow_archived for rule in _route_rules(route)
+        )
+    ]
+
+
 def route_issues(routes) -> tuple[list[str], list[str]]:
     missing: list[str] = []
     conflicting: list[str] = []
@@ -155,6 +166,38 @@ def test_meta_self_test_flags_work_item_gate_without_any_scope():
         return {"ok": True}
 
     assert scope_issues(mini.routes) == ["GET /items"]
+
+
+def test_only_the_deleted_work_item_list_is_readable_on_archived_projects():
+    work_item_routes = [
+        label for label in archived_allowed_routes(app.routes) if "/work-items" in label
+    ]
+    assert work_item_routes == [
+        "GET /api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/deleted"
+    ]
+
+
+def test_meta_self_test_flags_allow_archived_on_a_write():
+    mini = FastAPI()
+
+    @mini.patch(
+        "/items/{item_key}",
+        dependencies=[Depends(Can("work_item", "update", allow_archived=True))],
+    )
+    def update_item(item_key: str):
+        return {"ok": True}
+
+    @mini.get(
+        "/items/deleted",
+        dependencies=[Depends(Can("work_item", "delete", allow_archived=True))],
+    )
+    def deleted():
+        return {"ok": True}
+
+    assert archived_allowed_routes(mini.routes) == [
+        "PATCH /items/{item_key}",
+        "GET /items/deleted",
+    ]
 
 
 def test_every_json_route_declares_a_response_model():

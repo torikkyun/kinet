@@ -41,6 +41,7 @@ class AccessRule:
     resource: str | None = None
     action: str | None = None
     any_scope: bool = False
+    allow_archived: bool = False
 
 
 def _mark(function, rule: AccessRule):
@@ -312,4 +313,5 @@ def Can(
             raise AppError(ErrorCode.ARCHIVED)
 
     dependency.__name__ = f"can_{resource}_{action}"
-    return _mark(dependency, AccessRule("can", resource, action, any_scope))
+    rule = AccessRule("can", resource, action, any_scope, allow_archived)
+    return _mark(dependency, rule)
