@@ -9,12 +9,37 @@ import { useWorkspaces } from "@/hooks/use-workspaces"
 import { i18n } from "@/lib/i18n"
 
 const navigateMock = vi.hoisted(() => vi.fn())
+// Minimal URL store: navigate writes the search that the page reads back.
+const routerStore = vi.hoisted(() => {
+  const listeners = new Set<() => void>()
+  return {
+    search: {} as Record<string, unknown>,
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+    apply(options: { search?: (previous: Record<string, unknown>) => Record<string, unknown> }) {
+      if (!options.search) return
+      routerStore.search = options.search(routerStore.search)
+      for (const listener of listeners) listener()
+    },
+  }
+})
+
 const toastMock = vi.hoisted(() => ({ success: vi.fn() }))
 
 vi.mock("sonner", () => ({ toast: toastMock }))
 
-vi.mock("@tanstack/react-router", () => ({
-  useNavigate: () => navigateMock,
+vi.mock("@tanstack/react-router", async () => {
+  const { useSyncExternalStore } = await import("react")
+  return {
+  useNavigate: () => (options: Parameters<typeof routerStore.apply>[0] & object) => {
+    navigateMock(options)
+    routerStore.apply(options)
+  },
+  useSearch: () => useSyncExternalStore(routerStore.subscribe, () => routerStore.search),
   Link: ({
     children,
     to,
@@ -33,7 +58,8 @@ vi.mock("@tanstack/react-router", () => ({
       {children}
     </a>
   ),
-}))
+  }
+})
 
 afterEach(() => {
   cleanup()
@@ -77,6 +103,7 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 function renderPage() {
+  routerStore.search = {}
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })

@@ -15,7 +15,30 @@ vi.mock("@/hooks/use-current-workspace", () => ({
   useCurrentWorkspace: () => ({ workspace: workspaceState.workspace }),
 }))
 
-vi.mock("@tanstack/react-router", () => ({
+// Minimal URL store: navigate writes the search that the page reads back.
+const routerStore = vi.hoisted(() => {
+  const listeners = new Set<() => void>()
+  return {
+    search: {} as Record<string, unknown>,
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+    apply(options: { search?: (previous: Record<string, unknown>) => Record<string, unknown> }) {
+      if (!options.search) return
+      routerStore.search = options.search(routerStore.search)
+      for (const listener of listeners) listener()
+    },
+  }
+})
+
+vi.mock("@tanstack/react-router", async () => {
+  const { useSyncExternalStore } = await import("react")
+  return {
+  useNavigate: () => routerStore.apply,
+  useSearch: () => useSyncExternalStore(routerStore.subscribe, () => routerStore.search),
   Link: ({
     children,
     to,
@@ -37,7 +60,8 @@ vi.mock("@tanstack/react-router", () => ({
       {children}
     </a>
   ),
-}))
+  }
+})
 
 const NOW = "2026-12-20T03:00:00Z"
 
@@ -95,6 +119,7 @@ function renderPage() {
 
 describe("ProjectsPage archived filter", () => {
   beforeEach(() => {
+    routerStore.search = {}
     i18n.changeLanguage("en")
     vi.stubEnv("VITE_API_URL", "")
     workspaceState.workspace = {

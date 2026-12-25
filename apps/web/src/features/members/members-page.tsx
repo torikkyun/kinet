@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { ChevronRightIcon, EyeOffIcon, SearchIcon, SearchXIcon, UserPlusIcon } from "lucide-react"
+import { useNavigate, useSearch } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -264,7 +265,17 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
   const canLoadRoles = Boolean(workspace?.can.create_member || workspace?.can.update_member)
   const roles = useAssignableRoles(workspaceSlug, undefined, hasWorkspace && canLoadRoles)
   const resend = useResendMemberInvite(workspaceSlug)
-  const [search, setSearch] = useState("")
+  // Typing stays local so the input keeps focus; the URL copy uses replace, so keys add no history entries.
+  const { q } = useSearch({ from: "/_app/w/$workspaceSlug/members" })
+  const navigate = useNavigate({ from: "/w/$workspaceSlug/members" })
+  const [search, setSearch] = useState(q ?? "")
+  const updateSearch = (value: string) => {
+    setSearch(value)
+    void navigate({
+      search: (previous) => ({ ...previous, q: value || undefined }),
+      replace: true,
+    })
+  }
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [inviting, setInviting] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -341,7 +352,7 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
             aria-label={t("members.search")}
             placeholder={t("members.search")}
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => updateSearch(event.target.value)}
           />
         </div>
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">

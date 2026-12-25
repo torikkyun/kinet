@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react"
-import { Link } from "@tanstack/react-router"
+import { Link, useNavigate, useSearch } from "@tanstack/react-router"
 import { ArchiveIcon, FolderPlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -149,7 +149,15 @@ export function ProjectsPage() {
   const { t, i18n } = useTranslation()
   const { workspace } = useCurrentWorkspace()
   const [creating, setCreating] = useState(false)
-  const [showArchived, setShowArchived] = useState(false)
+  const { archived } = useSearch({ from: "/_app/w/$workspaceSlug/" })
+  const navigate = useNavigate()
+  const showArchived = archived === true
+  const setShowArchived = (checked: boolean) =>
+    void navigate({
+      to: "/w/$workspaceSlug",
+      params: { workspaceSlug: workspace?.slug ?? "" },
+      search: (previous) => ({ ...previous, archived: checked || undefined }),
+    })
   const workspaceSlug = workspace?.slug ?? ""
   const projects = useProjects(workspaceSlug, !!workspace, showArchived)
   const activeEmpty = !!workspace && !showArchived && projects.data?.items.length === 0

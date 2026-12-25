@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { ReactNode } from "react"
 
 const mocks = vi.hoisted(() => ({
   members: [] as unknown[],
@@ -8,11 +9,19 @@ const mocks = vi.hoisted(() => ({
     archived_at: null as string | null,
     can: { create_member: false, delete_member: false, read_members: true, update_member: false },
   },
+  navigate: vi.fn(),
+  search: {} as { q?: string },
   resend: {
     error: null as unknown,
     isPending: true,
     variables: "member-a",
   },
+}))
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
+  useNavigate: () => mocks.navigate,
+  useSearch: () => mocks.search,
 }))
 
 vi.mock("@/hooks/use-current-workspace", () => ({
@@ -199,5 +208,38 @@ describe("MembersPage resend pending state (L5)", () => {
       "disabled",
       false,
     )
+  })
+})
+
+describe("MembersPage search in the URL (U7)", () => {
+  beforeEach(() => {
+    i18n.changeLanguage("en")
+    mocks.members = members
+    mocks.search = {}
+    mocks.navigate.mockClear()
+    mocks.workspace = {
+      archived_at: null,
+      can: { create_member: false, delete_member: false, read_members: true, update_member: false },
+    }
+  })
+
+  it("keeps typing local and replaces the URL instead of adding history entries", () => {
+    render(<MembersPage workspaceSlug="acme" />)
+    const input = screen.getByRole("textbox", { name: i18n.t("members.search") }) as HTMLInputElement
+
+    fireEvent.change(input, { target: { value: "M" } })
+    fireEvent.change(input, { target: { value: "Member B" } })
+
+    expect(input.value).toBe("Member B")
+    expect(mocks.navigate).toHaveBeenCalledTimes(2)
+    for (const [options] of mocks.navigate.mock.calls) expect(options.replace).toBe(true)
+  })
+
+  it("starts with the search value from the URL", () => {
+    mocks.search = { q: "Member B" }
+    render(<MembersPage workspaceSlug="acme" />)
+
+    expect((screen.getByRole("textbox", { name: i18n.t("members.search") }) as HTMLInputElement).value).toBe("Member B")
+    expect(screen.queryAllByText("Member A")).toHaveLength(0)
   })
 })

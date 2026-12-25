@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react"
-import { Link, useNavigate } from "@tanstack/react-router"
+import { Link, useNavigate, useSearch } from "@tanstack/react-router"
 import { ArchiveIcon, PlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -171,8 +171,14 @@ export function GodWorkspacesPage() {
   const { t } = useTranslation()
   const workspaces = useGodWorkspaces()
   const [creating, setCreating] = useState(false)
-  const [showArchived, setShowArchived] = useState(false)
   const navigate = useNavigate()
+  const { archived } = useSearch({ from: "/_app/god/workspaces" })
+  const showArchived = archived === true
+  const setShowArchived = (checked: boolean) =>
+    void navigate({
+      to: "/god/workspaces",
+      search: (previous) => ({ ...previous, archived: checked || undefined }),
+    })
 
   if (!workspaces.data) {
     if (workspaces.isError) {
