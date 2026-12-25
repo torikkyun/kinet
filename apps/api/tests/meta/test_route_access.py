@@ -23,6 +23,7 @@ IGNORED_PATHS = {"/docs", "/docs/oauth2-redirect", "/openapi.json", "/redoc"}
 SESSION_EXEMPT_PATHS = IGNORED_PATHS | {"/api/v1/health"}
 
 ACCESS_KINDS = {"public", "authenticated", "workspace_member", "godmode", "can"}
+SCOPE_CHECKED_RESOURCES = {"work_item", "comment"}
 
 
 def iter_api_routes(routes) -> list[APIRoute]:
@@ -57,6 +58,24 @@ def _route_rules(route: APIRoute) -> list:
 def _route_label(route: APIRoute) -> str:
     methods = ",".join(sorted(route.methods or []))
     return f"{methods} {route.path}"
+
+
+def scope_issues(routes) -> list[str]:
+    """Routes that gate work items or comments without `any_scope=True`.
+
+    Scope `all` would refuse an `own` or `assigned` grant before the service can
+    decide per item, so these gates must let any scope through.
+    """
+    issues: list[str] = []
+    for route in iter_api_routes(routes):
+        if any(
+            rule.kind == "can"
+            and rule.resource in SCOPE_CHECKED_RESOURCES
+            and not rule.any_scope
+            for rule in _route_rules(route)
+        ):
+            issues.append(_route_label(route))
+    return issues
 
 
 def route_issues(routes) -> tuple[list[str], list[str]]:
@@ -111,6 +130,31 @@ def test_every_route_declares_exactly_one_access_kind():
 
 def test_every_route_uses_session_dep_not_get_session_directly():
     assert direct_session_issues(app.routes) == []
+
+
+def test_work_item_and_comment_gates_let_every_scope_through():
+    assert scope_issues(app.routes) == []
+
+
+def test_meta_self_test_flags_work_item_gate_without_any_scope():
+    mini = FastAPI()
+
+    @mini.get("/items", dependencies=[Depends(Can("work_item", "read"))])
+    def items():
+        return {"ok": True}
+
+    @mini.get(
+        "/comments",
+        dependencies=[Depends(Can("comment", "read", any_scope=True))],
+    )
+    def comments():
+        return {"ok": True}
+
+    @mini.get("/project", dependencies=[Depends(Can("project", "read"))])
+    def project():
+        return {"ok": True}
+
+    assert scope_issues(mini.routes) == ["GET /items"]
 
 
 def test_every_json_route_declares_a_response_model():

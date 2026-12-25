@@ -40,6 +40,7 @@ class AccessRule:
     kind: str
     resource: str | None = None
     action: str | None = None
+    any_scope: bool = False
 
 
 def _mark(function, rule: AccessRule):
@@ -234,16 +235,24 @@ def GodmodeRoleAdmin(
 _mark(GodmodeRoleAdmin, AccessRule("godmode"))
 
 
-def Can(resource: str, action: str, *, allow_archived: bool = False):
+def Can(
+    resource: str,
+    action: str,
+    *,
+    allow_archived: bool = False,
+    any_scope: bool = False,
+):
     """Route dependency factory: `dependencies=[Depends(Can("project", "read"))]`.
 
     Order is 401 (no session) -> 404 (workspace/project/read not available) ->
     403 (readable but the grant is missing) -> 409 (archived on a write). Routes
     that stay useful on archived resources pass `allow_archived=True`.
 
-    This gate checks scope `all` only. Work item and comment routes must not use
-    it as the final decision: they also need the effective scope (`own`/`assigned`)
-    and, for comments or structure changes, the read on the related work items.
+    By default the grant must be at scope `all`. `any_scope=True` only asks that
+    a grant of the pair exists at some scope; work item and comment routes use it
+    and decide the effective scope in their service. Such a route must not rely
+    on this gate alone: it also needs the read on related items for comments or
+    structure changes.
     """
 
     def dependency(user: CurrentUserDep, request: Request, session: SessionDep) -> None:
@@ -285,7 +294,11 @@ def Can(resource: str, action: str, *, allow_archived: bool = False):
         ):
             raise AppError(ErrorCode.NOT_FOUND)
 
-        if not user.is_godmode and not policy.is_allowed(grants, resource, action):
+        if not user.is_godmode and not (
+            policy.has_grant(grants, resource, action)
+            if any_scope
+            else policy.is_allowed(grants, resource, action)
+        ):
             read_resource, read_action = _read_requirement(resource, action)
             if policy.is_allowed(grants, read_resource, read_action):
                 raise AppError(ErrorCode.FORBIDDEN)
@@ -299,4 +312,4 @@ def Can(resource: str, action: str, *, allow_archived: bool = False):
             raise AppError(ErrorCode.ARCHIVED)
 
     dependency.__name__ = f"can_{resource}_{action}"
-    return _mark(dependency, AccessRule("can", resource, action))
+    return _mark(dependency, AccessRule("can", resource, action, any_scope))
