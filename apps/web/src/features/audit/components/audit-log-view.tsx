@@ -28,6 +28,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useIsMobile } from "@/hooks/use-mobile"
 import { formatDateTime } from "@/lib/format-date"
 import { initials } from "@/lib/initials"
+import { handleRowAuxClick, handleRowClick } from "@/lib/row-link"
 
 import { useAuditActors, useAuditExport, useAuditLogs, type AuditDataSource } from "../hooks/use-audit"
 import {
@@ -260,6 +261,7 @@ export function AuditLogView({
       size="icon-sm"
       aria-label={t("audit.openRecord", { action: actionLabel(record), target: recordTitle(record) })}
       onClick={() => setOpened(record)}
+      data-row-open="true"
     >
       <ChevronRightIcon />
     </Button>
@@ -405,7 +407,12 @@ export function AuditLogView({
                   } = groupSummary(group)
                   return (
                     <Fragment key={group.key}>
-                      <TableRow data-audit-row>
+                      <TableRow
+                        data-audit-row
+                        onClick={isGroup ? undefined : handleRowClick}
+                        onAuxClick={isGroup ? undefined : handleRowAuxClick}
+                        className={isGroup ? undefined : "cursor-pointer"}
+                      >
                         <TableCell className="text-xs tabular-nums text-muted-foreground">
                           <time dateTime={lead.occurred_at} title={timeLabel(lead)}>
                             {shortTimeLabel(lead)}
@@ -450,7 +457,13 @@ export function AuditLogView({
                             </TableCell>
                           </TableRow>
                           {recordsInDisplayOrder.map((record) => (
-                            <TableRow key={record.id} data-audit-group-record>
+                            <TableRow
+                              key={record.id}
+                              data-audit-group-record
+                              onClick={handleRowClick}
+                              onAuxClick={handleRowAuxClick}
+                              className="cursor-pointer"
+                            >
                               <TableCell colSpan={2} />
                               <TableCell className="whitespace-normal break-words">
                                 {actionLabel(record)}
@@ -488,7 +501,13 @@ export function AuditLogView({
                 recordsInDisplayOrder,
               } = groupSummary(group)
               return (
-                <li key={group.key} data-audit-row className="flex min-w-0 flex-col gap-2 border-b py-3 last:border-0">
+                <li
+                  key={group.key}
+                  data-audit-row
+                  onClick={isGroup ? undefined : handleRowClick}
+                  onAuxClick={isGroup ? undefined : handleRowAuxClick}
+                  className={`flex min-w-0 flex-col gap-2 border-b py-3 last:border-0${isGroup ? "" : " cursor-pointer"}`}
+                >
                   <div className="flex min-w-0 items-start justify-between gap-2">
                     <div className="grid min-w-0 gap-1">
                       <span className="font-medium">{action}</span>
@@ -524,7 +543,13 @@ export function AuditLogView({
                       </p>
                       <ul className="flex min-w-0 flex-col gap-1">
                         {recordsInDisplayOrder.map((record) => (
-                          <li key={record.id} data-audit-group-record className="flex min-w-0 items-start justify-between gap-2 border-t py-2">
+                          <li
+                            key={record.id}
+                            data-audit-group-record
+                            onClick={handleRowClick}
+                            onAuxClick={handleRowAuxClick}
+                            className="flex min-w-0 cursor-pointer items-start justify-between gap-2 border-t py-2"
+                          >
                             <span className="min-w-0 break-words">
                               <span className="font-medium">{actionLabel(record)}</span>
                               <span className="flex flex-wrap gap-x-1.5 text-muted-foreground">

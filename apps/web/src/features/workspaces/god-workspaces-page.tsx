@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from "react"
 import { Link, useNavigate, useSearch } from "@tanstack/react-router"
-import { ArchiveIcon, PlusIcon } from "lucide-react"
+import { ArchiveIcon, ChevronRightIcon, PlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -44,6 +44,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { handleRowAuxClick, handleRowClick } from "@/lib/row-link"
 
 import { suggestWorkspaceSlug } from "./workspace-form"
 import { useCreateWorkspace, useGodWorkspaces } from "./hooks/use-workspace-admin"
@@ -259,14 +260,16 @@ export function GodWorkspacesPage() {
             </TableHeader>
             <TableBody>
               {items.map((workspace) => (
-                <TableRow key={workspace.id}>
+                <TableRow key={workspace.id} onClick={handleRowClick} onAuxClick={handleRowAuxClick} className="cursor-pointer">
                   <TableCell className="whitespace-normal break-words">
                     <Link
                       to="/w/$workspaceSlug"
                       params={{ workspaceSlug: workspace.slug }}
                       className="block break-words font-medium hover:underline focus-visible:rounded-sm focus-visible:outline-ring"
+                      data-row-open="true"
                     >
                       {workspace.name}
+                      <ChevronRightIcon aria-hidden="true" className="ml-1 inline size-4 align-middle text-muted-foreground" />
                     </Link>
                     <span className="mt-1 block break-all text-xs text-muted-foreground md:hidden">
                       {workspace.slug}

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react"
 import { Link, useNavigate, useSearch } from "@tanstack/react-router"
-import { ArchiveIcon, FolderPlusIcon } from "lucide-react"
+import { ArchiveIcon, ChevronRightIcon, FolderPlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { ApiError } from "@/api/client"
@@ -32,6 +32,7 @@ import { useCurrentWorkspace } from "@/hooks/use-current-workspace"
 import { useCreateProject, useProjects } from "@/hooks/use-projects"
 import { PageLoading } from "@/components/page-loading"
 import { formatDate } from "@/lib/format-date"
+import { handleRowAuxClick, handleRowClick } from "@/lib/row-link"
 
 import { suggestProjectKey } from "./project-form"
 
@@ -216,8 +217,8 @@ export function ProjectsPage() {
     content = (
       <ul className="grid gap-3 md:grid-cols-2">
         {items.map((project) => (
-          <li key={project.id}>
-            <Card className="h-full">
+          <li key={project.id} onClick={handleRowClick} onAuxClick={handleRowAuxClick}>
+            <Card className="h-full cursor-pointer">
               <CardHeader>
                 <div className="flex min-w-0 items-start justify-between gap-3">
                   <CardTitle className="min-w-0 break-words">
@@ -225,6 +226,7 @@ export function ProjectsPage() {
                       to="/w/$workspaceSlug/p/$projectKey/settings"
                       params={{ workspaceSlug: workspace.slug, projectKey: project.key }}
                       className="hover:underline focus-visible:rounded-sm focus-visible:outline-ring"
+                      data-row-open="true"
                     >
                       {project.name}
                     </Link>
@@ -234,6 +236,7 @@ export function ProjectsPage() {
                       <Badge variant="secondary">{t("archive.archivedBadge")}</Badge>
                     )}
                     <span className="text-sm text-muted-foreground">{project.key}</span>
+                    <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
                   </div>
                 </div>
                 {project.description && (
