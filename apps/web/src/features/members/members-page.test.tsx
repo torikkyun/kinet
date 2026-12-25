@@ -266,6 +266,21 @@ describe("MembersPage search in the URL (U7)", () => {
     for (const [options] of mocks.navigate.mock.calls) expect(options.replace).toBe(true)
   })
 
+  it("follows the URL when the search changes from outside, and keeps its own writes", () => {
+    mocks.search = {}
+    const { rerender } = render(<MembersPage workspaceSlug="acme" />)
+    const input = screen.getByRole("textbox", { name: i18n.t("members.search") }) as HTMLInputElement
+
+    fireEvent.change(input, { target: { value: "ab" } })
+    mocks.search = { q: "ab" }
+    rerender(<MembersPage workspaceSlug="acme" />)
+    expect(input.value).toBe("ab")
+
+    mocks.search = {}
+    rerender(<MembersPage workspaceSlug="acme" />)
+    expect(input.value).toBe("")
+  })
+
   it("starts with the search value from the URL", () => {
     mocks.search = { q: "Member B" }
     render(<MembersPage workspaceSlug="acme" />)

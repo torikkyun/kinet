@@ -275,8 +275,21 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
   const { q } = useSearch({ from: "/_app/w/$workspaceSlug/members" })
   const navigate = useNavigate({ from: "/w/$workspaceSlug/members" })
   const [search, setSearch] = useState(q ?? "")
+  // Values this page wrote and has not yet seen come back through the URL; any other change came from outside.
+  const pendingQueries = useRef<string[]>([])
+  useEffect(() => {
+    const value = q ?? ""
+    const own = pendingQueries.current.indexOf(value)
+    if (own >= 0) {
+      pendingQueries.current.splice(0, own + 1)
+      return
+    }
+    pendingQueries.current = []
+    setSearch(value)
+  }, [q])
   const updateSearch = (value: string) => {
     setSearch(value)
+    pendingQueries.current.push(value)
     void navigate({
       search: (previous) => ({ ...previous, q: value || undefined }),
       replace: true,
