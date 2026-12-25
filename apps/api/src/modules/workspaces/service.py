@@ -24,6 +24,7 @@ from src.modules.identity.models import AppUser
 from src.modules.instance.service import smtp_is_configured
 from src.modules.outbox import service as outbox
 from src.modules.outbox.models import Outbox
+from src.modules.work_items.service import seed_project_states
 from src.modules.workspaces.models import (
     Invitation,
     Project,
@@ -54,17 +55,6 @@ from src.modules.workspaces.schemas import (
 # Minimum gap between two sends of one invitation. The send time is the uuid7
 # `Invitation.id`, which every send mints again, so no extra column is needed.
 RESEND_COOLDOWN_MS = 60_000
-
-
-def _workspace_by_slug(session: Session, slug: str) -> Workspace:
-    workspace = session.scalars(
-        select(Workspace)
-        .where(Workspace.slug == slug)
-        .execution_options(populate_existing=True)
-    ).one_or_none()
-    if workspace is None:
-        raise AppError(ErrorCode.NOT_FOUND)
-    return workspace
 
 
 def _workspace_view(workspace: Workspace, can: WorkspaceCan) -> WorkspaceRead:
@@ -115,56 +105,6 @@ def _project_read(
         workspace_archived=workspace.archived_at is not None,
     )[project.id]
     return _project_view(project, can)
-
-
-def _caller_project_grants(
-    session: Session, actor: CurrentUser, project: Project
-) -> tuple[RoleGrant, ...]:
-    """The caller's effective grants in the project; none means it is not visible."""
-    grants = (
-        ()
-        if actor.is_godmode
-        else access.project_grants(session, actor.id, [project.id]).get(project.id)
-    )
-    if grants is None:
-        raise AppError(ErrorCode.NOT_FOUND)
-    return grants
-
-
-def _visible_project(
-    session: Session, actor: CurrentUser, workspace: Workspace, key: str
-) -> Project:
-    project = session.scalars(
-        select(Project)
-        .where(
-            Project.workspace_id == workspace.id,
-            Project.key == key,
-            visible_projects(actor, workspace.id),
-        )
-        .execution_options(populate_existing=True)
-    ).one_or_none()
-    if project is None:
-        raise AppError(ErrorCode.NOT_FOUND)
-    return project
-
-
-def _require_permission(
-    grants: Iterable[RoleGrant],
-    actor: CurrentUser,
-    *,
-    resource: str,
-    action: str,
-    read_resource: str,
-    read_action: str = "read",
-    read_required: bool = True,
-) -> None:
-    if actor.is_godmode:
-        return
-    can_read = policy.is_allowed(grants, read_resource, read_action)
-    if read_required and not can_read:
-        raise AppError(ErrorCode.NOT_FOUND)
-    if not policy.is_allowed(grants, resource, action):
-        raise AppError(ErrorCode.FORBIDDEN if can_read else ErrorCode.NOT_FOUND)
 
 
 def _constraint_name(exc: IntegrityError) -> str | None:
@@ -252,9 +192,9 @@ def update_workspace(
     workspace_slug: str,
     payload: WorkspaceUpdate,
 ) -> WorkspaceRead:
-    candidate = _workspace_by_slug(session, workspace_slug)
+    candidate = access.workspace_by_slug(session, workspace_slug)
     workspace, grants = access.lock_workspace_access(session, candidate.id, actor)
-    _require_permission(
+    access.require_permission(
         grants,
         actor,
         resource="workspace",
@@ -313,9 +253,9 @@ def _set_archive_state(
 def archive_workspace(
     session: Session, actor: CurrentUser, workspace_slug: str
 ) -> WorkspaceRead:
-    candidate = _workspace_by_slug(session, workspace_slug)
+    candidate = access.workspace_by_slug(session, workspace_slug)
     workspace, grants = access.lock_workspace_access(session, candidate.id, actor)
-    _require_permission(
+    access.require_permission(
         grants,
         actor,
         resource="workspace",
@@ -335,9 +275,9 @@ def archive_workspace(
 def unarchive_workspace(
     session: Session, actor: CurrentUser, workspace_slug: str
 ) -> WorkspaceRead:
-    candidate = _workspace_by_slug(session, workspace_slug)
+    candidate = access.workspace_by_slug(session, workspace_slug)
     workspace, grants = access.lock_workspace_access(session, candidate.id, actor)
-    _require_permission(
+    access.require_permission(
         grants,
         actor,
         resource="workspace",
@@ -362,7 +302,7 @@ def list_projects(
     *,
     include_archived: bool,
 ) -> ProjectList:
-    workspace = _workspace_by_slug(session, workspace_slug)
+    workspace = access.workspace_by_slug(session, workspace_slug)
     statement = select(Project).where(
         Project.workspace_id == workspace.id,
         visible_projects(actor, workspace.id),
@@ -396,9 +336,9 @@ def create_project(
     workspace_slug: str,
     payload: ProjectCreate,
 ) -> ProjectRead:
-    candidate = _workspace_by_slug(session, workspace_slug)
+    candidate = access.workspace_by_slug(session, workspace_slug)
     workspace, grants = access.lock_workspace_access(session, candidate.id, actor)
-    _require_permission(
+    access.require_permission(
         grants,
         actor,
         resource="project",
@@ -440,6 +380,7 @@ def create_project(
         workspace_id=workspace.id,
         project_id=project.id,
     )
+    seed_project_states(session, project)
     return _project_read(session, actor, workspace, project)
 
 
@@ -449,8 +390,8 @@ def get_project(
     workspace_slug: str,
     project_key: str,
 ) -> ProjectRead:
-    workspace = _workspace_by_slug(session, workspace_slug)
-    project = _visible_project(session, actor, workspace, project_key)
+    workspace = access.workspace_by_slug(session, workspace_slug)
+    project = access.visible_project(session, actor, workspace, project_key)
     return _project_read(session, actor, workspace, project)
 
 
@@ -461,11 +402,11 @@ def update_project(
     project_key: str,
     payload: ProjectUpdate,
 ) -> ProjectRead:
-    candidate = _workspace_by_slug(session, workspace_slug)
+    candidate = access.workspace_by_slug(session, workspace_slug)
     workspace, _ = access.lock_workspace_access(session, candidate.id, actor)
-    project = _visible_project(session, actor, workspace, project_key)
-    grants = _caller_project_grants(session, actor, project)
-    _require_permission(
+    project = access.visible_project(session, actor, workspace, project_key)
+    grants = access.caller_project_grants(session, actor, project)
+    access.require_permission(
         grants,
         actor,
         resource="project",
@@ -505,11 +446,11 @@ def archive_project(
     workspace_slug: str,
     project_key: str,
 ) -> ProjectRead:
-    candidate = _workspace_by_slug(session, workspace_slug)
+    candidate = access.workspace_by_slug(session, workspace_slug)
     workspace, _ = access.lock_workspace_access(session, candidate.id, actor)
-    project = _visible_project(session, actor, workspace, project_key)
-    grants = _caller_project_grants(session, actor, project)
-    _require_permission(
+    project = access.visible_project(session, actor, workspace, project_key)
+    grants = access.caller_project_grants(session, actor, project)
+    access.require_permission(
         grants,
         actor,
         resource="project",
@@ -535,11 +476,11 @@ def unarchive_project(
     workspace_slug: str,
     project_key: str,
 ) -> ProjectRead:
-    candidate = _workspace_by_slug(session, workspace_slug)
+    candidate = access.workspace_by_slug(session, workspace_slug)
     workspace, _ = access.lock_workspace_access(session, candidate.id, actor)
-    project = _visible_project(session, actor, workspace, project_key)
-    grants = _caller_project_grants(session, actor, project)
-    _require_permission(
+    project = access.visible_project(session, actor, workspace, project_key)
+    grants = access.caller_project_grants(session, actor, project)
+    access.require_permission(
         grants,
         actor,
         resource="project",
@@ -806,9 +747,9 @@ def invite_member(
 ) -> MemberRead:
     email = payload.email
     user = _lock_user_by_email(session, email)
-    candidate = _workspace_by_slug(session, workspace_slug)
+    candidate = access.workspace_by_slug(session, workspace_slug)
     workspace, grants = access.lock_workspace_access(session, candidate.id, actor)
-    _require_permission(
+    access.require_permission(
         grants,
         actor,
         resource="member",
@@ -828,7 +769,9 @@ def invite_member(
         if override.project_key in seen:
             raise AppError(ErrorCode.BAD_REQUEST)
         seen.add(override.project_key)
-        project = _visible_project(session, actor, workspace, override.project_key)
+        project = access.visible_project(
+            session, actor, workspace, override.project_key
+        )
         if project.archived_at is not None:
             raise AppError(ErrorCode.ARCHIVED)
         project_role = _role_by_id(session, workspace.id, override.role_id)
@@ -839,7 +782,7 @@ def invite_member(
                 project.id, ()
             )
         )
-        _require_permission(
+        access.require_permission(
             project_grants,
             actor,
             resource="member",
@@ -947,9 +890,9 @@ def resend_member_invite(
         .with_for_update(key_share=True)
         .execution_options(populate_existing=True)
     )
-    candidate = _workspace_by_slug(session, workspace_slug)
+    candidate = access.workspace_by_slug(session, workspace_slug)
     workspace, grants = access.lock_workspace_access(session, candidate.id, actor)
-    _require_permission(
+    access.require_permission(
         grants,
         actor,
         resource="member",
@@ -1005,7 +948,7 @@ def resend_member_invite(
 def list_members(
     session: Session, actor: CurrentUser, workspace_slug: str, pagination: CursorParams
 ) -> MemberList:
-    workspace = _workspace_by_slug(session, workspace_slug)
+    workspace = access.workspace_by_slug(session, workspace_slug)
     statement = _member_query(workspace.id)
     if pagination.cursor:
         statement = statement.where(
@@ -1030,9 +973,9 @@ def update_member(
     user_id: UUID,
     payload: MemberUpdate,
 ) -> MemberRead:
-    candidate = _workspace_by_slug(session, workspace_slug)
+    candidate = access.workspace_by_slug(session, workspace_slug)
     workspace, grants = access.lock_workspace_access(session, candidate.id, actor)
-    _require_permission(
+    access.require_permission(
         grants,
         actor,
         resource="member",
@@ -1076,9 +1019,9 @@ def update_member(
 def remove_member(
     session: Session, actor: CurrentUser, workspace_slug: str, user_id: UUID
 ) -> None:
-    candidate = _workspace_by_slug(session, workspace_slug)
+    candidate = access.workspace_by_slug(session, workspace_slug)
     workspace, grants = access.lock_workspace_access(session, candidate.id, actor)
-    _require_permission(
+    access.require_permission(
         grants,
         actor,
         resource="member",
@@ -1214,8 +1157,8 @@ def list_project_members(
     project_key: str,
     pagination: CursorParams,
 ) -> ProjectMemberList:
-    workspace = _workspace_by_slug(session, workspace_slug)
-    project = _visible_project(session, actor, workspace, project_key)
+    workspace = access.workspace_by_slug(session, workspace_slug)
+    project = access.visible_project(session, actor, workspace, project_key)
     statement = _project_member_rows(session, workspace, project)
     if pagination.cursor:
         statement = statement.where(
@@ -1240,17 +1183,17 @@ def _locked_project_member_access(
     project_key: str,
     action: str,
 ) -> tuple[Workspace, Project, tuple[RoleGrant, ...], tuple[RoleGrant, ...]]:
-    candidate = _workspace_by_slug(session, workspace_slug)
+    candidate = access.workspace_by_slug(session, workspace_slug)
     workspace, workspace_grants = access.lock_workspace_access(
         session, candidate.id, actor
     )
-    project = _visible_project(session, actor, workspace, project_key)
+    project = access.visible_project(session, actor, workspace, project_key)
     grants = (
         ()
         if actor.is_godmode
         else access.project_grants(session, actor.id, [project.id]).get(project.id, ())
     )
-    _require_permission(
+    access.require_permission(
         grants,
         actor,
         resource="member",

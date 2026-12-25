@@ -16,6 +16,7 @@ from src.modules.access.deps import (
     Public,
     WorkspaceMember,
 )
+from src.modules.work_items import router as work_items_router
 
 # FastAPI's own documentation endpoints do not declare application access.
 IGNORED_PATHS = {"/docs", "/docs/oauth2-redirect", "/openapi.json", "/redoc"}
@@ -169,10 +170,13 @@ def test_meta_self_test_flags_work_item_gate_without_any_scope():
 
 
 def test_only_the_deleted_work_item_list_is_readable_on_archived_projects():
-    work_item_routes = [
-        label for label in archived_allowed_routes(app.routes) if "/work-items" in label
+    # Every route of the work_items module: states, labels, items, comments, assignees.
+    module_routes = [
+        route
+        for route in iter_api_routes(app.routes)
+        if route.endpoint.__module__ == work_items_router.__name__
     ]
-    assert work_item_routes == [
+    assert archived_allowed_routes(module_routes) == [
         "GET /api/v1/workspaces/{workspace_slug}/projects/{project_key}/work-items/deleted"
     ]
 

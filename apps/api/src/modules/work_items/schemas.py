@@ -1,3 +1,4 @@
+import unicodedata
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -6,6 +7,7 @@ from uuid import UUID
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     Field,
     StringConstraints,
     model_validator,
@@ -30,9 +32,19 @@ LabelColor = Literal[
 Priority = Literal["none", "low", "medium", "high", "urgent"]
 LinkType = Literal["blocks", "blocked_by", "relates"]
 
+
+def _normalize_name(value: object) -> object:
+    # NFC, so the same visible name typed in two Unicode forms is one name.
+    if isinstance(value, str):
+        return unicodedata.normalize("NFC", value)
+    return value
+
+
 StateName = Annotated[
     str,
+    # Pydantic runs this before-validator first, so names are NFC-normalised before the length check.
     StringConstraints(strip_whitespace=True, min_length=1, max_length=50),
+    BeforeValidator(_normalize_name),
     AfterValidator(reject_control_characters),
 ]
 LabelName = StateName

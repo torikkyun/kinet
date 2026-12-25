@@ -12,6 +12,8 @@ from src.modules.access.deps import ACCESS_MARKER
 from src.modules.access.models import PermissionCatalog, Role, RoleGrant
 from src.modules.audit.models import AuditLog
 from src.modules.identity.models import AppUser, UserSession
+from src.modules.work_items.models import Label, State
+from src.modules.work_items.service import seed_project_states
 from src.modules.workspaces.models import (
     Project,
     ProjectMembership,
@@ -31,7 +33,45 @@ class MatrixCase:
     body: dict | None = None
     helpers: tuple[tuple[str, str], ...] = ()
     denied_helpers: tuple[tuple[str, str], ...] = ()
+    query: str = ""
 
+
+# State and label routes, both role scopes. `__state_order__` is the current order.
+_M2_ENTITY_CASES = (
+    ("state", "read", "GET", "/states", 200, None, ""),
+    (
+        "state",
+        "create",
+        "POST",
+        "/states",
+        201,
+        {"name": "Review", "category": "started"},
+        "",
+    ),
+    ("state", "update", "PATCH", "/states/{state_id}", 200, {"name": "Renamed"}, ""),
+    (
+        "state",
+        "delete",
+        "DELETE",
+        "/states/{state_id}",
+        204,
+        None,
+        "?move_to={move_to}",
+    ),
+    (
+        "state",
+        "update",
+        "PUT",
+        "/states/order",
+        200,
+        {"state_ids": "__state_order__"},
+        "",
+    ),
+    ("label", "read", "GET", "/labels", 200, None, ""),
+    ("label", "create", "POST", "/labels", 201, {"name": "Bug", "color": "red"}, ""),
+    ("label", "update", "PATCH", "/labels/{label_id}", 200, {"name": "Bug 2"}, ""),
+    ("label", "delete", "DELETE", "/labels/{label_id}", 204, None, ""),
+)
 
 MATRIX_CASES = (
     MatrixCase(
@@ -249,6 +289,21 @@ MATRIX_CASES = (
         helpers=(("project", "read"),),
         denied_helpers=(("project", "read"),),
     ),
+) + tuple(
+    MatrixCase(
+        resource,
+        action,
+        scope,
+        method,
+        "/api/v1/workspaces/{workspace_slug}/projects/{project_key}" + path,
+        allowed,
+        body,
+        helpers=(("project", "read"),),
+        denied_helpers=() if action == "read" else (("project", "read"),),
+        query=query,
+    )
+    for resource, action, method, path, allowed, body, query in _M2_ENTITY_CASES
+    for scope in ("project", "workspace")
 )
 
 M2_M3_NO_ENDPOINT_PAIRS = {
@@ -261,8 +316,6 @@ M2_M3_NO_ENDPOINT_PAIRS = {
 M2_STUB_PAIRS = {
     *(("work_item", action) for action in ("read", "create", "update", "delete")),
     *(("comment", action) for action in ("read", "create", "update", "delete")),
-    *(("state", action) for action in ("read", "create", "update", "delete")),
-    *(("label", action) for action in ("read", "create", "update", "delete")),
 }
 
 _PROJECT_PATH = "/api/v1/workspaces/{workspace_slug}/projects/{project_key}"
@@ -270,51 +323,6 @@ _ITEM_PATH = _PROJECT_PATH + "/work-items/{item_key}"
 _SOME_UUID = "0196f0a4-0000-7000-8000-000000000001"
 # (method, path, pair, json body, query string) for every M2 stub route.
 M2_STUB_ROUTES = (
-    ("GET", _PROJECT_PATH + "/states", ("state", "read"), None, ""),
-    (
-        "POST",
-        _PROJECT_PATH + "/states",
-        ("state", "create"),
-        {"name": "Stub", "category": "started"},
-        "",
-    ),
-    (
-        "PATCH",
-        _PROJECT_PATH + "/states/{state_id}",
-        ("state", "update"),
-        {"name": "Renamed"},
-        "",
-    ),
-    (
-        "DELETE",
-        _PROJECT_PATH + "/states/{state_id}",
-        ("state", "delete"),
-        None,
-        f"?move_to={_SOME_UUID}",
-    ),
-    (
-        "PUT",
-        _PROJECT_PATH + "/states/order",
-        ("state", "update"),
-        {"state_ids": [_SOME_UUID]},
-        "",
-    ),
-    ("GET", _PROJECT_PATH + "/labels", ("label", "read"), None, ""),
-    (
-        "POST",
-        _PROJECT_PATH + "/labels",
-        ("label", "create"),
-        {"name": "Bug", "color": "red"},
-        "",
-    ),
-    (
-        "PATCH",
-        _PROJECT_PATH + "/labels/{label_id}",
-        ("label", "update"),
-        {"name": "Bug 2"},
-        "",
-    ),
-    ("DELETE", _PROJECT_PATH + "/labels/{label_id}", ("label", "delete"), None, ""),
     ("GET", _PROJECT_PATH + "/work-items", ("work_item", "read"), None, ""),
     (
         "POST",
@@ -442,6 +450,11 @@ def _world(session, case, positive_grants, denied_grants):
     project = Project(workspace_id=workspace.id, key="KIN", name="Kinet")
     session.add(project)
     session.flush()
+    if case.resource in ("state", "label"):
+        seed_project_states(session, project)
+        if case.resource == "label":
+            session.add(Label(project_id=project.id, name="Seeded", color="gray"))
+        session.flush()
 
     positive_token = _add_principal(
         session, workspace, project, "Positive", positive_grants, case.scope
@@ -496,16 +509,36 @@ def _world(session, case, positive_grants, denied_grants):
     )
 
 
-def _matrix_request(client, case, workspace, project, target, target_role, token, body):
+def _entity_ids(session, project) -> dict:
+    states = session.scalars(
+        select(State).where(State.project_id == project.id).order_by(State.position)
+    ).all()
+    by_name = {state.name: state.id for state in states}
+    label = session.scalars(select(Label).where(Label.project_id == project.id)).first()
+    return {
+        "state_id": by_name.get("In Progress", uuid4()),
+        "move_to": by_name.get("Todo", uuid4()),
+        "label_id": label.id if label else uuid4(),
+        "state_order": [state.id for state in states],
+    }
+
+
+def _matrix_request(
+    client, case, workspace, project, target, target_role, token, body, ids
+):
     client.cookies.set("kinet_session", token)
-    path = case.path.format(
+    fields = dict(
+        ids,
         workspace_slug=workspace.slug,
         project_key=project.key,
         user_id=target.id,
         role_id=uuid4(),
     )
+    path = case.path.format(**fields) + case.query.format(**fields)
     if body and body.get("role_id") == "__target_role__":
         body = {"role_id": str(target_role.id)}
+    if body and body.get("state_ids") == "__state_order__":
+        body = {"state_ids": [str(state_id) for state_id in ids["state_order"]]}
     kwargs = {"json": body} if body is not None else {}
     return client.request(case.method, path, **kwargs)
 
@@ -573,6 +606,7 @@ def test_seeded_catalog_permission_matrix(client, db_session):
                 denied_token,
                 audit_request_id,
             ) = world
+            ids = _entity_ids(db_session, project)
 
             positive = _matrix_request(
                 client,
@@ -583,6 +617,7 @@ def test_seeded_catalog_permission_matrix(client, db_session):
                 target_role,
                 positive_token,
                 case.body,
+                ids,
             )
             assert positive.status_code == case.allowed_status, (
                 resource,
@@ -606,6 +641,7 @@ def test_seeded_catalog_permission_matrix(client, db_session):
                 target_role,
                 denied_token,
                 case.body,
+                ids,
             )
             expected_denial = 404
             if case.action != "read" and case.denied_helpers:
@@ -623,7 +659,7 @@ def test_seeded_catalog_permission_matrix(client, db_session):
 def test_m2_stub_route_list_matches_the_app_routes():
     # Every M2 route under the project must be listed above, so a new route
     # cannot skip the 501 check.
-    prefixes = ("/states", "/labels", "/work-items", "/assignees")
+    prefixes = ("/work-items", "/assignees")
     app_routes = {
         (method, route.path)
         for route in _api_routes(app.routes)

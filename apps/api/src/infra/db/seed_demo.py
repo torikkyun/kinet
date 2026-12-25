@@ -17,6 +17,7 @@ from src.infra.db.seed import seed as seed_base_data
 from src.modules.access import service as access
 from src.modules.audit import service as audit
 from src.modules.identity.models import AppUser
+from src.modules.work_items.service import seed_project_states
 from src.modules.workspaces.models import (
     Invitation,
     Project,
@@ -171,6 +172,7 @@ def main() -> None:
                     workspace_id=workspaces[slug].id,
                     project_id=project.id,
                 )
+                seed_project_states(session, project)
                 projects[(slug, key)] = project
 
             acme_roles = roles_by_workspace["acme"]
