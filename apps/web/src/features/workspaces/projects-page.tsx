@@ -19,7 +19,6 @@ import {
 } from "@/components/ui/card"
 import {
   Empty,
-  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -70,7 +69,6 @@ function CreateProjectForm({
     <Card>
       <CardHeader>
         <CardTitle>{t("projects.createTitle")}</CardTitle>
-        <CardDescription>{t("projects.createDescription")}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={submit}>
@@ -202,11 +200,6 @@ export function ProjectsPage() {
             {t(canCreate ? "projects.emptyCanCreate" : "projects.emptyNoCreate")}
           </EmptyDescription>
         </EmptyHeader>
-        {canCreate && !creating && (
-          <EmptyContent>
-            <Button onClick={() => setCreating(true)}>{t("projects.create")}</Button>
-          </EmptyContent>
-        )}
       </Empty>
     )
   } else {
@@ -266,7 +259,6 @@ export function ProjectsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={t("projects.title")}
-        description={t("projects.description", { workspace: workspace.name })}
       >
         {canCreate && !creating && (
           <Button onClick={() => setCreating(true)}>

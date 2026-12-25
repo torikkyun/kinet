@@ -74,7 +74,7 @@ export function ResetPage() {
   }
 
   return (
-    <AuthCard title={t("reset.title")} description={t("reset.description")}>
+    <AuthCard title={t("reset.title")}>
       <form onSubmit={handleSubmit}>
         <FieldGroup>
           <Field>

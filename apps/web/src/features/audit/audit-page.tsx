@@ -68,7 +68,7 @@ export function AuditPage() {
     <AuditLogView
       key={workspace.slug}
       scopeKey={`workspace:${workspace.slug}`}
-      description={t("audit.workspaceDescription", { workspace: workspace.name })}
+      description={t("audit.workspaceDescription")}
       projects={projects}
       source={source}
       search={search}

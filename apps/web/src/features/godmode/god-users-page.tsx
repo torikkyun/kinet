@@ -389,7 +389,7 @@ export function GodUsersPage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <PageHeader title={t("godNav.users")} description={t("godUsers.description")} />
+      <PageHeader title={t("godNav.users")} />
       {userItems.length === 0 ? (
         <Empty>
           <EmptyHeader>

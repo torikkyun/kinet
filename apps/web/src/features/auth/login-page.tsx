@@ -65,9 +65,8 @@ export function LoginPage() {
   return (
     <AuthCard
       title={t("login.title")}
-      description={t("login.description")}
       footer={
-        <Button variant="link" size="sm" nativeButton={false} render={<Link to="/forgot" />}>
+        <Button variant="link" size="sm" nativeButton={false} className="px-0" render={<Link to="/forgot" />}>
           {t("login.forgot")}
         </Button>
       }

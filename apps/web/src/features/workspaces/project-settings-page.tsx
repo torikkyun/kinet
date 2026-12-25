@@ -20,11 +20,10 @@ import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
@@ -157,8 +156,8 @@ export function ProjectSettingsPage({
 
   const headerDescription =
     !canUpdate && !archived
-      ? t("projectSettings.readOnlyDescription", { key: project.key })
-      : t("projectSettings.description", { key: project.key })
+      ? t("projectSettings.readOnlyDescription")
+      : undefined
 
   return (
     <div className="flex flex-col gap-6">
@@ -176,7 +175,6 @@ export function ProjectSettingsPage({
       <Card>
         <CardHeader>
           <CardTitle>{t("projectSettings.general")}</CardTitle>
-          <CardDescription>{t("projectSettings.generalDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={submit}>
@@ -189,6 +187,7 @@ export function ProjectSettingsPage({
                   readOnly
                   aria-readonly="true"
                 />
+                <FieldDescription>{t("projectSettings.keyDescription")}</FieldDescription>
               </Field>
               <Field data-invalid={fieldErrors.has("name") || undefined}>
                 <FieldLabel htmlFor="project-settings-name">{t("projects.name")}</FieldLabel>

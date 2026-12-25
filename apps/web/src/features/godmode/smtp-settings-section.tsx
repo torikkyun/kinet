@@ -160,12 +160,11 @@ export function SmtpSettingsSection() {
     form.port.trim() === "465"
       ? t("godEmail.smtp.tlsHint465")
       : t("godEmail.smtp.tlsHintOther")
-  let passwordHint: string
+  // A saved password already shows its keep-it placeholder, so only the reenter and empty cases need a hint.
+  let passwordHint: string | null = null
   if (passwordReenterHint) {
     passwordHint = t("godEmail.smtp.passwordReenter")
-  } else if (hasPassword) {
-    passwordHint = t("godEmail.smtp.passwordSaved")
-  } else {
+  } else if (!hasPassword) {
     passwordHint = t("godEmail.smtp.passwordEmpty")
   }
 
@@ -242,7 +241,6 @@ export function SmtpSettingsSection() {
       <Card>
         <CardHeader>
           <CardTitle>{t("godEmail.smtp.title")}</CardTitle>
-          <CardDescription>{t("godEmail.smtp.cardDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
           {!configured && (
@@ -347,7 +345,7 @@ export function SmtpSettingsSection() {
                   )}
                 </div>
                 {/* The error below replaces the hint: "leave blank to keep it" is wrong there. */}
-                {!passwordReenterError && <FieldDescription>{passwordHint}</FieldDescription>}
+                {!passwordReenterError && passwordHint && <FieldDescription>{passwordHint}</FieldDescription>}
                 {fieldErrors.has("password") && (
                   <FieldError id="smtp-password-error">
                     {passwordReenterError
@@ -394,9 +392,6 @@ export function SmtpSettingsSection() {
                     aria-describedby={fieldErrors.has("from_name") ? "smtp-from-name-error" : undefined}
                     onChange={(event) => updateForm({ fromName: event.target.value })}
                   />
-                  <FieldDescription>
-                    {t("godEmail.smtp.fromNameHint")}
-                  </FieldDescription>
                   {fieldErrors.has("from_name") && (
                     <FieldError id="smtp-from-name-error">{t("errors.VALIDATION_FAILED")}</FieldError>
                   )}

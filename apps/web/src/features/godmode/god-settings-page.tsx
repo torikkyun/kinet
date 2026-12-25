@@ -11,9 +11,6 @@ import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card"
 import {
   Combobox,
@@ -132,10 +129,6 @@ export function GodSettingsPage() {
         description={t("instanceSettings.description")}
       />
       <Card>
-        <CardHeader>
-          <CardTitle>{t("instanceSettings.title")}</CardTitle>
-          <CardDescription>{t("instanceSettings.cardDescription")}</CardDescription>
-        </CardHeader>
         <CardContent>
           <form onSubmit={submit}>
             <FieldGroup>

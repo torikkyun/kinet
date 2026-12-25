@@ -304,7 +304,8 @@ describe("GodEmailPage SMTP section", () => {
     expect(password.value).toBe("")
     expect(password.type).toBe("password")
     expect(password.getAttribute("autocomplete")).toBe("new-password")
-    expect(screen.getByText(i18n.t("godEmail.smtp.passwordSaved"))).not.toBeNull()
+    expect(password.placeholder).toBe(i18n.t("godEmail.smtp.passwordKeepPlaceholder"))
+    expect(screen.queryByText(i18n.t("godEmail.smtp.passwordEmpty"))).toBeNull()
     expect(screen.getByRole("button", { name: "Remove password" })).not.toBeNull()
     expect((screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement).disabled).toBe(
       true,

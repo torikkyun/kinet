@@ -323,7 +323,6 @@ export function MembersPage({ workspaceSlug }: { workspaceSlug: string }) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={t("members.title")}
-        description={t("members.description")}
       >
         {workspace.can.create_member && (
           <Button onClick={() => setInviting(true)}>

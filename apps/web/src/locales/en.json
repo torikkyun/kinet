@@ -7,7 +7,6 @@
     "home": "Home"
   },
   "sidebar": {
-    "tagline": "Work management",
     "workspaceGroup": "Workspace",
     "godmodeGroup": "Godmode",
     "toggle": "Show or hide menu",
@@ -54,7 +53,6 @@
   },
   "login": {
     "title": "Sign in",
-    "description": "Sign in to Kinet.",
     "email": "Email",
     "password": "Password",
     "submit": "Sign in",
@@ -88,7 +86,6 @@
   },
   "reset": {
     "title": "Reset password",
-    "description": "Choose a new password for your account.",
     "password": "New password",
     "confirm": "Repeat the new password",
     "submit": "Reset password",
@@ -100,7 +97,6 @@
   },
   "activate": {
     "title": "Activate account",
-    "description": "Set your name and password to start using Kinet.",
     "name": "Name",
     "password": "Password",
     "confirm": "Repeat the password",
@@ -110,16 +106,13 @@
   },
   "account": {
     "title": "Profile",
-    "description": "Your account details and password.",
     "profileTitle": "Personal details",
-    "profileDescription": "Display name and the language used in the interface.",
     "name": "Name",
     "email": "Email",
     "locale": "Language",
     "save": "Save changes",
     "saving": "Saving…",
-    "saved": "Changes saved",
-    "savedDescription": "Your name and language have been updated.",
+    "saved": "Changes saved.",
     "passwordTitle": "Change password",
     "passwordDescription": "Changing it signs out your other sessions.",
     "currentPassword": "Current password",
@@ -127,8 +120,7 @@
     "confirmPassword": "Repeat the new password",
     "changePassword": "Change password",
     "changingPassword": "Changing…",
-    "passwordChanged": "Password changed",
-    "passwordChangedDescription": "Your other sessions have been signed out.",
+    "passwordChanged": "Password changed. Your other sessions have been signed out.",
     "currentPasswordInvalid": "The current password is incorrect."
   },
   "archive": {
@@ -171,19 +163,16 @@
   },
   "workspaceSettings": {
     "title": "Workspace settings",
-    "description": "Update the workspace name. The slug cannot be changed.",
     "readOnlyDescription": "You can't edit these details.",
     "general": "General",
-    "generalDescription": "The workspace name can change after creation.",
     "name": "Workspace name",
     "slug": "Slug",
-    "slugDescription": "The slug is immutable after creation.",
+    "slugDescription": "Cannot be changed after creation.",
     "save": "Save changes",
     "saving": "Saving…",
     "saved": "Saved."
   },
   "godWorkspaces": {
-    "description": "Create workspaces and view every workspace in this instance.",
     "create": "Create workspace",
     "createTitle": "Create a workspace",
     "createDescription": "Godmode does not automatically become a workspace member.",
@@ -196,13 +185,11 @@
     "active": "Active",
     "archived": "Archived",
     "createdTitle": "Workspace {{name}} created",
-    "openWorkspace": "Open workspace",
     "tableLabel": "All workspaces",
     "emptyTitle": "No workspaces yet",
     "emptyDescription": "Create the first workspace to get started."
   },
   "godUsers": {
-    "description": "Review accounts and manage access to this instance.",
     "tableLabel": "Accounts",
     "account": "Account",
     "status": "Status",
@@ -250,10 +237,8 @@
     }
   },
   "instanceSettings": {
-    "description": "This timezone determines \"today\" and the start of the week for the entire instance.",
-    "title": "Instance timezone",
-    "cardDescription": "Choose a timezone by its IANA name. Type to search the list.",
-    "timezone": "IANA timezone",
+    "description": "Used to work out \"today\" and the start of the week for the whole system.",
+    "timezone": "Timezone",
     "placeholder": "Search timezones, e.g. Asia/Ho_Chi_Minh",
     "empty": "No matching timezones.",
     "save": "Save changes",
@@ -263,13 +248,11 @@
   },
   "projects": {
     "title": "Projects",
-    "description": "Projects in {{workspace}}.",
     "create": "Create project",
     "createTitle": "Create a project",
-    "createDescription": "The project name can change later; its key is immutable.",
     "name": "Project name",
     "key": "Project key",
-    "keyDescription": "Start with a letter, followed by 1–9 letters or numbers.",
+    "keyDescription": "2–10 letters or numbers, starting with a letter. Cannot be changed after creation.",
     "startDate": "Start date",
     "targetDate": "Target date",
     "noDescription": "No description.",
@@ -280,8 +263,8 @@
     "cancel": "Cancel"
   },
   "audit": {
-    "workspaceDescription": "Changes in {{workspace}}. Times use your browser's time zone.",
-    "godDescription": "Changes across the instance and all workspaces. Times use your browser's time zone.",
+    "workspaceDescription": "Times use your device's time zone.",
+    "godDescription": "Times use your device's time zone.",
     "scope": "Scope",
     "allScope": "All",
     "instanceScope": "Instance level",
@@ -467,21 +450,19 @@
   },
   "projectSettings": {
     "title": "Project settings",
-    "description": "Project key: {{key}}",
-    "readOnlyDescription": "Project key: {{key}}. You can't edit these details.",
+    "readOnlyDescription": "You can't edit these details.",
     "general": "General",
-    "generalDescription": "The project key cannot be changed after creation.",
     "descriptionLabel": "Description",
     "save": "Save changes",
     "members": "Project members",
     "membersDescription": "A project override replaces the member's workspace role in this project.",
     "permissionBlocked": "This role exceeds your authority.",
     "emptyMembersTitle": "No project members",
-    "emptyMembersDescription": "Members with project access or an override will appear here."
+    "emptyMembersDescription": "Members with project access or an override will appear here.",
+    "keyDescription": "Cannot be changed after creation."
   },
   "members": {
     "title": "Members",
-    "description": "See who belongs to the workspace and which role applies where.",
     "invite": "Invite member",
     "search": "Search by name, email or role",
     "roleLegend": "Role",
@@ -748,16 +729,13 @@
     "email": "Email and templates"
   },
   "godEmail": {
-    "description": "Configure outbound email for invitations and password resets.",
     "smtp": {
       "title": "SMTP server",
-      "cardDescription": "Kinet sends invitations and password reset links through this SMTP server.",
       "notConfigured": "Email is not configured yet. Until you save SMTP settings, invitations and password resets cannot be sent.",
       "host": "Host",
       "port": "Port",
       "username": "Username",
       "password": "Password",
-      "passwordSaved": "A password is saved. Leave this field blank to keep it.",
       "passwordEmpty": "No password is saved.",
       "passwordReenter": "Enter the password again because you changed the host or port, or turned TLS off.",
       "passwordKeepPlaceholder": "Leave blank to keep the saved password",
@@ -769,7 +747,6 @@
       "cancel": "Cancel",
       "fromAddress": "From address",
       "fromName": "From name",
-      "fromNameHint": "Must not contain line breaks.",
       "useTls": "Use TLS",
       "tlsHint465": "Port 465 usually uses implicit TLS.",
       "tlsHintOther": "Other ports usually use STARTTLS.",
@@ -792,7 +769,6 @@
     },
     "failedEmails": {
       "title": "Failed emails",
-      "cardDescription": "Emails that could not be delivered and emails waiting to retry. You can put an email back in the retry queue.",
       "tableLabel": "Failed email list",
       "columns": {
         "kind": "Email type",
@@ -831,7 +807,6 @@
     },
     "templates": {
       "title": "Email templates",
-      "cardDescription": "Edit the subject and HTML body of invitation and password reset emails for each language.",
       "key": "Template",
       "locale": "Language",
       "keys": {
@@ -839,7 +814,6 @@
         "password_reset": "Password reset"
       },
       "subject": "Subject",
-      "subjectHint": "Single line, no line breaks.",
       "body": "HTML body",
       "variables": "Variables you can insert",
       "preview": "Preview",

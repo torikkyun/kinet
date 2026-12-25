@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
@@ -133,7 +132,7 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
   const headerDescription =
     !canUpdate && !archived
       ? t("workspaceSettings.readOnlyDescription")
-      : t("workspaceSettings.description")
+      : undefined
 
   return (
     <div className="flex flex-col gap-6">
@@ -144,7 +143,6 @@ export function WorkspaceSettingsPage({ workspaceSlug }: { workspaceSlug: string
       <Card>
         <CardHeader>
           <CardTitle>{t("workspaceSettings.general")}</CardTitle>
-          <CardDescription>{t("workspaceSettings.generalDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={submit}>

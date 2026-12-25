@@ -90,7 +90,6 @@ export function UserMenu() {
                 {t("userMenu.profile")}
               </DropdownMenuItem>
             </DropdownMenuGroup>
-            <DropdownMenuSeparator />
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>{t("userMenu.language")}</DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
@@ -113,7 +112,6 @@ export function UserMenu() {
                 </DropdownMenuRadioGroup>
               </DropdownMenuSubContent>
             </DropdownMenuSub>
-            <DropdownMenuSeparator />
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>{t("userMenu.theme")}</DropdownMenuSubTrigger>
               <DropdownMenuSubContent>

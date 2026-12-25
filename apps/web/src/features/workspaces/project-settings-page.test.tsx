@@ -219,7 +219,7 @@ describe("ProjectSettingsPage form refresh (L3)", () => {
     expect(
       screen.getByText(i18n.t("projectSettings.readOnlyDescription", { key: "WEB" })),
     ).not.toBeNull()
-    expect(screen.queryByText(i18n.t("projectSettings.description", { key: "WEB" }))).toBeNull()
+    expect(screen.queryByText("Project key: WEB")).toBeNull()
   })
 
   it("names each date input and focuses its first segment from the label", () => {

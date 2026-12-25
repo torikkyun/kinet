@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
@@ -111,6 +110,7 @@ function LastError({ error, clamp }: { error: string | null; clamp: boolean }) {
           type="button"
           variant="link"
           size="xs"
+          className="px-0"
           aria-expanded={expanded}
           onClick={() => setExpanded((value) => !value)}
         >
@@ -250,7 +250,7 @@ function MobileFailedEmailCard({
     t("godEmail.failedEmails.notAvailable")
 
   return (
-    <article className="flex min-w-0 flex-col gap-3 rounded-lg border p-4">
+    <article className="flex min-w-0 flex-col gap-3 border-t py-4 first:border-t-0 first:pt-0">
       <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="grid min-w-0 gap-1">
           <span className="break-words font-medium">
@@ -343,9 +343,6 @@ export function FailedEmailsSection() {
       <Card>
         <CardHeader>
           <CardTitle>{t("godEmail.failedEmails.title")}</CardTitle>
-          <CardDescription>
-            {t("godEmail.failedEmails.cardDescription")}
-          </CardDescription>
         </CardHeader>
         <CardContent>
           {emails.isError ? (
@@ -366,9 +363,6 @@ export function FailedEmailsSection() {
     <Card>
       <CardHeader>
         <CardTitle>{t("godEmail.failedEmails.title")}</CardTitle>
-        <CardDescription>
-          {t("godEmail.failedEmails.cardDescription")}
-        </CardDescription>
       </CardHeader>
       <CardContent>
         {items.length === 0 ? (

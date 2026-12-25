@@ -144,7 +144,7 @@ describe("WorkspaceSettingsPage", () => {
     expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull()
     expect(screen.getByLabelText("Slug").getAttribute("readonly")).not.toBeNull()
     expect(screen.getByText(i18n.t("workspaceSettings.readOnlyDescription"))).not.toBeNull()
-    expect(screen.queryByText(i18n.t("workspaceSettings.description"))).toBeNull()
+    expect(screen.queryByText("Update the workspace name. The slug cannot be changed.")).toBeNull()
   })
 
   it("keeps the update copy out of an archived workspace the user cannot update", () => {

@@ -200,7 +200,7 @@ describe("ProjectsPage archived filter", () => {
     await screen.findByText(i18n.t("projects.emptyTitle"))
     expect(screen.getByText(i18n.t("projects.emptyCanCreate"))).not.toBeNull()
     expect(screen.queryByText(i18n.t("archive.hiddenProjectsTitle"))).toBeNull()
-    expect(screen.getAllByRole("button", { name: i18n.t("projects.create") })).toHaveLength(2)
+    expect(screen.getAllByRole("button", { name: i18n.t("projects.create") })).toHaveLength(1)
   })
 
   it("shows the no-access message without create controls when the user cannot create projects", async () => {
